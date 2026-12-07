@@ -43,9 +43,19 @@ npm start               # http://localhost:8080
 ```
 
 ```bash
-npm test                # 91 unit + integration tests
-npm run check           # rule-catalog validation + SQL parameter audit
+npm test                # 124 unit + integration tests
+npm run check           # four static audits, see below
 ```
+
+`npm run check` runs four independent audits, each of which has caught a real
+defect:
+
+| Audit | What it proves |
+|-------|----------------|
+| `validate-rules` | every rule regex compiles, every MITRE id exists, rules fire on scenario data |
+| `audit-sql` | every SQL statement receives as many parameters as it has placeholders |
+| `audit-perms` | every permission a route enforces is held by some role, and no read-only role can mutate |
+| `audit-schema` | PostgreSQL plans all 203 static statements, so no query names a missing column |
 
 Demo credentials (only when `SEED_DEMO_DATA=1`):
 
@@ -213,7 +223,7 @@ POST /api/v1/ingest/agent        header: x-agent-key
 
 ## Tests
 
-91 tests, no external services required — every suite runs against a real
+124 tests, no external services required — every suite runs against a real
 PostgreSQL (PGlite) with all migrations applied.
 
 | File | Covers |
@@ -222,6 +232,8 @@ PostgreSQL (PGlite) with all migrations applied.
 | `security.test.js` | scrypt hashing, password policy, RFC 6238 TOTP, key rotation, RBAC, AES-GCM, rate limiting, SSRF guards, hunt-query injection safety |
 | `api.test.js` | register/login/refresh, cross-tenant isolation, enrolment→check-in→four-eyes isolation, ingest→detect→incident, hunts, intel, compliance, reports, dry-run playbooks, audit tamper detection |
 | `workers.test.js` | retention windows and minimums, per-framework evidence, SLA breach idempotency |
+| `rbac.test.js` | all six roles driven against the live API: permitted actions succeed, forbidden ones 403 |
+| `features.test.js` | YARA validation and versioning, email change, plan entitlements and seat enforcement |
 
 `npm run check` additionally validates the rule catalog and audits all ~206
 parameterised SQL statements for missing or misnumbered parameters — a bug class

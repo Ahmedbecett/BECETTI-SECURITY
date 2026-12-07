@@ -57,11 +57,13 @@ const loginSchema = z.object({
   tenantSlug: z.string().optional(),
 });
 
-const PLAN_LIMITS = {
-  free: { devices: 25, seats: 5, retention: 30 },
-  starter: { devices: 100, seats: 10, retention: 90 },
-  business: { devices: 1000, seats: 50, retention: 180 },
-  enterprise: { devices: 50_000, seats: 1000, retention: 730 },
+/**
+ * Fallback only. Plan limits live in the `plan_limits` table so pricing can
+ * change without a deploy; this constant exists so registration still works if
+ * that table is somehow unreadable, and must match the 'free' row.
+ */
+const PLAN_LIMITS_FALLBACK = {
+  free: { devices: 25, seats: 10, retention: 90 },
 };
 
 export default async function authRoutes(app) {
@@ -135,7 +137,12 @@ export default async function authRoutes(app) {
       .slice(0, 50) || 'workspace';
     const baseSlug = body.tenantSlug ?? rawSlug;
     const slug = await uniqueSlug(baseSlug.length >= 3 ? baseSlug : `${baseSlug}-org`);
-    const limits = PLAN_LIMITS.free;
+    const plan = await db.query(
+      `select max_devices, max_seats, telemetry_days from plan_limits where plan = 'free'`
+    ).catch(() => ({ rows: [] }));
+    const limits = plan.rows[0]
+      ? { devices: plan.rows[0].max_devices, seats: plan.rows[0].max_seats, retention: plan.rows[0].telemetry_days }
+      : PLAN_LIMITS_FALLBACK.free;
     const displayName = body.displayName ?? body.email.split('@')[0];
 
     const result = await db.tx(async (tx) => {
@@ -570,6 +577,62 @@ export default async function authRoutes(app) {
     await db.query('update refresh_tokens set revoked_at = now() where user_id = $1 and revoked_at is null', [p.userId]);
     await audit(db, { tenantId: p.tenantId, actorId: p.userId, action: 'auth.password_changed', ...clientMeta(request) });
     return { ok: true, strength: estimateStrength(body.newPassword) };
+  }));
+
+  /**
+   * Change the account email address.
+   *
+   * Requires the current password: an attacker who steals a session token but
+   * not the password must not be able to move the account to an address they
+   * control, which is the standard account-takeover escalation. Every change is
+   * recorded in `email_changes` and the audit chain, and all other sessions are
+   * revoked because the login identifier just changed.
+   */
+  app.post('/email/change', handler(async (request) => {
+    const p = request.principal;
+    const body = z
+      .object({ currentPassword: z.string().min(1), newEmail: emailSchema })
+      .parse(request.body ?? {});
+    const newEmail = body.newEmail;
+
+    const me = await db.query('select email, password_hash from users where id = $1', [p.userId]);
+    const user = me.rows[0];
+    if (!(await verifyPassword(body.currentPassword, user.password_hash))) {
+      throw unauthorized('Current password is incorrect.');
+    }
+    if (newEmail === user.email.toLowerCase()) throw badRequest('That is already your email address.');
+
+    const taken = await db.query('select 1 from users where lower(email) = $1 and id <> $2', [newEmail, p.userId]);
+    if (taken.rows.length > 0) throw conflict('That email address is already in use.');
+
+    // Refuse a password that is derived from the NEW address as well: changing
+    // the email can otherwise silently weaken the policy on the next change.
+    const problem = validatePassword(body.currentPassword, newEmail);
+    if (problem === 'password_contains_email') {
+      throw badRequest('Your password contains the new email address. Change your password first.');
+    }
+
+    await db.tx(async (tx) => {
+      await tx.query('update users set email = $2, updated_at = now() where id = $1', [p.userId, newEmail]);
+      await tx.query(
+        `insert into email_changes (user_id, old_email, new_email) values ($1, $2, $3)`,
+        [p.userId, user.email, newEmail]
+      );
+      // The login identifier changed: every other session must re-authenticate.
+      await tx.query('update refresh_tokens set revoked_at = now() where user_id = $1 and revoked_at is null', [p.userId]);
+    });
+
+    await audit(db, {
+      tenantId: p.tenantId,
+      actorId: p.userId,
+      action: 'auth.email_changed',
+      resourceType: 'user',
+      resourceId: p.userId,
+      detail: { from: user.email, to: newEmail },
+      ...clientMeta(request),
+    });
+
+    return { ok: true, email: newEmail };
   }));
 
   app.post('/password/forgot', handler(async (request) => {

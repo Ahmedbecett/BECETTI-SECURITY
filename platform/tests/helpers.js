@@ -69,6 +69,8 @@ export function client(app, auth, defaults = {}) {
     post: (url, payload, headers) => call('POST', url, payload, headers),
     patch: (url, payload, headers) => call('PATCH', url, payload, headers),
     put: (url, payload, headers) => call('PUT', url, payload, headers),
+    delete: (url, payload, headers) => call('DELETE', url, payload, headers),
+    put: (url, payload, headers) => call('PUT', url, payload, headers),
     del: (url, headers) => call('DELETE', url, undefined, headers),
   };
 }

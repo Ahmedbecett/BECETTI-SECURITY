@@ -69,6 +69,7 @@ X-Agent-Key: dk_…                # enrolled device (ingest and check-in only)
 | GET | `/auth/sessions` | bearer | active sessions |
 | DELETE | `/auth/sessions/:id` | bearer | revoke one |
 | POST | `/auth/password/change` | bearer | history enforced |
+| POST | `/auth/email/change` | bearer | password + revocation of other sessions |
 | POST | `/auth/password/forgot` | none | always `200` (no account enumeration) |
 | POST | `/auth/password/reset` | none | consumes a reset token |
 | GET | `/auth/password/strength` | none | estimate for a candidate password |
@@ -240,6 +241,12 @@ is rejected at creation rather than silently failing in production.
 | POST | `/intel/feeds` | bearer | add a feed |
 | POST | `/intel/feeds/:id/import` | bearer | import now |
 | POST | `/intel/tor/exit-nodes` | bearer | load a TOR exit list |
+| GET | `/intel/yara` | bearer | tenant YARA rules (metadata only) |
+| GET | `/intel/yara/:id` | bearer | one rule including source |
+| POST | `/intel/yara` | bearer | create a versioned rule |
+| PATCH | `/intel/yara/:id` | bearer | enable/disable, severity, tags |
+| DELETE | `/intel/yara/:id` | bearer | |
+| POST | `/intel/yara/validate` | bearer | validate source without saving |
 | GET | `/intel/summary` | bearer | coverage by kind and severity |
 
 Lookup always returns a verdict, including for unknown values:
@@ -356,7 +363,8 @@ private ranges are refused. Retries: 1, 5, 30, 120 minutes, then `abandoned`.
 | DELETE | `/api-keys/:id` | bearer | revoke |
 | GET | `/audit` | bearer | filterable audit log |
 | POST | `/audit/verify` | bearer | walk the hash chain |
-| GET | `/entitlements` | bearer | plan features and limits |
+| GET | `/entitlements` | bearer | plan limits, live usage and remaining capacity |
+| GET | `/plans` | bearer | catalogue of sellable plans |
 | GET | `/dashboard/overview` | bearer | fleet, posture, detections, incidents |
 | GET | `/admin/response-actions` | bearer | queue |
 | POST | `/admin/response-actions/:id/approve` | bearer | **different** admin required |
@@ -369,6 +377,71 @@ returns `403` with an explanation that names the rule, so the UI can say why.
 { "error": { "code": "forbidden",
              "message": "Four-eyes: a response action must be approved by a different admin." } }
 ```
+
+---
+
+## YARA rules
+
+Tenant-authored detection content. The platform validates, versions and
+distributes; it does not execute YARA server-side.
+
+```json
+{ "name": "becetti_test_marker", "namespace": "becetti",
+  "source": "rule becetti_test_marker { … }",
+  "description": "Detects the test marker", "tags": ["test"],
+  "severity": "high", "enabled": true }
+```
+
+Validation is structural, not a full compile: the source must parse into
+`meta` → `strings` → `condition` in that order, declare the rule it claims to,
+balance braces and quotes, define at least one `$string`, and avoid
+`import`/`include` (unsupported). Invalid rules are **stored** so the author can
+fix them, but `enabled` is forced to `false` and enabling them is refused — a
+broken rule must never reach an agent.
+
+Re-posting a rule with the same `name` creates `version + 1`; it never
+overwrites history.
+
+---
+
+## Email change
+
+```json
+{ "currentPassword": "…", "newEmail": "new@example.com" }
+```
+
+Requires the current password: a stolen session token alone must not be able to
+move the account to an attacker-controlled address. The change is written to
+`email_changes`, audited as `auth.email_changed`, and every other refresh token
+is revoked because the login identifier changed. An address already in use
+returns `409`.
+
+---
+
+## Plans and entitlements
+
+```json
+{ "plan": "free", "planName": "Trial",
+  "limits": {
+    "seats":   { "limit": 10, "used": 3, "remaining": 7 },
+    "devices": { "limit": 25, "used": 1, "remaining": 24 },
+    "telemetryDays": { "limit": 90 },
+    "auditDays": { "limit": 730 }
+  },
+  "features": { "detections": true, "incidents": true },
+  "usage": { "detections30d": 42 } }
+```
+
+| Plan | Seats | Devices | Telemetry | Audit |
+|------|-------|---------|-----------|-------|
+| Trial | 10 | 25 | 90 d | 730 d |
+| Starter | 25 | 250 | 180 d | 730 d |
+| Business | 100 | 2,500 | 365 d | 1,095 d |
+| Enterprise | 1,000 | 50,000 | 1,095 d | 2,555 d |
+
+Seats in use counts **active members plus pending invitations**, so minting
+invitations cannot exceed the plan. Limits live in the `plan_limits` table, not
+in code, so pricing changes ship without a deploy.
 
 ---
 

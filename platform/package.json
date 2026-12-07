@@ -14,7 +14,7 @@
     "start": "node api/index.js",
     "test": "node --test --test-reporter=spec tests/*.test.js",
     "seed": "node tools/seed.js",
-    "check": "node tools/validate-rules.mjs && node tools/audit-sql.mjs",
+    "check": "node tools/validate-rules.mjs && node tools/audit-sql.mjs && node tools/audit-perms.mjs && node tools/audit-schema.mjs",
     "migrate": "node tools/migrate.js",
     "test:watch": "node --test --watch tests/*.test.js"
   },

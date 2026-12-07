@@ -175,12 +175,28 @@ export default async function tenantRoutes(app) {
     const body = z.object({ email: z.string().email(), role: ROLE.default('analyst') }).parse(request.body ?? {});
     if (body.role === 'owner' && p.role !== 'owner') throw forbidden('Only an owner can invite another owner.');
 
+    // Seats in use = active memberships + invitations that have not been
+    // accepted yet. Counting only memberships would let an admin mint unlimited
+    // pending invitations past the plan limit, which is both an abuse vector and
+    // a billing hole. Re-inviting the same address refreshes the existing
+    // invitation instead of consuming a new seat, so the upsert below is not
+    // double-counted.
     const tenant = await db.query('select max_seats from tenants where id = $1', [p.tenantId]);
     const seats = await db.query(
-      `select count(*)::int as n from memberships where tenant_id = $1 and status in ('active','invited')`,
-      [p.tenantId]
+      `select
+         (select count(*)::int from memberships
+           where tenant_id = $1 and status in ('active','invited'))
+       + (select count(*)::int from invitations
+           where tenant_id = $1 and accepted_at is null and expires_at > now()
+             and lower(email) <> lower($2)) as n`,
+      [p.tenantId, body.email]
     );
-    if (seats.rows[0].n >= tenant.rows[0].max_seats) throw conflict('Seat limit reached for this plan.');
+    if (seats.rows[0].n >= tenant.rows[0].max_seats) {
+      throw conflict('Seat limit reached for this plan.', {
+        limit: tenant.rows[0].max_seats,
+        used: seats.rows[0].n,
+      });
+    }
 
     const raw = generateToken('inv', 24);
     const res = await db.query(
@@ -368,17 +384,59 @@ export default async function tenantRoutes(app) {
   }));
 
   // ------------------------------------------------------ entitlements -----
+  //
+  // Reports what the tenant's plan allows AND what it is currently using, so a
+  // UI can render "8 of 10 seats" without a second round trip. Reading only the
+  // plan table would tell a customer what they bought but not whether they are
+  // about to hit a wall mid-incident.
   app.get('/entitlements', handler(async (request) => {
     const p = request.principal;
     requirePermission(p, 'tenant:read');
-    const res = await db.query('select feature, enabled, limits from entitlements where tenant_id = $1', [p.tenantId]);
-    const map = {};
-    for (const r of res.rows) map[r.feature] = { enabled: r.enabled, limits: r.limits };
-    return { plan: await currentPlan(db, p.tenantId), entitlements: map };
-  }));
-}
 
-async function currentPlan(db, tenantId) {
-  const r = await db.query('select plan from tenants where id = $1', [tenantId]);
-  return r.rows[0]?.plan ?? 'free';
+    const [tenant, plan, usage] = await Promise.all([
+      db.query('select plan, max_seats, max_devices, telemetry_retention_days from tenants where id = $1', [p.tenantId]),
+      db.query('select * from plan_limits where plan = (select plan from tenants where id = $1)', [p.tenantId]),
+      db.query(
+        `select
+           -- Seats in use must match how invitations are actually gated:
+          -- active members plus invitations still awaiting acceptance.
+          ((select count(*)::int from memberships where tenant_id = $1 and status in ('active','invited'))
+           + (select count(*)::int from invitations
+               where tenant_id = $1 and accepted_at is null and expires_at > now())) as seats_used,
+           (select count(*)::int from devices where tenant_id = $1 and status <> 'decommissioned') as devices_used,
+           (select count(*)::int from detections where tenant_id = $1 and detected_at > now() - interval '30 days') as detections_30d`,
+        [p.tenantId]
+      ),
+    ]);
+
+    const t = tenant.rows[0] ?? {};
+    const pl = plan.rows[0] ?? {};
+    const u = usage.rows[0] ?? {};
+    const remaining = (limit, used) => (limit == null ? null : Math.max(0, limit - used));
+
+    return {
+      plan: t.plan ?? 'free',
+      planName: pl.display_name ?? 'Trial',
+      limits: {
+        seats: { limit: t.max_seats ?? null, used: u.seats_used ?? 0, remaining: remaining(t.max_seats, u.seats_used ?? 0) },
+        devices: { limit: t.max_devices ?? null, used: u.devices_used ?? 0, remaining: remaining(t.max_devices, u.devices_used ?? 0) },
+        telemetryDays: { limit: t.telemetry_retention_days ?? null },
+        auditDays: { limit: pl.retention_audit_days ?? null },
+      },
+      features: Object.fromEntries((pl.features ?? []).map((f) => [f, true])),
+      usage: { detections30d: u.detections_30d ?? 0 },
+    };
+  }));
+
+  // Catalogue of every sellable plan. Public within the tenant so a UI can show
+  // upgrade paths without embedding pricing in the front end.
+  app.get('/plans', handler(async (request) => {
+    requirePermission(request.principal, 'tenant:read');
+    const res = await db.query(
+      `select plan, display_name, max_seats, max_devices, telemetry_days,
+              retention_audit_days, features
+       from plan_limits order by sort_order`
+    );
+    return { plans: res.rows };
+  }));
 }

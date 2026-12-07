@@ -159,6 +159,10 @@ export default async function incidentRoutes(app) {
       summary: z.string().max(10000).optional(),
     }).parse(request.body ?? {});
 
+    // Handing an incident to a different analyst is its own permission: a
+    // responder may work an incident without being able to reassign the queue.
+    if (body.assigneeId !== undefined) requirePermission(p, 'incidents:assign');
+
     const current = await db.query('select * from incidents where id = $1 and tenant_id = $2', [id, p.tenantId]);
     if (current.rows.length === 0) throw notFound('Incident not found.');
     const now = new Date();

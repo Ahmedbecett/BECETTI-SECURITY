@@ -26,7 +26,7 @@ export const badRequest = (message, details) => new ApiError(400, 'bad_request',
 export const unauthorized = (message = 'Authentication required.') => new ApiError(401, 'unauthorized', message);
 export const forbidden = (message = 'Insufficient permissions.') => new ApiError(403, 'forbidden', message);
 export const notFound = (message = 'Resource not found.') => new ApiError(404, 'not_found', message);
-export const conflict = (message) => new ApiError(409, 'conflict', message);
+export const conflict = (message, details) => new ApiError(409, 'conflict', message, details);
 export const payloadTooLarge = (message) => new ApiError(413, 'payload_too_large', message);
 export const tooManyRequests = (message = 'Rate limit exceeded.', details) =>
   new ApiError(429, 'rate_limited', message, details);

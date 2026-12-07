@@ -49,7 +49,10 @@ export default async function complianceRoutes(app) {
 
   app.post('/evidence', handler(async (request) => {
     const p = request.principal;
-    requirePermission(p, 'reports:generate');
+    // Reading: the export evaluates live evidence and verifies the audit chain.
+    // Nothing is persisted except the audit entry itself, so an auditor role
+    // (read-only by design) must be able to produce this pack.
+    requirePermission(p, 'compliance:read');
     const body = z.object({ frameworks: z.array(z.string()).min(1).max(10).default(Object.keys(FRAMEWORKS)) }).parse(request.body ?? {});
     const evaluations = [];
     for (const fw of body.frameworks) {

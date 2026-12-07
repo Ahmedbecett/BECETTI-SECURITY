@@ -82,7 +82,7 @@ export default async function reportRoutes(app) {
 
   app.delete('/:id', handler(async (request) => {
     const p = request.principal;
-    requirePermission(p, 'reports:generate');
+    requirePermission(p, 'reports:delete');
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
     const r = await db.query('delete from reports where id = $1 and tenant_id = $2', [id, p.tenantId]);
     if (r.rowCount === 0) throw notFound('Report not found.');

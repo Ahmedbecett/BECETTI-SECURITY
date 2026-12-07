@@ -314,6 +314,223 @@ export default async function intelRoutes(app) {
       matches24h: matches24.rows[0],
     };
   }));
+
+  // ----------------------------------------------------------- YARA rules ---
+  //
+  // YARA rules are authored by the customer for their own environment (their
+  // tooling, their supplier's installer). The platform stores and validates
+  // them and ships them to agents; it does not execute them server-side.
+  //
+  // `compile_status` records the server's structural verdict. A rule that fails
+  // validation is still stored (so the author can see the error and fix it) but
+  // is never sent to an agent as enabled.
+
+  const yaraRule = z.object({
+    name: z.string().min(1).max(128).regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'YARA identifiers must start with a letter or underscore'),
+    namespace: z.string().min(1).max(64).default('becetti'),
+    source: z.string().min(20).max(200_000),
+    description: z.string().max(2000).optional(),
+    tags: z.array(z.string().max(64)).max(32).default([]),
+    severity: z.enum(['info', 'low', 'medium', 'high', 'critical']).default('medium'),
+    enabled: z.boolean().default(true),
+  });
+
+  app.get('/yara', handler(async (request) => {
+    const p = request.principal;
+    requirePermission(p, 'intel:read');
+    const { limit, offset } = pageParams(request.query);
+    const res = await db.query(
+      `select id, name, namespace, description, tags, severity, enabled, version,
+              compile_status, compile_error, compiled_at, created_at, updated_at,
+              length(source) as source_bytes
+       from yara_rules
+       where tenant_id = $1
+       order by name, version desc
+       limit $2 offset $3`,
+      [p.tenantId, limit, offset]
+    );
+    return { rules: res.rows };
+  }));
+
+  app.get('/yara/:id', handler(async (request) => {
+    const p = request.principal;
+    requirePermission(p, 'intel:read');
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
+    const res = await db.query('select * from yara_rules where id = $1 and tenant_id = $2', [id, p.tenantId]);
+    if (res.rows.length === 0) throw notFound('Rule not found.');
+    return { rule: res.rows[0] };
+  }));
+
+  app.post('/yara', handler(async (request, reply) => {
+    const p = request.principal;
+    requirePermission(p, 'intel:write');
+    const body = yaraRule.parse(request.body ?? {});
+    const verdict = checkYaraSource(body.source, body.name);
+
+    const version = await db.query(
+      `select coalesce(max(version), 0) + 1 as next from yara_rules where tenant_id = $1 and name = $2`,
+      [p.tenantId, body.name]
+    );
+    const res = await db.query(
+      `insert into yara_rules
+         (tenant_id, name, namespace, source, description, tags, severity, enabled, version,
+          compile_status, compile_error, compiled_at, created_by)
+       values ($1,$2,$3,$4,$5,$6::text[],$7,$8,$9,$10,$11, now(), $12)
+       returning id, name, version, compile_status, compile_error`,
+      [p.tenantId, body.name, body.namespace, body.source, body.description ?? null, body.tags,
+       body.severity, body.enabled && verdict.valid, version.rows[0].next,
+       verdict.valid ? 'valid' : 'invalid', verdict.valid ? null : verdict.error, p.userId]
+    );
+    await audit(db, {
+      tenantId: p.tenantId, actorId: p.userId, action: 'yara.rule_created',
+      resourceId: res.rows[0].id, detail: { name: body.name, valid: verdict.valid }, ...clientMeta(request),
+    });
+    reply.code(201);
+    return { rule: res.rows[0], valid: verdict.valid, error: verdict.error ?? null };
+  }));
+
+  app.patch('/yara/:id', handler(async (request) => {
+    const p = request.principal;
+    requirePermission(p, 'intel:write');
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
+    const body = z.object({
+      enabled: z.boolean().optional(),
+      severity: z.enum(['info', 'low', 'medium', 'high', 'critical']).optional(),
+      description: z.string().max(2000).optional(),
+      tags: z.array(z.string().max(64)).max(32).optional(),
+    }).parse(request.body ?? {});
+
+    const sets = [];
+    const bag = [id, p.tenantId];
+    const stamp = (col, v) => { bag.push(v); sets.push(`${col} = $${bag.length}`); };
+    // Enabling a rule that failed validation would ship a broken rule to agents.
+    if (body.enabled === true) {
+      const cur = await db.query('select compile_status from yara_rules where id = $1 and tenant_id = $2', [id, p.tenantId]);
+      if (cur.rows.length === 0) throw notFound('Rule not found.');
+      if (cur.rows[0].compile_status !== 'valid') throw badRequest('Rule has not passed validation and cannot be enabled.');
+    }
+    if (body.enabled !== undefined) stamp('enabled', body.enabled);
+    if (body.severity) stamp('severity', body.severity);
+    if (body.description !== undefined) stamp('description', body.description);
+    if (body.tags) stamp('tags', body.tags);
+    if (sets.length === 0) throw badRequest('Nothing to update.');
+    const res = await db.query(
+      `update yara_rules set ${sets.join(', ')}, updated_at = now()
+       where id = $1 and tenant_id = $2 returning id, enabled, severity`,
+      bag
+    );
+    if (res.rowCount === 0) throw notFound('Rule not found.');
+    await audit(db, { tenantId: p.tenantId, actorId: p.userId, action: 'yara.rule_updated', resourceId: id, detail: body, ...clientMeta(request) });
+    return { rule: res.rows[0] };
+  }));
+
+  app.delete('/yara/:id', handler(async (request) => {
+    const p = request.principal;
+    requirePermission(p, 'intel:write');
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
+    const res = await db.query('delete from yara_rules where id = $1 and tenant_id = $2', [id, p.tenantId]);
+    if (res.rowCount === 0) throw notFound('Rule not found.');
+    await audit(db, { tenantId: p.tenantId, actorId: p.userId, action: 'yara.rule_deleted', resourceId: id, ...clientMeta(request) });
+    return { deleted: true };
+  }));
+
+  // Validate source without persisting: authors iterate before saving.
+  app.post('/yara/validate', handler(async (request) => {
+    requirePermission(request.principal, 'intel:read');
+    const body = z.object({ name: z.string().max(128), source: z.string().min(1).max(200_000) }).parse(request.body ?? {});
+    return checkYaraSource(body.source, body.name);
+  }));
+}
+
+/**
+ * Structural validation of YARA source.
+ *
+ * This is not a full YARA compiler — it cannot be, without shelling out to
+ * `yarac` and shipping it. What it does enforce is everything that makes a rule
+ * *safe to distribute*: it must parse into the expected sections, declare the
+ * rule it claims to declare, close every brace and string, reference only
+ * meta/strings/condition in order, and not contain the constructs that break
+ * agents in practice.
+ *
+ * A rule that fails here is stored but never enabled, so the author can fix it
+ * rather than losing their draft.
+ */
+export function checkYaraSource(source, expectedName) {
+  const errors = [];
+  const src = String(source ?? '');
+  if (!src.trim()) return { valid: false, error: 'Rule source is empty.' };
+
+  // Balanced braces, quotes and blocks.
+  let depth = 0;
+  let inString = false;
+  let inComment = false;
+  let inBlockComment = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    const next = src[i + 1];
+    if (inComment) { if (c === '\n') inComment = false; continue; }
+    if (inBlockComment) { if (c === '*' && next === '/') { inBlockComment = false; i++; } continue; }
+    if (inString) {
+      if (c === '\\') { i++; continue; }
+      if (c === '"') inString = false;
+      continue;
+    }
+    if (c === '/' && next === '/') { inComment = true; i++; continue; }
+    if (c === '/' && next === '*') { inBlockComment = true; i++; continue; }
+    if (c === '"') { inString = true; continue; }
+    if (c === '{') depth++;
+    if (c === '}') { depth--; if (depth < 0) break; }
+  }
+  if (inString) errors.push('Unterminated string literal.');
+  if (inBlockComment) errors.push('Unterminated block comment.');
+  if (depth !== 0) errors.push('Unbalanced braces.');
+
+  // Rule declarations.
+  const names = [...src.matchAll(/\brule\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?::[^{]*)?{/g)].map((m) => m[1]);
+  if (names.length === 0) errors.push('No `rule <name> { … }` declaration found.');
+  if (expectedName && names.length > 0 && !names.includes(expectedName)) {
+    errors.push(`Declared rule names (${names.join(', ')}) do not include "${expectedName}".`);
+  }
+  if (new Set(names).size !== names.length) errors.push('Duplicate rule name in the same file.');
+
+  // Section order: meta, strings, condition — condition is mandatory.
+  // Bodies are taken by brace matching rather than a lazy regex, so a rule
+  // written on a single line (or closed with "}" at column 0) is still checked.
+  const bodies = [];
+  for (const decl of src.matchAll(/rule\s+([A-Za-z_][A-Za-z0-9_]*)[^{]*{/g)) {
+    const start = decl.index + decl[0].length;
+    let d = 1;
+    let i = start;
+    let inStr = false;
+    for (; i < src.length && d > 0; i++) {
+      const ch = src[i];
+      if (inStr) { if (ch === '\\') i++; else if (ch === '"') inStr = false; continue; }
+      if (ch === '"') inStr = true;
+      else if (ch === '{') d++;
+      else if (ch === '}') d--;
+    }
+    bodies.push({ name: decl[1], body: src.slice(start, i - 1) });
+  }
+  for (const { name, body } of bodies) {
+    if (!/\bcondition\s*:/.test(body)) { errors.push(`Rule "${name}" has no condition block.`); continue; }
+    const order = ['meta', 'strings', 'condition']
+      .map((sec) => ({ sec, at: body.search(new RegExp(`\\b${sec}\\s*:`)) }))
+      .filter((x) => x.at >= 0);
+    for (let i = 1; i < order.length; i++) {
+      if (order[i].at < order[i - 1].at) errors.push(`Rule "${name}": "${order[i].sec}" appears before "${order[i - 1].sec}".`);
+    }
+  }
+
+  // Strings section must define at least one identifier when there is a strings block.
+  for (const m of src.matchAll(/strings\s*:([\s\S]*?)condition\s*:/g)) {
+    if (!/\$[A-Za-z0-9_]\w*\s*=/.test(m[1])) errors.push('A strings block defines no `$name =` pattern.');
+  }
+
+  // Constructs that silently misfire on real endpoints.
+  if (/\b(include|import)\b/.test(src)) errors.push('`include`/`import` are not supported; inline the definitions.');
+  if (src.length > 200_000) errors.push('Rule source exceeds 200 KB.');
+
+  return { valid: errors.length === 0, errors, error: errors.length ? errors.join(' ') : null };
 }
 
 function guessKind(value) {

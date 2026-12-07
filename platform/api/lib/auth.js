@@ -36,9 +36,9 @@ export const ROLE_PERMISSIONS = Object.freeze({
     'incidents:read', 'incidents:write', 'incidents:close', 'incidents:assign',
     'respond:execute', 'respond:approve',
     'intel:read', 'intel:write', 'rules:read', 'rules:write',
-    'playbooks:read', 'playbooks:write', 'reports:read', 'reports:generate',
-    'compliance:read', 'compliance:write',
-    'integrations:read', 'integrations:write', 'billing:read', 'audit:read',
+    'playbooks:read', 'playbooks:write', 'reports:read', 'reports:generate', 'reports:delete',
+    'compliance:read',
+    'integrations:read', 'integrations:write', 'audit:read',
     'keys:read', 'keys:write', 'hunt:execute',
   ],
   analyst: [
@@ -47,7 +47,7 @@ export const ROLE_PERMISSIONS = Object.freeze({
     'detections:read', 'detections:write', 'detections:suppress',
     'incidents:read', 'incidents:write', 'incidents:assign',
     'intel:read', 'rules:read', 'playbooks:read', 'reports:read', 'reports:generate',
-    'compliance:read', 'hunt:execute', 'audit:read',
+    'compliance:read', 'hunt:execute',
   ],
   responder: [
     'tenant:read', 'devices:read', 'devices:isolate',

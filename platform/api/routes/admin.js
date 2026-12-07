@@ -88,7 +88,9 @@ export default async function adminRoutes(app) {
   // ------------------------------------------------------ response queue ----
   app.get('/response-actions', handler(async (request) => {
     const p = request.principal;
-    requirePermission(p, 'devices:read');
+    // The queue reveals pending containment actions across the estate. That is
+    // responder-level visibility, not part of general device read access.
+    requirePermission(p, 'respond:execute');
     const { limit, offset } = pageParams(request.query);
     const status = typeof request.query.status === 'string' ? request.query.status : null;
     const bag = [p.tenantId];
