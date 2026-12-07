@@ -107,6 +107,53 @@ a boolean, so an investigator knows where to look.
 
 ---
 
+## Third-party (MSSP) access
+
+A managed service provider holding reach into a customer's workspace is the
+single most scrutinised relationship in a SOC purchase, because it is the one
+place where "who can see my data" has an answer the customer does not fully
+control. The model here is built around four rules:
+
+**1. A provider never out-ranks its customer.**
+Partner roles map down, not across. `partner_admin` and `partner_analyst` become
+`responder`; `partner_viewer` becomes `viewer`. A partner is never `admin` or
+`owner` inside a customer tenant, so it cannot invite its own staff into that
+tenant, change its plan or settings, mint API keys, or mint enrolment tokens.
+Every one of those is a way to entrench access, and none of them is needed to
+run the SOC.
+
+**2. The customer can revoke reach unilaterally.**
+`partner_access_enabled` on the tenant is a customer-side switch. The customer's
+own owner flips it in their workspace, and the partner's next request fails —
+without the customer having to leave the partner, lose their history, or ask the
+provider to co-operate. The switch is checked on every request, not cached in a
+token, so it takes effect immediately rather than at token expiry.
+
+**3. Access is resolved from the caller, never the request.**
+The tenant a partner may act on is derived from `partner_members` joined to the
+tenant's `managed_by_partner_id`. A partner id in a URL can never widen scope,
+because the URL's tenant is validated against the caller's own user id.
+
+**4. Offboarding destroys nothing.**
+Detaching a customer clears one column. Every device, event, detection, incident
+and audit row stays exactly where it was. A provider cannot use detachment — or
+the threat of it — as leverage over a customer's evidence.
+
+Access decisions are tested, not just documented: `tests/partners.test.js` asserts
+that a partner admin is refused `PATCH /tenant`, `POST /invitations` and
+`POST /enrollment-tokens` inside a customer workspace while still being allowed
+the read paths it needs.
+
+### Workspace switching
+
+Switching workspace rotates the session rather than mutating it. The new access
+token is minted for the target tenant, the membership is re-read at switch time
+(so a role revoked after login cannot travel), and the presented refresh token is
+revoked. This means a stolen access token is confined to the single tenant it was
+minted for, which is the whole point of putting the tenant in the token.
+
+---
+
 ## Rate limiting
 
 Token buckets, per IP, per policy. Presets are **per app instance** — a

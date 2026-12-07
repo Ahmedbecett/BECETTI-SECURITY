@@ -62,6 +62,11 @@ export default async function tenantRoutes(app) {
         region: z.enum(['eu', 'us', 'me', 'ap', 'au']).optional(),
         settings: z.record(z.string(), z.unknown()).optional(),
         telemetryRetentionDays: z.number().int().min(7).max(3650).optional(),
+        // The customer's own switch over their MSSP provider. A customer must be
+        // able to cut off partner reach without leaving the relationship — this
+        // is the control security questionnaires ask about, and making it a
+        // customer-side permission (not a partner one) is the point.
+        partnerAccessEnabled: z.boolean().optional(),
       })
       .parse(request.body ?? {});
 
@@ -70,6 +75,10 @@ export default async function tenantRoutes(app) {
     if (body.name) {
       bag.push(body.name);
       updates.push(`name = $${bag.length}`);
+    }
+    if (typeof body.partnerAccessEnabled === 'boolean') {
+      bag.push(body.partnerAccessEnabled);
+      updates.push(`partner_access_enabled = $${bag.length}`);
     }
     if (body.region) {
       bag.push(body.region);
@@ -89,7 +98,12 @@ export default async function tenantRoutes(app) {
       `update tenants set ${updates.join(', ')} where id = $${bag.length} returning id, name, region, settings, telemetry_retention_days`,
       bag
     );
-    await audit(db, { tenantId: p.tenantId, actorId: p.userId, action: 'tenant.updated', detail: body, ...clientMeta(request) });
+    // Turning partner access off is a security decision, not a cosmetic edit, so
+    // it gets its own audit action and is greppable in the customer's log.
+    const action = typeof body.partnerAccessEnabled === 'boolean'
+      ? (body.partnerAccessEnabled ? 'tenant.partner_access_enabled' : 'tenant.partner_access_disabled')
+      : 'tenant.updated';
+    await audit(db, { tenantId: p.tenantId, actorId: p.userId, action, detail: body, ...clientMeta(request) });
     return res.rows[0];
   }));
 

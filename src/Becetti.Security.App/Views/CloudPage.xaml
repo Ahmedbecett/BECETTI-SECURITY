@@ -43,6 +43,47 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
+            <!-- Workspace switcher. Hidden entirely for a single-company customer so the
+                 common case stays uncluttered; shown when this account covers several
+                 workspaces (a consultant or a service provider's analyst). -->
+            <Border Style="{StaticResource CardStyle}"
+                    Visibility="{x:Bind ViewModel.HasMultipleWorkspaces, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Workspace" Style="{StaticResource ValueStyle}" />
+                        <Button Grid.Column="1" Content="Refresh" Command="{x:Bind ViewModel.RefreshWorkspacesCommand}" />
+                    </Grid>
+                    <TextBlock Text="This account can access more than one workspace. Switching reloads everything below for the selected customer."
+                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,12" />
+
+                    <ListView ItemsSource="{x:Bind ViewModel.Workspaces}"
+                              SelectedItem="{x:Bind ViewModel.SelectedWorkspace, Mode=TwoWay}"
+                              MinHeight="40" SelectionMode="Single">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="models:WorkspaceSummary">
+                                <StackPanel Margin="0,6">
+                                    <TextBlock Text="{x:Bind DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock FontSize="12" Foreground="{StaticResource TextSecondaryBrush}">
+                                        <Run Text="Role:" />
+                                        <Run Text="{x:Bind Role}" />
+                                        <Run Text="  ·  " />
+                                        <Run Text="{x:Bind Plan}" />
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <Button Content="Switch Workspace" Margin="0,10,0,0"
+                            Command="{x:Bind ViewModel.SwitchWorkspaceCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}" />
+                </StackPanel>
+            </Border>
+
             <Border Style="{StaticResource CardStyle}" Visibility="{x:Bind ViewModel.IsSignedIn, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
                     <Grid>

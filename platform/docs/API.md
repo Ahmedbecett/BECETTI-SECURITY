@@ -469,6 +469,91 @@ returns `409`.
 
 ---
 
+## Workspaces (multi-tenant login)
+
+A user may belong to several workspaces. `GET /auth/me` lists them; these routes
+move between them without re-authenticating.
+
+| Method | Path | Auth | Notes |
+|--------|------|------|-------|
+| GET | `/auth/workspaces` | bearer | every reachable workspace, current flagged |
+| POST | `/auth/workspaces/:tenantId/switch` | bearer | new token bound to that tenant |
+
+```json
+POST /api/v1/auth/workspaces/8f2…/switch
+{ "refreshToken": "rft_…" }        // optional; revoked if supplied
+
+200 { "tenant": { "id": "8f2…", "role": "responder", "viaPartner": true },
+      "accessToken": "…", "refreshToken": "rft_…" }
+```
+
+Switching **rotates** rather than mutates the session: the new access token is
+minted for the target tenant, the membership is re-checked at switch time (a role
+removed after login cannot be carried across), and the presented refresh token is
+revoked. A switch attempt for a tenant the user cannot reach returns the same 403
+whether the tenant is unknown or forbidden, so workspace existence is not
+probeable. Users with MFA enabled must have verified MFA within the last 15
+minutes.
+
+---
+
+## MSSP partners
+
+A partner (managed security service provider) operates the SOC for many customer
+workspaces. Partner membership is separate from customer membership; a partner
+member has no membership row in the customer tenants they cover.
+
+### Partner staff
+
+| Method | Path | Role |
+|--------|------|------|
+| GET | `/partners` | any partner member |
+| GET | `/partners/:id` | any partner member |
+| GET | `/partners/:id/rollup` | any partner member |
+| POST | `/partners/:id/customers` | partner_admin |
+| DELETE | `/partners/:id/customers/:tenantId` | partner_admin |
+| GET/POST/PATCH/DELETE | `/partners/:id/staff…` | partner_admin |
+
+### The cross-customer rollup
+
+`GET /partners/:id/rollup?hours=24` returns every managed customer with devices,
+online devices, detections, critical detections, open incidents and SLA breaches,
+**sorted worst-first**. This is the partner's triage screen and the reason a
+partner buys the product. It returns aggregates only — never event contents,
+detection evidence or incident text — so a `partner_viewer` can run it.
+
+### Access containment — the part that closes deals
+
+Every access decision about a provider inside a customer tenant is deliberate:
+
+| Property | Behaviour | Why |
+|----------|-----------|-----|
+| Role mapping | `partner_admin`/`partner_analyst` → **responder**; `partner_viewer` → **viewer** | A provider must never out-rank the customer who owns the workspace |
+| Cannot invite | `POST /invitations` → 403 | Otherwise the provider plants its own staff and entrenches |
+| Cannot change tenant | `PATCH /tenant` → 403 | Plan, retention and settings belong to the customer |
+| Cannot mint device keys | `POST /enrollment-tokens` → 403 | Prevents silent device enrolment |
+| Can do SOC work | devices, telemetry, detections, incidents, response | The actual job |
+| Customer kill switch | `PATCH /tenant { "partnerAccessEnabled": false }` | Customer revokes reach **without** leaving the partner |
+| Detachment | `DELETE /partners/:id/customers/:tenantId` | Removes reach; deletes no customer data |
+
+The customer's own switch is the control security questionnaires ask about, and
+it is a **customer-side** permission: a partner cannot re-enable it for itself.
+
+### Operator provisioning
+
+Partner accounts are created by the platform operator, not self-served.
+
+| Method | Path | Auth |
+|--------|------|------|
+| GET | `/admin/platform/partners` | platform admin |
+| POST | `/admin/platform/partners` | platform admin |
+| POST | `/admin/platform/partners/:id/suspend` | platform admin |
+
+Suspending a partner closes every customer path at once because the access check
+joins on `partners.status`; restoring it restores reach without re-adding staff.
+
+---
+
 ## Plans and entitlements
 
 ```json

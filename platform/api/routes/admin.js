@@ -205,11 +205,17 @@ export default async function adminRoutes(app) {
     }).parse(request.body ?? {});
     const owner = await db.query('select id from users where lower(email) = $1', [body.ownerEmail.toLowerCase()]);
     if (owner.rows.length === 0) throw badRequest('Owner account does not exist yet.');
-    const limits = { free: [25, 5, 30], starter: [100, 10, 90], business: [1000, 50, 180], enterprise: [50_000, 1000, 730] }[body.plan];
+    // Limits come from plan_limits, never from a literal table in code. Two
+    // copies of the same numbers always drift, and the drift shows up as a
+    // customer paying for a plan whose limits do not match the price list.
+    const lim = await db.query(
+      'select max_devices, max_seats, telemetry_days from plan_limits where plan = $1', [body.plan]
+    );
+    if (lim.rows.length === 0) throw badRequest('Unknown plan.');
     const res = await db.query(
       `insert into tenants (slug, name, plan, max_devices, max_seats, telemetry_retention_days)
        values ($1,$2,$3,$4,$5,$6) returning id, slug, name, plan`,
-      [body.slug, body.name, body.plan, limits[0], limits[1], limits[2]]
+      [body.slug, body.name, body.plan, lim.rows[0].max_devices, lim.rows[0].max_seats, lim.rows[0].telemetry_days]
     );
     await db.query(`insert into memberships (tenant_id, user_id, role) values ($1,$2,'owner')`, [res.rows[0].id, owner.rows[0].id]);
     await db.query(`insert into subscriptions (tenant_id, plan, status, seats) values ($1,$2,'active',1)`, [res.rows[0].id, body.plan]);
@@ -227,6 +233,87 @@ export default async function adminRoutes(app) {
       id, JSON.stringify({ suspensionReason: body.reason, suspendedAt: new Date().toISOString() }),
     ]);
     await audit(db, { tenantId: id, actorId: p.userId, action: 'platform.tenant_suspended', detail: body, ...clientMeta(request) });
+    return { suspended: true };
+  }));
+
+  // ---------------------------------------------------------- partners ------
+  // Partner accounts are provisioned by the platform operator, not self-served:
+  // an MSSP gets commercial terms before it gets software access.
+
+  app.get('/platform/partners', handler(async (request) => {
+    requirePlatformAdmin(request.principal);
+    const res = await db.query(
+      `select p.id, p.slug, p.name, p.status, p.created_at,
+              (select count(*)::int from partner_members pm
+                where pm.partner_id = p.id and pm.status = 'active') as staff,
+              (select count(*)::int from tenants t
+                where t.managed_by_partner_id = p.id and t.status = 'active') as customers
+         from partners p order by p.created_at desc`
+    );
+    return { partners: res.rows };
+  }));
+
+  app.post('/platform/partners', handler(async (request, reply) => {
+    const p = request.principal;
+    requirePlatformAdmin(p);
+    const body = z.object({
+      slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/),
+      name: z.string().min(2).max(160),
+      adminEmail: z.string().email(),
+    }).parse(request.body ?? {});
+
+    const taken = await db.query('select 1 from partners where slug = $1', [body.slug]);
+    if (taken.rows.length > 0) throw conflict('That partner slug is already in use.');
+
+    const admin = await db.query('select id, status from users where lower(email) = lower($1)', [body.adminEmail]);
+    if (admin.rows.length === 0) throw badRequest('Administrator account does not exist yet.');
+    if (admin.rows[0].status !== 'active') throw badRequest('Administrator account is not active.');
+
+    const created = await db.query(
+      `insert into partners (slug, name, tenant_id) values ($1, $2, $3)
+       returning id, slug, name, status`,
+      [body.slug, body.name, p.tenantId ?? null]
+    );
+
+    await db.query(
+      `insert into partner_members (partner_id, user_id, role, status)
+       values ($1, $2, 'partner_admin', 'active')`,
+      [created.rows[0].id, admin.rows[0].id]
+    );
+
+    await audit(db, {
+      actorId: p.userId,
+      action: 'platform.partner_created',
+      resourceId: created.rows[0].id,
+      detail: { slug: body.slug, adminEmail: body.adminEmail },
+      ...clientMeta(request),
+    });
+    reply.code(201);
+    return created.rows[0];
+  }));
+
+  app.post('/platform/partners/:id/suspend', handler(async (request) => {
+    const p = request.principal;
+    requirePlatformAdmin(p);
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
+    const body = z.object({ reason: z.string().min(3).max(1000) }).parse(request.body ?? {});
+
+    const res = await db.query(
+      `update partners set status = 'suspended', updated_at = now() where id = $1 returning id`,
+      [id]
+    );
+    if (res.rows.length === 0) throw notFound('Partner not found.');
+
+    // Suspending a partner revokes all its reach at once because the access check
+    // joins on partners.status. No per-customer cleanup is needed, and restoring
+    // the partner restores reach without re-adding anyone.
+    await audit(db, {
+      actorId: p.userId,
+      action: 'platform.partner_suspended',
+      resourceId: id,
+      detail: { reason: body.reason },
+      ...clientMeta(request),
+    });
     return { suspended: true };
   }));
 

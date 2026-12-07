@@ -152,6 +152,40 @@ correct regex, which removes the entire class of bug.
 
 ---
 
+## Tenancy, MSSP partners and workspaces
+
+Three overlapping shapes, deliberately kept separate:
+
+| Shape | Table | Means |
+|-------|-------|-------|
+| Tenant | `tenants` | One customer's workspace and their data |
+| Membership | `memberships` | A person works in that workspace (their own employer) |
+| Partner | `partners` + `partner_members` | A provider works across many customers |
+
+**Multi-workspace login.** A user may hold several memberships or partner reach.
+`GET /auth/workspaces` lists them all; `POST /auth/workspaces/:id/switch` moves
+between them. Switching **rotates** the session — new access token for the target
+tenant, membership re-read at switch time, presented refresh token revoked — so a
+stolen token is confined to the one tenant it was minted for.
+
+**Partner access is mapped down, never across.** `partner_admin` and
+`partner_analyst` become `responder` inside a customer tenant; `partner_viewer`
+becomes `viewer`. A provider is never `admin` or `owner` there, so it cannot
+invite its own staff, change the customer's settings, or mint device keys. Those
+are the four ways access is entrenched, and none of them is needed to run a SOC.
+
+**The customer holds the switch.** `PATCH /tenant { "partnerAccessEnabled": false }`
+closes every partner path for that workspace immediately — the check is per
+request, not cached in a token. Detaching a customer (`DELETE
+/partners/:id/customers/:tenantId`) clears one column and deletes no customer
+data, so offboarding cannot be used as leverage over evidence.
+
+**Operator provisioning.** Partner accounts are created by the platform operator
+(`POST /admin/platform/partners`), not self-served. Suspending a partner closes
+every customer path at once because access joins on `partners.status`.
+
+---
+
 ## Tenancy and authorisation
 
 Every row that belongs to a customer carries `tenant_id`, and the value always
@@ -264,12 +298,16 @@ action types are refused and logged rather than guessed at.
 
 ## Tests
 
-124 tests, no external services required — every suite runs against a real
+190 tests, no external services required — every suite runs against a real
 PostgreSQL (PGlite) with all migrations applied.
 
 | File | Covers |
 |------|--------|
 | `detection.test.js` | MITRE integrity, condition operators, five kill-chain scenarios, windows, suppression, hot-swap, throughput (~5k events) |
+| `agent-contract.test.js` | the exact payloads the Windows agent sends; every event type the mapper emits; the detections those payloads must raise; replay dedup; check-in action field names |
+| `enrollment.test.js` | self-service enrolment: one-use tokens, use limits, revocation, expiry, indistinguishable failures, no tenant leakage |
+| `workspaces.test.js` | listing and switching workspace; role re-checked at switch; token rotation; cross-tenant switching refused |
+| `partners.test.js` | MSSP partner provisioning, customer onboarding, cross-customer rollup, role containment, customer kill switch, offboarding |
 | `security.test.js` | scrypt hashing, password policy, RFC 6238 TOTP, key rotation, RBAC, AES-GCM, rate limiting, SSRF guards, hunt-query injection safety |
 | `api.test.js` | register/login/refresh, cross-tenant isolation, enrolment→check-in→four-eyes isolation, ingest→detect→incident, hunts, intel, compliance, reports, dry-run playbooks, audit tamper detection |
 | `workers.test.js` | retention windows and minimums, per-framework evidence, SLA breach idempotency |

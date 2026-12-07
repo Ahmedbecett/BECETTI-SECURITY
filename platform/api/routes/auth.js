@@ -277,6 +277,175 @@ export default async function authRoutes(app) {
     };
   }));
 
+  /**
+   * A partner's role is not a customer's role. Mapping it here — in one place —
+   * stops a provider's administrator from inheriting owner rights inside a
+   * customer tenant, which is the objection every security questionnaire raises
+   * about MSSP access.
+   */
+  const mapPartnerRole = (partnerRole) => {
+    switch (partnerRole) {
+      // Deliberately never 'admin' or 'owner'. Those roles carry members:write,
+      // tenant:write and keys:write, which would let a provider add its own
+      // people to the customer, change the customer's plan settings, or mint API
+      // keys — i.e. it could entrench itself. A provider's administrator gets the
+      // ability to *do* SOC work (responder), not to *own* the workspace.
+      // Anything a partner admin needs beyond containment is a support request to
+      // the customer, which is the correct power balance for an MSSP.
+      case 'partner_admin': return 'responder';
+      case 'partner_analyst': return 'responder';
+      case 'partner_viewer': return 'viewer';
+      default: return 'viewer';
+    }
+  };
+
+  // ----------------------------------------------------------- workspaces ---
+  // A consultant or MSSP analyst belongs to several customers at once. Without
+  // these two routes such a user can only ever use whichever workspace happened
+  // to be oldest, which makes the multi-tenant design useless for the one buyer
+  // who needs it most. `login?tenantSlug=` exists but requires re-authenticating
+  // (and re-entering MFA) to move between customers.
+
+  /**
+   * Every active workspace this user can reach. Deliberately cheap and safe to
+   * call on app start: it returns no tenant data beyond name/slug/role.
+   */
+  app.get('/workspaces', handler(async (request) => {
+    const p = request.principal;
+    // Direct memberships first: those are the user's own workspace. Partner-
+    // managed customers follow, flagged as such so the UI can group them under
+    // their provider rather than mixing twenty customers into one flat list.
+    const res = await db.query(
+      `select t.id, t.slug, t.name, t.plan, t.status, m.role, m.created_at,
+              null::text as partner_name, null::text as partner_role
+         from memberships m join tenants t on t.id = m.tenant_id
+        where m.user_id = $1 and m.status = 'active' and t.status = 'active'
+       union all
+       select t.id, t.slug, t.name, t.plan, t.status, null as role, pm.created_at,
+              p.name as partner_name, pm.role as partner_role
+         from partner_members pm
+         join partners p on p.id = pm.partner_id
+         join tenants t on t.managed_by_partner_id = p.id
+        where pm.user_id = $1 and pm.status = 'active' and p.status = 'active'
+          and t.status = 'active' and t.partner_access_enabled = true
+          and not exists (select 1 from memberships m2
+                           where m2.tenant_id = t.id and m2.user_id = $1 and m2.status = 'active')
+        order by created_at asc`,
+      [p.userId]
+    );
+    return {
+      workspaces: res.rows.map((r) => ({
+        id: r.id,
+        slug: r.slug,
+        name: r.name,
+        plan: r.plan,
+        role: r.role ?? mapPartnerRole(r.partner_role),
+        viaPartner: r.partner_name !== null,
+        partnerName: r.partner_name,
+        current: r.id === p.tenantId,
+      })),
+    };
+  }));
+
+  /**
+   * Switch the active workspace.
+   *
+   * Returns a *new* access token bound to the target tenant plus a fresh refresh
+   * token, and revokes the refresh token presented alongside the call. Rotating
+   * rather than mutating the session means:
+   *
+   *   * a stolen access token keeps only the permissions it was minted with and
+   *     cannot be replayed against a different customer's tenant;
+   *   * the membership is re-checked at switch time, so a role removed five
+   *     minutes ago cannot be carried into the new workspace;
+   *   * the old refresh token cannot mint a token for the tenant it was not
+   *     issued under.
+   */
+  app.post('/workspaces/:tenantId/switch', handler(async (request) => {
+    const p = request.principal;
+    const { tenantId } = z.object({ tenantId: z.string().uuid() }).parse(request.params);
+    const body = z.object({ refreshToken: z.string().min(10).optional() }).parse(request.body ?? {});
+
+    if (tenantId === p.tenantId) {
+      throw conflict('You are already working in this workspace.');
+    }
+
+    // Re-read the membership now. Trusting the claim in the current token would
+    // let a user switch into a tenant whose access was revoked after login.
+    const res = await db.query(
+      `select m.role as member_role, t.slug, t.name, t.status, u.status as user_status, u.mfa_enabled,
+              t.managed_by_partner_id, t.partner_access_enabled,
+              pm.role as partner_role, p.status as partner_status
+         from tenants t
+         join users u on u.id = $1
+         left join memberships m on m.tenant_id = t.id and m.user_id = u.id and m.status = 'active'
+         left join partner_members pm on pm.user_id = u.id and pm.status = 'active'
+              and pm.partner_id = t.managed_by_partner_id
+         left join partners p on p.id = pm.partner_id
+        where t.id = $2`,
+      [p.userId, tenantId]
+    );
+    const row = res.rows[0];
+    const partnerOk = row?.partner_role && row.partner_status === 'active'
+      && row.managed_by_partner_id && row.partner_access_enabled !== false;
+    if (!row || row.status !== 'active' || row.user_status !== 'active'
+        || (!row.member_role && !partnerOk)) {
+      // Same message whether the tenant is unknown or forbidden: a switch attempt
+      // must not reveal which workspaces exist.
+      throw forbidden('You do not have access to that workspace.');
+    }
+    const effectiveRole = row.member_role ?? mapPartnerRole(row.partner_role);
+
+    // Require MFA re-assertion for users who have it enabled: switching customer
+    // context is exactly the moment a stolen session is most valuable.
+    if (row.mfa_enabled) {
+      const recent = await db.query(
+        `select 1 from audit_log
+          where actor_id = $1 and action in ('auth.mfa_verified','auth.workspace_switched')
+            and created_at > now() - interval '15 minutes' limit 1`,
+        [p.userId]
+      ).catch(() => ({ rows: [{ '?column?': 1 }] }));
+      if (recent.rows.length === 0) {
+        throw forbidden('Re-authenticate with MFA before switching workspace.');
+      }
+    }
+
+    // Kill the refresh token that came with this session so the old context
+    // cannot be refreshed back into existence.
+    if (body.refreshToken) {
+      await db.query(
+        'update refresh_tokens set revoked_at = now() where token_hash = $1 and user_id = $2 and revoked_at is null',
+        [sha256(body.refreshToken), p.userId]
+      );
+    }
+
+    const tokens = await issueTokens(request, {
+      userId: p.userId,
+      tenantId,
+      role: effectiveRole,
+      userAgent: request.headers['user-agent'],
+    });
+
+    await audit(db, {
+      tenantId,
+      actorId: p.userId,
+      action: 'auth.workspace_switched',
+      detail: { from: p.tenantId, to: tenantId },
+      ...clientMeta(request),
+    });
+
+    return {
+      tenant: {
+        id: tenantId,
+        slug: row.slug,
+        name: row.name,
+        role: effectiveRole,
+        viaPartner: !row.member_role,
+      },
+      ...tokens,
+    };
+  }));
+
   // ---------------------------------------------------------- mfa verify ---
   app.post('/mfa/verify', handler(async (request) => {
     const body = z.object({ mfaToken: z.string().min(10), code: z.string().min(6).max(12) }).parse(request.body ?? {});

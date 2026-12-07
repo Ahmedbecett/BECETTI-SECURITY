@@ -19,6 +19,7 @@ import tenantRoutes from './routes/tenants.js';
 import deviceRoutes from './routes/devices.js';
 import telemetryRoutes from './routes/telemetry.js';
 import enrollmentRoutes from './routes/enrollment.js';
+import partnerRoutes from './routes/partners.js';
 import detectionRoutes from './routes/detections.js';
 import incidentRoutes from './routes/incidents.js';
 import intelRoutes from './routes/intel.js';
@@ -187,26 +188,72 @@ export async function buildApp(deps) {
 
     if (cred.kind === 'jwt') {
       const payload = await app.deps.keyring.verify(cred.token);
-      // Confirm the membership still exists and is active: role revocation is
-      // immediate even while the access token is valid.
+      // Confirm access still exists and is active: revocation is immediate even
+      // while the access token is valid.
+      //
+      // Two ways to hold access to a tenant:
+      //   1. A direct membership (the customer's own staff).
+      //   2. Membership of the MSSP partner that manages the tenant, when the
+      //      customer has left partner access enabled.
+      //
+      // The partner path resolves to the same principal shape, so downstream
+      // routes need no awareness of it. Critically, the *partner's* role is
+      // mapped onto a least-privilege customer role here rather than being
+      // passed through: a partner_admin must not silently become owner of every
+      // customer tenant, or the customer could never outvote their provider.
       const res = await db.query(
-        `select m.role, m.status, u.status as user_status, u.mfa_enabled, u.is_platform_admin
-         from memberships m join users u on u.id = m.user_id
-         where m.user_id = $1 and m.tenant_id = $2`,
+        `select m.role, m.status, u.status as user_status, u.mfa_enabled, u.is_platform_admin,
+                t.managed_by_partner_id, t.partner_access_enabled,
+                pm.role as partner_role, p.status as partner_status
+           from users u
+           left join memberships m on m.user_id = u.id and m.tenant_id = $2
+           left join tenants t on t.id = $2
+           left join partner_members pm on pm.user_id = u.id and pm.status = 'active'
+                and pm.partner_id = t.managed_by_partner_id
+           left join partners p on p.id = pm.partner_id
+          where u.id = $1`,
         [payload.sub, payload.tid]
       );
       const row = res.rows[0];
-      if (!row || row.status !== 'active' || row.user_status !== 'active') {
+      if (!row || row.user_status !== 'active') {
+        throw unauthorized('Session is no longer valid.');
+      }
+
+      const hasMembership = row.role && row.status === 'active';
+      const hasPartnerAccess =
+        row.partner_role &&
+        row.partner_status === 'active' &&
+        row.managed_by_partner_id &&
+        row.partner_access_enabled !== false;
+
+      if (!hasMembership && !hasPartnerAccess) {
         throw unauthorized('Membership is no longer active.');
       }
+
+      // Mirrors mapPartnerRole() in routes/auth.js. Never admin/owner: those
+      // carry members:write and tenant:write, so a provider could add its own
+      // staff to the customer tenant or alter the customer's settings. See the
+      // longer note there.
+      const PARTNER_ROLE_MAP = {
+        partner_admin: 'responder',
+        partner_analyst: 'responder',
+        partner_viewer: 'viewer',
+      };
+
+      const effectiveRole = hasMembership ? row.role : PARTNER_ROLE_MAP[row.partner_role];
+
       request.principal = {
         kind: 'user',
         userId: payload.sub,
         tenantId: payload.tid,
-        role: row.role,
+        role: effectiveRole,
         sessionId: payload.sid,
         isPlatformAdmin: row.is_platform_admin === true,
         mfaEnabled: row.mfa_enabled === true,
+        // Records that this request is acting through partner reach, so audit
+        // entries and any stricter route can tell the two apart.
+        viaPartner: !hasMembership && hasPartnerAccess,
+        partnerRole: hasMembership ? null : row.partner_role,
       };
       return;
     }
@@ -265,6 +312,7 @@ export async function buildApp(deps) {
   await app.register(deviceRoutes, { prefix: '/api/v1/devices' });
   await app.register(telemetryRoutes, { prefix: '/api/v1' });
   await app.register(enrollmentRoutes, { prefix: '/api/v1' });
+  await app.register(partnerRoutes, { prefix: '/api/v1' });
   await app.register(detectionRoutes, { prefix: '/api/v1/detections' });
   await app.register(incidentRoutes, { prefix: '/api/v1/incidents' });
   await app.register(intelRoutes, { prefix: '/api/v1/intel' });
