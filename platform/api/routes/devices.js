@@ -368,7 +368,16 @@ export default async function deviceRoutes(app) {
     }
     return {
       ok: true,
-      pendingActions: pending.rows.map((r) => ({ id: r.id, action: r.action_type, params: r.params })),
+      // `type` is the field the shipped Windows agent deserialises into
+      // PlatformPendingAction; `action` is kept for the existing web clients so
+      // the contract change is additive rather than breaking.
+      pendingActions: pending.rows.map((r) => ({
+        id: r.id,
+        type: r.action_type,
+        action: r.action_type,
+        params: r.params,
+        expiresAt: r.expires_at,
+      })),
     };
   }));
 

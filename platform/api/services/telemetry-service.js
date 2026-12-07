@@ -102,19 +102,25 @@ export async function ingestBatch(app, { tenantId, device, rawEvents }) {
     );
   }
 
+  // `accepted` must mean "stored", not "parsed". The agent uses it to decide
+  // whether to drop a batch from its spool; reporting a duplicate as accepted
+  // tells the agent its telemetry landed when the platform discarded it.
   return {
-    accepted: normalized.length,
+    accepted: normalized.length - persist.duplicates,
     rejected: rejected.length,
     rejects: rejected.slice(0, 20),
     duplicates: persist.duplicates,
-    detections: detections.map((d) => ({
-      ruleId: d.rule_id,
-      ruleName: d.rule_name,
+    // Only detections this call actually created. `detections` also contains
+    // ones that matched but were deduplicated away (same rule + same event uid),
+    // and reporting those as new would make a retried batch look like a fresh
+    // alert — the agent would re-notify the user for an incident already shown.
+    detections: persist.newDetections.map((d) => ({
+      ruleId: d.ruleId,
+      ruleName: d.ruleName,
       severity: d.severity,
-      suppressed: d.suppressed ?? false,
+      suppressed: false,
       techniques: d.techniques,
-      eventUid: d.event_uid,
-      detectionId: d.persistedId ?? null,
+      detectionId: d.id,
     })),
     intelMatches: intelHits.length,
     durationMs: Date.now() - startedAt,

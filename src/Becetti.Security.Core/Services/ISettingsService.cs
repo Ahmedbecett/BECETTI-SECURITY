@@ -8,8 +8,21 @@ public sealed class AppSettings
     /// <summary>"en" or "ar".</summary>
     public string Language { get; set; } = "en";
 
-    /// <summary>Cloud API base URL. Empty means cloud features are not configured.</summary>
+    /// <summary>Licensing API base URL. Empty means cloud features are not configured.</summary>
     public string ApiBaseUrl { get; set; } = string.Empty;
+
+    /// <summary>
+    /// BECETTI SOC Platform base URL (the <c>platform/</c> service). Separate from
+    /// <see cref="ApiBaseUrl"/>: the licensing API owns accounts and updates, the
+    /// SOC platform owns telemetry, detections and response.
+    /// </summary>
+    public string PlatformBaseUrl { get; set; } = string.Empty;
+
+    /// <summary>Platform device id assigned at enrolment. Null until enrolled.</summary>
+    public Guid? PlatformDeviceId { get; set; }
+
+    /// <summary>Last successful telemetry delivery, for the UI to report honestly.</summary>
+    public DateTimeOffset? PlatformLastDeliveryUtc { get; set; }
 
     /// <summary>Telemetry is opt-in and OFF by default.</summary>
     public bool TelemetryOptIn { get; set; }
@@ -143,7 +156,38 @@ public interface ISettingsService
     AppSettings Current { get; }
     Task LoadAsync(CancellationToken ct = default);
     Task SaveAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Persist the current settings synchronously. Used by background workers
+    /// (telemetry delivery) that have no async context of their own.
+    /// </summary>
+    void Save();
+
     string DataDirectory { get; }
+}
+
+/// <summary>
+/// Small secret store for values that must be encrypted at rest and never appear
+/// in the settings file: currently the platform agent key.
+///
+/// Separate from <see cref="ITokenStore"/> because the lifetimes differ — a
+/// session token is short-lived and rotating, an agent key is long-lived and is
+/// the only credential that lets this device report telemetry.
+/// </summary>
+public interface ISecretStore
+{
+    /// <summary>True when values are protected with DPAPI.</summary>
+    bool ProtectionActive { get; }
+
+    string? Get(string name);
+    void Set(string name, string value);
+    void Delete(string name);
+}
+
+/// <summary>Names of stored secrets, centralised so a typo cannot silently disable reporting.</summary>
+public static class SecretNames
+{
+    public const string PlatformAgentKey = "platform.agentKey";
 }
 
 public interface ITokenStore

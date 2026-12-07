@@ -218,6 +218,47 @@ POST /api/v1/ingest/agent        header: x-agent-key
   `duplicates: N` and creates no new detections.
 * Detection runs inside ingest, so the response already lists what fired.
 * Rate limit: 600-event burst, 10 events/second sustained per IP.
+* The response reports `detections` for **newly created** detections only. A
+  replayed batch returns `detections: []` so the endpoint does not alert twice.
+
+### The Windows endpoint agent
+
+`src/Becetti.Security.Core/Services/PlatformAgent*.cs` is the client half of this
+system, shipped inside the WinUI app. It exists because the platform is useless if
+nothing feeds it.
+
+| File | Role |
+|------|------|
+| `Models/PlatformModels.cs` | DTOs — `PlatformEvent` and the `snake_case` JSON contract |
+| `Services/PlatformEventMapper.cs` | Windows observations → platform event shape |
+| `Services/PlatformAgentService.cs` | Consent gate, on-disk spool, batched delivery, check-in |
+| `Services/PlatformAgentRunner.cs` | Collection loop: event logs, WMI process diff, actions |
+
+**Enrolment.** An administrator mints an enrolment token in the console
+(`POST /enrollment-tokens`). The endpoint redeems it at `POST /enroll/with-token`,
+which is the only unauthenticated write in the API and can only create one device
+in one tenant. The returned `dk_…` agent key is stored with DPAPI and used for all
+later calls.
+
+**Delivery guarantees.** Events append to
+`%LOCALAPPDATA%\Becetti\Security\platform-spool.jsonl`; a batch is removed from
+the spool only after a 2xx response. On the first failure delivery stops and
+retains everything, so a network outage delays evidence instead of losing it. The
+spool is capped at 5,000 events — beyond that new events are dropped rather than
+filling the disk, because a full system disk is a worse outcome than a gap.
+
+**Privacy.** Capture is gated on `TelemetryOptIn`, which defaults to **off**.
+Nothing is written to the spool while it is off — the gate is on capture, not just
+transmission, so turning reporting off also stops the on-disk trace.
+
+**What is collected.** Security/System/Defender event log records (time-bounded
+queries), a diff of new processes with command lines via WMI, and nothing else. No
+file contents, no keystrokes, no screen capture.
+
+**Response actions.** `CheckinAsync` polls every 15 minutes and the runner acts on
+`full_scan`, `yara_scan`, `collect_triage`, `collect_forensics`,
+`update_signatures`, `flush_dns`, and records `isolate`/`release` requests. Unknown
+action types are refused and logged rather than guessed at.
 
 ---
 
@@ -263,6 +304,33 @@ npm start
 Supabase-specific extensions are isolated in `900_supabase_optional.sql`
 (`pgcrypto`, `pg_trgm`). The core schema needs neither, so the platform is not
 locked to a single provider.
+
+---
+
+## Verifying the agent end to end
+
+The agent and the platform are written in different languages, so nothing catches
+a drift between them at compile time. `tests/agent-contract.test.js` pins the exact
+payloads the C# client sends and asserts the expected detections still fire. To
+exercise the same path by hand against a running server:
+
+```bash
+# 1. an administrator mints a one-use code
+TOKEN=et_…   # POST /api/v1/enrollment-tokens
+
+# 2. the endpoint redeems it — no session, exactly like the Windows app
+curl -X POST $BASE/api/v1/enroll/with-token -H 'content-type: application/json' \
+  -d "{\"token\":\"$TOKEN\",\"deviceKey\":\"win-check-01\",\"hostname\":\"FIN-WS-014\",
+       \"platform\":\"windows\",\"agentVersion\":\"1.0.0\"}"
+# → { "device": {...}, "agentKey": "dk_…" }
+
+# 3. send what PlatformEventMapper produces for a Word→PowerShell chain
+curl -X POST $BASE/api/v1/ingest/agent -H "x-agent-key: $KEY" \
+  -H 'content-type: application/json' -d @win-events.json
+# → becetti.exec.001 (high) and becetti.exec.003 (critical)
+
+# 4. replay it: accepted must be 0 and detections must be []
+```
 
 ---
 

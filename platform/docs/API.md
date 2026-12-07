@@ -112,8 +112,59 @@ A weak password is rejected with a reason:
 | POST | `/devices/:id/scan` | bearer | request an on-demand scan |
 | POST | `/devices/:id/decommission` | bearer | retires the device |
 | GET | `/devices/:id/actions` | bearer | response-action history |
+| POST | `/enrollment-tokens` | bearer | mint a self-enrolment code |
+| GET | `/enrollment-tokens` | bearer | list tokens, with remaining uses |
+| POST | `/enrollment-tokens/:id/revoke` | bearer | kill a token immediately |
+| POST | `/enroll/with-token` | **public** | an endpoint redeems a code |
 
-Enrolment:
+### Two ways to enrol
+
+**By an administrator (bearer).** `POST /devices/enroll` requires a signed-in user
+with `devices:write`. Use this for a device an administrator is setting up at their
+own desk, or for a one-off device.
+
+**By the endpoint itself (enrolment token).** A machine that has never been seen
+has no agent key and no user session, so it cannot use the route above. Mint a
+token once in the console and hand the code to the endpoint (MDM, a script, or
+typed into the app). The endpoint then calls:
+
+```json
+POST /api/v1/enroll/with-token
+{ "token": "et_…", "deviceKey": "stable-per-install-id", "hostname": "FIN-WS-014",
+  "platform": "windows", "agentVersion": "1.0.0" }
+```
+
+```json
+201 { "device": { "id": "…", "hostname": "FIN-WS-014", "status": "online" },
+      "agentKey": "dk_…",
+      "ingestUrl": "https://soc.example.com/api/v1/ingest/agent" }
+```
+
+The token is a credential with a deliberately narrow reach:
+
+- It is stored only as a SHA-256 hash; the plaintext is returned once at creation.
+- It is bounded by `maxUses` (default 1) and `expiresInHours` (default 168).
+- It can only create a device in its own tenant — it grants no read access and
+  cannot be used after it is spent, expired, or revoked.
+- Unknown, expired, revoked and exhausted tokens all return the *same* 403 with the
+  same message, so a token cannot be probed by trying it.
+- The plan's device ceiling is enforced, so a token cannot exceed a paid seat count.
+- The redemption is audited as `device.enrolled_via_token`, and the token is
+  recorded on the device row for later forensics.
+
+Create a token:
+
+```json
+POST /api/v1/enrollment-tokens
+{ "label": "finance laptop rollout", "maxUses": 25, "expiresInHours": 48 }
+```
+
+```json
+201 { "id": "…", "token": "et_…", "max_uses": 25, "used_count": 0,
+      "expires_at": "2026-…" }
+```
+
+Enrolment by an administrator:
 
 ```json
 { "deviceKey": "stable-per-install-id", "hostname": "FIN-WS-014",

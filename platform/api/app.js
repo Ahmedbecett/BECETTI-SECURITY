@@ -18,6 +18,7 @@ import authRoutes from './routes/auth.js';
 import tenantRoutes from './routes/tenants.js';
 import deviceRoutes from './routes/devices.js';
 import telemetryRoutes from './routes/telemetry.js';
+import enrollmentRoutes from './routes/enrollment.js';
 import detectionRoutes from './routes/detections.js';
 import incidentRoutes from './routes/incidents.js';
 import intelRoutes from './routes/intel.js';
@@ -124,6 +125,10 @@ export async function buildApp(deps) {
     '/api/v1/auth/password/reset',
     '/api/v1/invitations/accept',
     '/api/v1/ingest/agent',
+    // A machine that has never been seen has no key yet, so redeeming an
+    // enrolment token cannot require one. The token *is* the credential;
+    // the route validates it before creating anything.
+    '/api/v1/enroll/with-token',
   ];
 
   // Endpoints where an enrolled agent authenticates with its own key.
@@ -259,6 +264,7 @@ export async function buildApp(deps) {
   await app.register(tenantRoutes, { prefix: '/api/v1' });
   await app.register(deviceRoutes, { prefix: '/api/v1/devices' });
   await app.register(telemetryRoutes, { prefix: '/api/v1' });
+  await app.register(enrollmentRoutes, { prefix: '/api/v1' });
   await app.register(detectionRoutes, { prefix: '/api/v1/detections' });
   await app.register(incidentRoutes, { prefix: '/api/v1/incidents' });
   await app.register(intelRoutes, { prefix: '/api/v1/intel' });
