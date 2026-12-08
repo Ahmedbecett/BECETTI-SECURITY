@@ -105,6 +105,26 @@ public sealed class EventStreamService : IEventStreamService, IDisposable
     private const int MaxMessageLength = 320;
 
     /// <summary>
+    /// Whether a channel exists on this host.
+    ///
+    /// EventLog.Exists is the cheap, documented check. It is Windows-only, so
+    /// it sits behind the same guard as everything else here.
+    /// </summary>
+    private static bool ChannelExists(string channel)
+    {
+        if (!OnWindows) return false;
+        try
+        {
+            return System.Diagnostics.EventLog.Exists(channel);
+        }
+        catch
+        {
+            // A name the API refuses to parse is, for our purposes, absent.
+            return false;
+        }
+    }
+
+    /// <summary>
     /// OS guard for the analyzer.
     ///
     /// EventLogWatcher, EventLogQuery and EventRecord are all annotated
@@ -153,6 +173,16 @@ public sealed class EventStreamService : IEventStreamService, IDisposable
 
             foreach (var channel in _channels)
             {
+                // EventLogWatcher does not verify that a channel exists: given a
+                // name that is not present it subscribes happily and then
+                // delivers nothing, forever. Reporting that as "watched" would
+                // be a silent lie, so existence is checked explicitly first.
+                if (!ChannelExists(channel))
+                {
+                    failures.Add($"{channel}: not present");
+                    continue;
+                }
+
                 try
                 {
                     var query = new EventLogQuery(channel, PathType.LogName, "*")
@@ -163,7 +193,21 @@ public sealed class EventStreamService : IEventStreamService, IDisposable
 
                     var watcher = new EventLogWatcher(query);
                     watcher.EventRecordWritten += OnEventRecordWritten;
-                    watcher.Enabled = true;
+
+                    // Enable is what actually opens the channel, and it is where
+                    // a missing channel or a permissions problem surfaces. It is
+                    // done inside this try for exactly that reason: a watcher
+                    // that throws here must be disposed, not recorded as active.
+                    try
+                    {
+                        watcher.Enabled = true;
+                    }
+                    catch
+                    {
+                        watcher.EventRecordWritten -= OnEventRecordWritten;
+                        watcher.Dispose();
+                        throw;
+                    }
 
                     _watchers.Add(watcher);
                     subscribed.Add(channel);

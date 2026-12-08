@@ -118,9 +118,14 @@ public sealed class EventStreamServiceTests
             return;
         }
 
-        // The bogus channel must be reported, not silently accepted as existing.
+        // A channel that does not exist must be reported by name and must not
+        // be counted as watched. EventLogWatcher on its own would subscribe to
+        // a fabricated name and then deliver nothing forever, which is why the
+        // service checks existence before subscribing.
         Assert.Contains(stream.LastStartDiagnostics,
             d => d.Contains("Becetti-Does-Not-Exist", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(stream.ActiveChannels,
+            c => c.Contains("Becetti-Does-Not-Exist", StringComparison.OrdinalIgnoreCase));
 
         stream.Stop();
     }
