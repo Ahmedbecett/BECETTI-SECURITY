@@ -34,6 +34,9 @@ public sealed class AutonomousDefenseViewModel : ViewModelBase
     private string? _lastPackDirectory;
     private long _lastTypingTick;
 
+    private readonly Microsoft.UI.Dispatching.DispatcherQueue? _uiQueue =
+        Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+
     public AutonomousDefenseViewModel(
         ISelfHealingService selfHeal,
         IBehavioralBiometricsService behavior,
@@ -65,7 +68,7 @@ public sealed class AutonomousDefenseViewModel : ViewModelBase
         _meshEnabled = settings.Current.ThreatMeshEnabled;
 
         _mesh.IoCReceived += (_, ioc) =>
-            Microsoft.UI.Xaml.Application.Current?.DispatcherQueue.TryEnqueue(() =>
+            _uiQueue?.TryEnqueue(() =>
             {
                 MeshIoCs.Insert(0, ioc);
                 MeshStatus = $"Received {MeshIoCs.Count} IoC(s) from peer {ioc.SourcePeer}.";
