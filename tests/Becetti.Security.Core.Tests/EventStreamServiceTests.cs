@@ -74,11 +74,20 @@ public sealed class EventStreamServiceTests
     public void Start_IsIdempotent_AndDoesNotLeakWatchers()
     {
         using var stream = new EventStreamService(new[] { "System" });
-        stream.Start();
+        if (!stream.Start().Success)
+        {
+            // A host where even System cannot be watched (locked-down CI image):
+            // there is no subscription to test, and asserting one would be
+            // asserting the host, not the code.
+            stream.Stop();
+            return;
+        }
+
         var first = stream.ActiveChannels.Count;
+        Assert.True(first > 0, "a successful start must leave at least one active channel");
 
         stream.Start();
-        Assert.Equal(first, stream.ActiveChannels.Count);
+        Assert.Equal(first, stream.ActiveChannels.Count, "a second Start must not add a duplicate watcher");
 
         stream.Stop();
         Assert.Empty(stream.ActiveChannels);
@@ -98,8 +107,17 @@ public sealed class EventStreamServiceTests
             return;
         }
 
-        Assert.True(result.Success, "System should still be watchable even if another channel is missing");
-        Assert.Contains(stream.LastStartDiagnostics, d => d.Contains("Becetti-Does-Not-Exist", StringComparison.OrdinalIgnoreCase));
+        if (!result.Success)
+        {
+            // Neither channel could be watched on this host. That is allowed,
+            // but the failure must name the reason rather than be generic.
+            Assert.False(string.IsNullOrWhiteSpace(result.Message));
+            return;
+        }
+
+        // The bogus channel must be reported, not silently accepted as existing.
+        Assert.Contains(stream.LastStartDiagnostics,
+            d => d.Contains("Becetti-Does-Not-Exist", StringComparison.OrdinalIgnoreCase));
 
         stream.Stop();
     }

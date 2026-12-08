@@ -104,6 +104,20 @@ public sealed class EventStreamService : IEventStreamService, IDisposable
     /// <summary>Message text is truncated to keep a batch sendable.</summary>
     private const int MaxMessageLength = 320;
 
+    /// <summary>
+    /// OS guard for the analyzer.
+    ///
+    /// EventLogWatcher, EventLogQuery and EventRecord are all annotated
+    /// [SupportedOSPlatform("windows")]. Without a guard the platform
+    /// compatibility analyzer emits CA1416 for every use, which drowns the build
+    /// in warnings and, worse, trains readers to ignore them. A declared guard
+    /// is the project's existing pattern (see PlatformAgentRunner) and is
+    /// truthful: every path below is reached only when this is true or is
+    /// already inside a Windows-only subscription.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatformGuard("windows")]
+    private static bool OnWindows => OperatingSystem.IsWindows();
+
     private readonly string[] _channels;
     private readonly ConcurrentQueue<EventRecord> _queue = new();
     private readonly List<EventLogWatcher> _watchers = new();
@@ -127,7 +141,7 @@ public sealed class EventStreamService : IEventStreamService, IDisposable
 
     public OperationResult<bool> Start()
     {
-        if (!OperatingSystem.IsWindows())
+        if (!OnWindows)
             return OperationResult<bool>.Fail("The live event stream requires Windows.", "UNSUPPORTED_OS");
 
         lock (_gate)
@@ -198,7 +212,7 @@ public sealed class EventStreamService : IEventStreamService, IDisposable
             {
                 try
                 {
-                    watcher.Enabled = false;
+                    if (OnWindows) watcher.Enabled = false;
                     watcher.EventRecordWritten -= OnEventRecordWritten;
                     watcher.Dispose();
                 }
@@ -227,6 +241,9 @@ public sealed class EventStreamService : IEventStreamService, IDisposable
     /// </summary>
     private void OnEventRecordWritten(object? sender, EventRecordWrittenEventArgs e)
     {
+        // This callback is only ever wired up from Start(), which refuses to run
+        // off Windows. The guard is stated so the analyzer can see it too.
+        if (!OnWindows) return;
         if (e.EventRecord is null) return;
 
         try
@@ -288,6 +305,22 @@ public sealed class EventStreamService : IEventStreamService, IDisposable
     /// </summary>
     internal static SiemEventEntry ToEntry(EventRecord record)
     {
+        // Defensive: a caller could hand a record constructed elsewhere. Reading
+        // FormatDescription off Windows would throw, so return the shape without
+        // the formatted message instead of failing.
+        if (!OnWindows)
+        {
+            return new SiemEventEntry
+            {
+                Timestamp = DateTimeOffset.UtcNow,
+                LogName = record.LogName ?? string.Empty,
+                EventId = record.Id,
+                Level = MapLevel(record.Level),
+                ProviderName = record.ProviderName ?? string.Empty,
+                Message = string.Empty,
+            };
+        }
+
         var message = record.FormatDescription() ?? string.Empty;
         message = message.Replace("\r", " ").Replace("\n", " ").Trim();
         if (message.Length > MaxMessageLength) message = message[..MaxMessageLength];
