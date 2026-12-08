@@ -240,7 +240,7 @@ public partial class App : Application
         MainWindow = mainWindow;
         mainWindow.Activate();
 
-        WireAdvancedSecurityGuards(settings, notifications);
+        WireAdvancedSecurityGuards(settings, notifications, mainWindow.DispatcherQueue);
 
         // Handle Windows Explorer Right-Click ("Scan with BECETTI YARA") launch argument
         var yaraScanArg = ExtractYaraScanArgument(Environment.GetCommandLineArgs());
@@ -250,7 +250,7 @@ public partial class App : Application
 
     private static Services.BehavioralMouseProbe? _mouseProbe;
 
-    private static void WireAdvancedSecurityGuards(ISettingsService settings, Services.NotificationService notifications)
+    private static void WireAdvancedSecurityGuards(ISettingsService settings, Services.NotificationService notifications, Microsoft.UI.Dispatching.DispatcherQueue uiQueue)
     {
         var folderGuard = Services.GetRequiredService<IRealTimeYaraGuardService>();
         folderGuard.AutoQuarantineEnabled = settings.Current.RealTimeYaraAutoQuarantine;
@@ -438,7 +438,7 @@ public partial class App : Application
 
                     if (settings.Current.BehavioralBiometricsEnabled)
                     {
-                        var queue = _window?.DispatcherQueue;
+                        var queue = uiQueue;
                         if (queue is not null)
                         {
                             _mouseProbe?.Dispose();
