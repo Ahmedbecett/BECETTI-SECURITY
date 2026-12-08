@@ -14,6 +14,23 @@
             <InfoBar Title="Error" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" Severity="Error" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" IsClosable="False" Margin="0,0,0,16" />
             <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" Width="32" Height="32" Margin="0,0,0,16" />
             <Border Style="{StaticResource CardStyle}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,24,0">
+                        <TextBlock Text="{x:Bind ViewModel.ScoreText, Mode=OneWay}" FontSize="44" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Center" />
+                        <TextBlock Text="{x:Bind ViewModel.Grade, Mode=OneWay}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="6">
+                        <TextBlock x:Uid="PrivacyScoreLabel" helpers:Loc.Uid="PrivacyScoreLabel" Text="Privacy score" Style="{StaticResource LabelStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.ScoreSummary, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                        <Button x:Uid="PrivacyScoreShareButton" helpers:Loc.Uid="PrivacyScoreShareButton" Content="Share score card" Click="ShareScoreButton_Click" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource CardStyle}">
                 <StackPanel>
                     <TextBlock x:Uid="PrivacyPermissionsLabel" helpers:Loc.Uid="PrivacyPermissionsLabel" Text="App permissions (device-wide)" Style="{StaticResource LabelStyle}" />
                     <ItemsControl ItemsSource="{x:Bind ViewModel.Permissions, Mode=OneWay}" Margin="0,4,0,0">

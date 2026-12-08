@@ -1291,4 +1291,25 @@ BECETTI SECURITY never simulates or fabricates detections.</value>
   <data name="DomainHosting_Subtitle.Text" xml:space="preserve">
     <value>Canlı DNS ve Küresel Yayılım · Resmi IANA RDAP/WHOIS · SSL/TLS ve HTTP Başlıkları · SPF/DMARC/DKIM · IP/ASN/DNSBL/Portlar · crt.sh Alt Alan Adları</value>
   </data>
+  <data name="PrivacyScoreLabel.Text" xml:space="preserve">
+    <value>Gizlilik puanı</value>
+  </data>
+  <data name="PrivacyScoreShareButton.Content" xml:space="preserve">
+    <value>Puan kartını paylaş</value>
+  </data>
+  <data name="DataBreachWatchLabel.Text" xml:space="preserve">
+    <value>İzlenen e-postalar</value>
+  </data>
+  <data name="DataBreachWatchBox.PlaceholderText" xml:space="preserve">
+    <value>e-posta@izle</value>
+  </data>
+  <data name="DataBreachWatchAddButton.Content" xml:space="preserve">
+    <value>Ekle</value>
+  </data>
+  <data name="DataBreachWatchCheckAllButton.Content" xml:space="preserve">
+    <value>Tümünü şimdi denetle</value>
+  </data>
+  <data name="DataBreachWatchRemoveButton.Content" xml:space="preserve">
+    <value>Kaldır</value>
+  </data>
 </root>

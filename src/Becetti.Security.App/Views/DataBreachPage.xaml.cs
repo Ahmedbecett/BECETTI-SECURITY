@@ -1,4 +1,5 @@
 using Becetti.Security.App.ViewModels;
+using Becetti.Security.Core.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -26,5 +27,11 @@ public sealed partial class DataBreachPage : Page
     {
         if (sender is PasswordBox box)
             ViewModel.PasswordInput = box.Password;
+    }
+
+    private void RemoveWatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.DataContext is BreachWatchEntry entry)
+            ViewModel.RemoveWatch(entry);
     }
 }

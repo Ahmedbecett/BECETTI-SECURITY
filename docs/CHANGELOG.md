@@ -1,5 +1,44 @@
 # BECETTI SECURITY — Changelog
 
+## 1.3.0 — Privacy Score + Breach Watchlist (growth release)
+
+Two user-facing features from the post-1.2.0 product roadmap: a shareable
+privacy score and continuous email breach monitoring.
+
+### Privacy score (Privacy page)
+- New `PrivacyScoreCalculator` — a pure, unit-tested 0–100 privacy-posture
+  score computed only from signals the page actually measured (device
+  permission states, UAC, real-time protection, firewall per profile).
+  Unknown signals are never penalised; penalties are documented constants
+  (permissions 3/each capped at 18, UAC 20, RTP 15, firewall 10) with exact
+  A–F grade boundaries.
+- The Privacy page now runs its checks on arrival and shows the score with a
+  grade and a short explanation of what was measured.
+- **Share score card**: renders the score as a standalone PNG card
+  (640 px, dark card with accent border), saves it to the user's Pictures
+  folder and places the file on the clipboard for sharing anywhere. The card
+  is rendered behind the live page content so there is no visible flicker.
+
+### Data Breach watchlist (Data Breach Monitor page)
+- New `BreachWatchService`: up to 20 watched email addresses persisted in
+  local settings (`AppSettings.BreachWatchlist`) — never uploaded anywhere
+  except as the checks the user asked for.
+- Watched emails are re-checked **at every app start** (bounded well inside
+  the backend's per-minute rate limit) and on demand via "Check all now".
+- New breaches (clean on the previous check, breached now) are counted per
+  sweep and raise a single critical Windows notification per sweep; every
+  check is appended to the local breach-check audit history like a manual
+  check.
+- Email validation/normalisation, duplicate rejection and the cap are
+  enforced in Core and covered by tests (no HTTP, no disk).
+
+### Tests & localisation
+- New `PrivacyScoreCalculatorTests` (penalties, caps, clamping, exact grade
+  boundaries) and `BreachWatchServiceTests` (normalisation, dedupe, cap,
+  sweep counting, error paths, audit history) — all with in-memory fakes.
+- 7 new UI strings × 6 languages (424 → 431 keys per language, full parity
+  preserved for en/ar/fr/es/de/tr).
+
 ## 1.2.0 — Comprehensive hardening release
 
 Supersedes the published `BECETTI-SECURITY_1.0.1.0_x64` build. Every item

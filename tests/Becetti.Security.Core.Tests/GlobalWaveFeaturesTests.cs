@@ -319,10 +319,10 @@ public sealed class GlobalWaveFeaturesTests : IDisposable
           { "tag_name": "msix-test-sidecar", "html_url": "https://github.com/x/releases/tag/s",
             "body": "notes", "published_at": "2026-12-08T00:00:00Z", "draft": false,
             "assets": [
-              { "name": "BECETTI-SECURITY_1.2.0.4000_x64.msix",
-                "browser_download_url": "https://github.com/x/releases/download/s/BECETTI-SECURITY_1.2.0.4000_x64.msix" },
-              { "name": "BECETTI-SECURITY_1.2.0.4000_x64.msix.sha256",
-                "browser_download_url": "https://github.com/x/releases/download/s/BECETTI-SECURITY_1.2.0.4000_x64.msix.sha256" }
+              { "name": "BECETTI-SECURITY_1.3.0.4000_x64.msix",
+                "browser_download_url": "https://github.com/x/releases/download/s/BECETTI-SECURITY_1.3.0.4000_x64.msix" },
+              { "name": "BECETTI-SECURITY_1.3.0.4000_x64.msix.sha256",
+                "browser_download_url": "https://github.com/x/releases/download/s/BECETTI-SECURITY_1.3.0.4000_x64.msix.sha256" }
             ] }
         ]
         """;
@@ -330,14 +330,14 @@ public sealed class GlobalWaveFeaturesTests : IDisposable
         var info = AppUpdaterService.ParseLatestReleaseJson(json, "1.0.0.50");
         Assert.NotNull(info);
         Assert.Equal(
-            "https://github.com/x/releases/download/s/BECETTI-SECURITY_1.2.0.4000_x64.msix.sha256",
+            "https://github.com/x/releases/download/s/BECETTI-SECURITY_1.3.0.4000_x64.msix.sha256",
             info!.MsixSha256Url);
-        Assert.Equal("1.2.0.4000", info.LatestVersion);
+        Assert.Equal("1.3.0.4000", info.LatestVersion);
         Assert.True(info.IsUpdateAvailable);
 
         // sha256sum format as written by CI: "<hex>  <filename>".
         var digest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-        Assert.Equal(digest, AppUpdaterService.ParseSha256Sidecar($"{digest}  BECETTI-SECURITY_1.2.0.4000_x64.msix"));
+        Assert.Equal(digest, AppUpdaterService.ParseSha256Sidecar($"{digest}  BECETTI-SECURITY_1.3.0.4000_x64.msix"));
         // Bare digest and CRLF line endings also parse.
         Assert.Equal(digest, AppUpdaterService.ParseSha256Sidecar(digest + "\r\n"));
         // A comment line is skipped, the real digest below it is used.
@@ -359,8 +359,8 @@ public sealed class GlobalWaveFeaturesTests : IDisposable
           { "tag_name": "msix-test-nosidecar", "html_url": "https://github.com/x/releases/tag/n",
             "body": "notes", "published_at": "2026-12-08T00:00:00Z", "draft": false,
             "assets": [
-              { "name": "BECETTI-SECURITY_1.2.0.4001_x64.msix",
-                "browser_download_url": "https://github.com/x/releases/download/n/BECETTI-SECURITY_1.2.0.4001_x64.msix" }
+              { "name": "BECETTI-SECURITY_1.3.0.4001_x64.msix",
+                "browser_download_url": "https://github.com/x/releases/download/n/BECETTI-SECURITY_1.3.0.4001_x64.msix" }
             ] }
         ]
         """;

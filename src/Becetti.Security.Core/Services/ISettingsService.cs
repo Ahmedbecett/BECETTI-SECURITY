@@ -136,6 +136,12 @@ public sealed class AppSettings
 
     /// <summary>True once the user has completed or dismissed the First-Run Onboarding Wizard.</summary>
     public bool OnboardingCompleted { get; set; }
+
+    /// <summary>
+    /// Emails watched by the Data Breach Monitor (re-checked at every app start
+    /// and on demand). Local only; capped at 20 entries by BreachWatchService.
+    /// </summary>
+    public List<BreachWatchEntry> BreachWatchlist { get; set; } = new();
 }
 
 public interface ISettingsService

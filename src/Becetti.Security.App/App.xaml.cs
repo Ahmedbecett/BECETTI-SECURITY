@@ -97,6 +97,7 @@ public partial class App : Application
         services.AddSingleton<IFileForensicsService, FileForensicsService>();
         services.AddSingleton<IRealTimeYaraGuardService, RealTimeYaraGuardService>();
         services.AddSingleton<IRansomwareCanaryService, RansomwareCanaryService>();
+        services.AddSingleton<IBreachWatchService, BreachWatchService>();
         services.AddSingleton<IClipboardGuardService, ClipboardGuardService>();
         services.AddSingleton<IUsbAutoScanService, UsbAutoScanService>();
         services.AddSingleton<IScheduledYaraUpdateService, ScheduledYaraUpdateService>();
@@ -315,6 +316,30 @@ public partial class App : Application
 
                 if (settings.Current.FimAutoWatchEnabled)
                     await fim.StartWatchingAsync();
+
+                // Data Breach watchlist: re-check watched emails once per app
+                // start. Bounded by the watchlist cap (20) which stays inside
+                // the backend's per-minute rate limit; failures leave the
+                // entries marked for the next sweep and never block startup.
+                try
+                {
+                    var watch = Services.GetRequiredService<IBreachWatchService>();
+                    if (watch.GetWatchlist().Count > 0)
+                    {
+                        var watchResult = await watch.CheckAllAsync();
+                        if (watchResult.Success &&
+                            watchResult.Value is { NewBreaches: > 0 } watchSummary)
+                        {
+                            await notifications.NotifyCriticalAsync(
+                                "BECETTI SECURITY — new breach exposure",
+                                $"{watchSummary.NewBreaches} watched email(s) appeared in new data breaches.");
+                        }
+                    }
+                }
+                catch
+                {
+                    // Background nicety — never block startup on it.
+                }
 
                 var scheduledYara = Services.GetRequiredService<IScheduledYaraUpdateService>();
                 await scheduledYara.LoadConfigAsync();

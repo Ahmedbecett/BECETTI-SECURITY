@@ -79,7 +79,7 @@ public sealed class OutboundRadarReport
 
 public sealed class AppReleaseInfo
 {
-    public string CurrentVersion { get; init; } = "1.2.0";
+    public string CurrentVersion { get; init; } = "1.3.0";
     public string LatestTag { get; init; } = string.Empty;
     public string LatestVersion { get; init; } = string.Empty;
     public bool IsUpdateAvailable { get; init; }
