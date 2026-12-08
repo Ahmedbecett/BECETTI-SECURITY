@@ -35,7 +35,10 @@ export default async function reportRoutes(app) {
     if (end - start > 366 * 86_400_000) throw badRequest('Report period cannot exceed one year.');
 
     const generated = await generateReport(db, { tenantId: p.tenantId, kind: body.kind, periodStart: start, periodEnd: end });
-    const title = body.title ?? `${body.kind} ${start.toISOString().slice(0, 10)} → ${end.toISOString().slice(0, 10)}`;
+    // ASCII hyphen, not an arrow: report titles are rendered into PDFs whose
+    // standard fonts cannot represent U+2192, and a title that becomes
+    // "2026-11-01 ? 2026-12-01" in a customer deliverable looks broken.
+    const title = body.title ?? `${body.kind} ${start.toISOString().slice(0, 10)} to ${end.toISOString().slice(0, 10)}`;
     const res = await db.query(
       `insert into reports (tenant_id, kind, title, period_start, period_end, sections, metrics, rendered_html, created_by)
        values ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9) returning id, created_at`,

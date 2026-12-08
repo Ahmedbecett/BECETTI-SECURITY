@@ -76,7 +76,14 @@ export function rememberWorkspace(id) {
   } catch { /* storage disabled */ }
 }
 
-function authHeaders() {
+/**
+ * Authorization header for the current access token.
+ *
+ * Exported for the two places that fetch a document instead of JSON — the
+ * report HTML view and the report PDF — because a plain fetch() there would
+ * omit the bearer token and fail with 401 even though the user is signed in.
+ */
+export function authHeaders() {
   return accessToken ? { authorization: `Bearer ${accessToken}` } : {};
 }
 

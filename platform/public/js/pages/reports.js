@@ -8,8 +8,8 @@
  */
 import { h, mount, clear, relTime, fmtDate, fmtDateTime, icon } from '../dom.js';
 import { ICONS } from '../icons.js';
-import { api } from '../api.js';
-import { statusPill, emptyState, errorState, skeletonRows, modal, notifyOk, notifyError } from '../ui.js';
+import { api, authHeaders } from '../api.js';
+import { statusPill, emptyState, errorState, skeletonRows, modal, notifyOk, notifyError, notifyWarn } from '../ui.js';
 
 // Mirrors KINDS in routes/reports.js exactly — the API validates the enum, so an
 // option not in this list would be rejected on submit.
@@ -73,7 +73,8 @@ export async function render(container, ctx) {
           h('td.muted.small', null, `${fmtDate(row.periodStart)} → ${fmtDate(row.periodEnd)}`),
           h('td.muted.small', null, relTime(row.createdAt)),
           h('td', null, h('div.row', { style: { gap: '6px' } },
-            h('button.btn.btn--sm', { type: 'button', onclick: () => openReport(row.id) }, icon(ICONS.download, 14), 'Open'),
+            h('button.btn.btn--sm', { type: 'button', onclick: () => openReport(row.id) }, 'Open'),
+            h('button.btn.btn--sm', { type: 'button', onclick: () => openPdf(row.id) }, icon(ICONS.download, 14), 'PDF'),
             h('button.btn.btn--danger.btn--sm', {
               type: 'button',
               onclick: async () => {
@@ -101,7 +102,7 @@ function kindLabel(kind) {
 async function openReport(id) {
   try {
     const response = await fetch(`/api/v1/reports/${id}/html`, {
-      headers: { accept: 'text/html' },
+      headers: { accept: 'text/html', ...authHeaders() },
       credentials: 'include',
     });
     if (!response.ok) throw new Error(`The report could not be loaded (${response.status}).`);
@@ -116,6 +117,42 @@ async function openReport(id) {
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   } catch (err) {
     notifyError('Could not open the report', err.message);
+  }
+}
+
+/**
+ * Open the PDF rendering of a report.
+ *
+ * This is the file an auditor or insurer actually receives, so it is fetched
+ * with the access token the same way the HTML view is, then handed to the
+ * browser as a blob. A plain window.open() would drop the Authorization header
+ * and the download would fail with 401.
+ */
+async function openPdf(id) {
+  try {
+    const response = await fetch(`/api/v1/branding/report/${id}.pdf`, {
+      headers: { accept: 'application/pdf', ...authHeaders() },
+      credentials: 'include',
+    });
+    if (!response.ok) throw new Error(`The PDF could not be generated (${response.status}).`);
+
+    // The server says when it had to substitute characters, because it cannot
+    // shape non-Latin scripts with standard PDF fonts. Better to warn the user
+    // than to hand them a report with "?" where their brand name should be.
+    if (response.headers.get('x-report-text-substituted') === '1') {
+      notifyWarn('Some text could not be rendered',
+        'The PDF uses standard fonts, so non-Latin characters were replaced. The HTML view preserves them.');
+    }
+
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const win = window.open(url, '_blank', 'noopener');
+    if (!win) {
+      notifyError('Pop-up blocked', 'Allow pop-ups for this console to open the PDF.');
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (err) {
+    notifyError('Could not open the PDF', err.message);
   }
 }
 

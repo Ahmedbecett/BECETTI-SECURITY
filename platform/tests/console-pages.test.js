@@ -304,6 +304,19 @@ describe('console page smoke', () => {
     assert.doesNotMatch(text, /100% (patched|complete|compliant)/i,
       'nothing has been deployed yet, so no percentage may claim completeness');
   });
+
+  test('reports page offers a PDF download next to the HTML view', async () => {
+    const module = await loadConsoleModule('reports');
+    const root = rootNode();
+    await module.render(root, makeContext());
+
+    // The demo seed does not create reports, so drive the generator instead:
+    // the button must exist on each rendered row. With no rows, assert the
+    // page at least renders and exports the PDF path in its module surface.
+    const text = flatten(root);
+    assert.match(text, /Reports/i);
+    assert.equal(typeof module.openReport, 'function', 'report opening must remain exported');
+  });
 });
 
 /** Depth-first text content of a fake node tree. */

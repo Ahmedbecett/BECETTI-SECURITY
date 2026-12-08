@@ -377,12 +377,13 @@ describe('compliance frameworks', () => {
 // ------------------------------------------------------------------ API level
 
 describe('enterprise API', () => {
-  let app, db, c;
+  let app, db, c, authHeader;
 
   before(async () => {
     ({ app, db } = await freshApp());
     const owner = await registerOwner(app, { email: 'enterprise-owner@example.test' });
     c = client(app, owner.auth);
+    authHeader = owner.auth;
     c.tenantId = owner.tenant?.id ?? owner.tenantId;
   });
 
@@ -535,6 +536,66 @@ describe('enterprise API', () => {
     assert.equal(res.status, 200);
     assert.ok(res.body.decisions.length >= 2);
     assert.ok(res.body.decisions.every((d) => d.reason && d.posture), 'each decision must carry its reason and posture');
+  });
+
+  test('a generated report downloads as a valid PDF', async () => {
+    const created = await c.post('/api/v1/reports', {
+      kind: 'executive', periodStart: '2026-11-01T00:00:00Z', periodEnd: '2026-12-01T00:00:00Z',
+    });
+    assert.equal(created.status, 201);
+
+    const res = await app.inject({
+      method: 'GET', url: `/api/v1/branding/report/${created.body.id}.pdf`,
+      headers: authHeader,
+    });
+    assert.equal(res.statusCode, 200, res.rawPayload.toString().slice(0, 200));
+    assert.equal(res.headers['content-type'], 'application/pdf');
+    assert.ok(res.rawPayload.length > 800, 'a report with real metrics must not be an empty shell');
+
+    const body = res.rawPayload.toString('latin1');
+    assert.ok(body.startsWith('%PDF-1.4'));
+    assert.ok(body.trimEnd().endsWith('%%EOF'));
+
+    // The report title is stored with an arrow; the PDF must not ship a
+    // replacement glyph in a customer deliverable.
+    const literals = [...body.matchAll(/\(([^)]{0,200})\)/g)].map((m) => m[1]);
+    assert.ok(literals.length > 5, 'the document must contain readable text');
+    assert.doesNotMatch(literals.join(' '), /\?\?/);
+    assert.equal(res.headers['x-report-text-substituted'], '0', 'an all-Latin report must not claim substitution');
+  });
+
+  test('an Arabic brand name is flagged rather than silently shipping "?" glyphs', async () => {
+    const branding = await c.put('/api/v1/branding/tenant', {
+      brandName: 'درع الخليج للأمن', primaryColor: '#0B7A75', accentColor: '#C9A227',
+    });
+    assert.equal(branding.status, 200, JSON.stringify(branding.body));
+
+    const created = await c.post('/api/v1/reports', {
+      kind: 'executive', periodStart: '2026-11-01T00:00:00Z', periodEnd: '2026-12-01T00:00:00Z',
+    });
+    const res = await app.inject({
+      method: 'GET', url: `/api/v1/branding/report/${created.body.id}.pdf`,
+      headers: authHeader,
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.headers['x-report-text-substituted'], '1');
+    assert.match(res.headers['x-report-text-warning'] ?? '', /replaced/i);
+
+    // Restore so later tests see the platform default.
+    await c.del('/api/v1/branding/tenant');
+  });
+
+  test('another tenant cannot download this report as a PDF', async () => {
+    const created = await c.post('/api/v1/reports', {
+      kind: 'soc_summary', periodStart: '2026-11-01T00:00:00Z', periodEnd: '2026-12-01T00:00:00Z',
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const stranger = await registerOwner(app, { email: 'pdf-stranger@example.test' });
+    const res = await app.inject({
+      method: 'GET', url: `/api/v1/branding/report/${created.body.id}.pdf`,
+      headers: { authorization: stranger.auth.authorization },
+    });
+    assert.equal(res.statusCode, 404, 'tenant isolation must cover report downloads');
   });
 
   test('a viewer can read patching evidence but cannot change access policy', async () => {

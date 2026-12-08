@@ -51,7 +51,7 @@ import {
   canTransition, patchPriority, withinMaintenanceWindow, decideDevice, rolloutProgress, cveExposure,
 } from '../services/patch-service.js';
 import { assessPosture, decide as ztnaDecide, remediationFor, POSTURE_RULES } from '../services/ztna-service.js';
-import { renderPdf, blocksFromReport } from '../services/pdf-service.js';
+import { renderPdf, blocksFromReport, containsUnsuitableText } from '../services/pdf-service.js';
 
 const METER = z.enum(['devices', 'seats', 'telemetry_gb', 'detonations', 'hunts']);
 const PLAN = z.enum(['starter', 'business', 'enterprise', 'mssp']);
@@ -768,22 +768,38 @@ export default async function enterpriseRoutes(app) {
     if (res.rows[0].status !== 'ready') throw conflict('The report has not finished generating.');
 
     const branding = await resolveBranding(db, p.tenantId);
-    const report = {
-      sections: res.rows[0].sections ?? [],
-      metrics: res.rows[0].metrics ?? {},
-    };
+    const row = res.rows[0];
+    const report = { sections: row.sections ?? [], metrics: row.metrics ?? {} };
+
+    // period_start/period_end come back as Date objects, not strings, so they
+    // are formatted through Date rather than sliced. A title containing an
+    // en dash is also sanitised by the PDF writer, so ASCII is used here.
+    const day = (value) => (value instanceof Date
+      ? value.toISOString().slice(0, 10)
+      : String(value ?? '').slice(0, 10));
+
+    // The standard PDF fonts cannot represent non-Latin scripts. Rather than
+    // silently emitting a report full of "?" for an Arabic brand name, the
+    // response carries a header the console turns into a warning, and the
+    // problem is recorded so it can be explained instead of discovered.
+    const latin = containsUnsuitableText(`${branding.brandName} ${branding.legalFooter ?? ''} ${row.title ?? ''}`);
 
     const pdf = renderPdf({
-      title: `${branding.brandName} — ${res.rows[0].title ?? 'Security report'}`,
-      subtitle: `${camelize(res.rows[0]).periodStart?.slice(0, 10) ?? ''} to ${camelize(res.rows[0]).periodEnd?.slice(0, 10) ?? ''}`
-        + (branding.source === 'partner' ? ' · Prepared by your managed security provider' : ''),
-      footer: branding.legalFooter ?? 'Confidential. Prepared for the contracted customer.',
+      title: `${branding.brandName} - ${row.title ?? 'Security report'}`,
+      subtitle: `${day(row.period_start)} to ${day(row.period_end)}`
+        + (branding.source === 'partner' ? ' - Prepared by your managed security provider' : ''),
+      footer: branding.legalFooter || 'Confidential. Prepared for the contracted customer.',
       blocks: blocksFromReport(report, branding),
     });
 
     reply
       .header('content-type', 'application/pdf')
-      .header('content-disposition', `inline; filename="report-${id}.pdf"`);
+      .header('content-disposition', `inline; filename="report-${id}.pdf"`)
+      .header('x-report-text-substituted', latin ? '1' : '0');
+    if (latin) {
+      reply.header('x-report-text-warning',
+        'Non-Latin characters were replaced with "?". The PDF writer uses standard fonts that cannot shape them.');
+    }
     return pdf;
   }));
 }
