@@ -317,6 +317,36 @@ describe('console page smoke', () => {
     assert.match(text, /Reports/i);
     assert.equal(typeof module.openReport, 'function', 'report opening must remain exported');
   });
+
+  // ------------------------------------------------------- honesty in copy --
+
+  test('an empty patch exposure list does not read as a clean bill of health', async () => {
+    const module = await loadConsoleModule('patching');
+    const root = rootNode();
+    await module.render(root, makeContext());
+
+    const text = flatten(root);
+    if (/No open exposure recorded/.test(text)) {
+      assert.match(text, /not a clean bill of health/i,
+        'an empty catalogue must not be presented as a patched fleet');
+    }
+  });
+
+  test('the guard page says what was observed, not what is true of the world', async () => {
+    const module = await loadConsoleModule('guard');
+    const root = rootNode();
+    await module.render(root, makeContext());
+
+    const text = flatten(root);
+    if (/No DLP findings recorded/.test(text)) {
+      assert.match(text, /only activity the sensor saw/i,
+        'the absence of DLP findings is bounded by sensor coverage');
+    } else {
+      // With seeded findings present, the claim being guarded against is simply
+      // absent, which is also correct.
+      assert.match(text, /What tried to leave/i);
+    }
+  });
 });
 
 /** Depth-first text content of a fake node tree. */

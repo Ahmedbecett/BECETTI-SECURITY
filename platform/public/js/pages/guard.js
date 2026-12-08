@@ -121,9 +121,14 @@ export async function render(container, ctx) {
         h('h3', null, 'What tried to leave'),
         h('span.small.muted', null, `${data.total ?? items.length} finding(s)`)),
       items.length === 0
+        // "Nothing has left" is a claim about the world. What the data actually
+        // supports is "nothing was observed", which is only reassuring if the
+        // sensor has been watching. Say exactly that.
         ? emptyState({
-          title: 'Nothing has left the fleet',
-          message: 'No employee has pasted credentials, source code or regulated data into an AI tool since this workspace was connected.',
+          title: 'No DLP findings recorded',
+          message: 'Nothing has been observed leaving the fleet through a monitored channel. '
+            + 'This reflects only activity the sensor saw — an unmonitored browser, a personal device '
+            + 'or a channel outside AI tooling would not appear here.',
           iconName: 'lock',
         })
         : h('div.table-wrap', null,

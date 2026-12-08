@@ -75,4 +75,4 @@ Two documents state the limits rather than leaving them to be discovered:
 
 ## 🔐 Responsible Security Disclosure
 
-Please review [`SECURITY.md`](SECURITY.md) for vulnerability reporting guidelines, cryptographic standards, and our zero-simulation verification policy.
+Please review [`SECURITY.md`](SECURITY.md) for vulnerability reporting guidelines, cryptographic standards, and the zero-simulation policy — including the one component that is honestly labelled simulated, and why.

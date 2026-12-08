@@ -85,7 +85,7 @@ function paint(body, data, ctx) {
     buildUrgentBand(data, ctx),
 
     h('div.grid.grid--2', null,
-      buildRecentDetections(detections.recentHighSeverity ?? [], ctx),
+      buildRecentDetections(detections.recentHighSeverity ?? [], ctx, devices.total ?? 0),
       buildTechniques(data.topTechniques ?? [])),
 
     buildPostureBreakdown(devices, posture));
@@ -154,7 +154,7 @@ function buildUrgentBand(data, ctx) {
   return h('div.row', { style: { alignItems: 'stretch', gap: '16px' } }, items);
 }
 
-function buildRecentDetections(rows, ctx) {
+function buildRecentDetections(rows, ctx, fleetSize = 0) {
   const card = h('div.card', null,
     h('div.card__header', null,
       h('h3', null, 'Most recent high-severity detections'),
@@ -163,11 +163,20 @@ function buildRecentDetections(rows, ctx) {
       }, 'View all')));
 
   if (rows.length === 0) {
-    card.appendChild(emptyState({
-      title: 'Nothing high-severity detected',
-      message: 'No high or critical rules have fired in the last 24 hours.',
-      iconName: 'shield',
-    }));
+    // "Nothing was detected" is only meaningful if something was watching.
+    // With no enrolled endpoints this is vacuously true and reads as a clean
+    // bill of health, so the two cases are worded differently.
+    card.appendChild(fleetSize === 0
+      ? emptyState({
+        title: 'Nothing is being watched yet',
+        message: 'No endpoint is enrolled, so no detection rule can fire. Enrol a device before reading anything here as reassurance.',
+        iconName: 'shield',
+      })
+      : emptyState({
+        title: 'No high-severity detections',
+        message: `${fleetSize} endpoint${fleetSize === 1 ? '' : 's'} reporting. No high or critical rule fired in the last 24 hours.`,
+        iconName: 'shield',
+      }));
     return card;
   }
 

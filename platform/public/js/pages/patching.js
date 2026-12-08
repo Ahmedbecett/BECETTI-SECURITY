@@ -38,10 +38,15 @@ export async function render(container, ctx) {
       h('h3', null, 'Still exposed'),
       h('span.small.muted', null, exposure.length === 0 ? 'No open CVEs' : `${exposure.length} CVE(s) open`));
 
+    // An empty exposure list means one of two very different things: the
+    // catalogue is empty and nothing is being tracked at all, or every tracked
+    // patch has been verified. The screen must not present the first as the
+    // second, so the wording covers both and names which one to check.
     const body = exposure.length === 0
       ? emptyState({
-        title: 'Nothing outstanding',
-        message: 'Every patch in a rollout has been verified on its target devices.',
+        title: 'No open exposure recorded',
+        message: 'No CVE in the configured catalogue is outstanding against a device. '
+          + 'If the catalogue below is empty, nothing is being tracked yet — this is not a clean bill of health.',
         iconName: 'check',
       })
       : h('div.table-wrap', null,
