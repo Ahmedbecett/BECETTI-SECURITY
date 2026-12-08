@@ -173,6 +173,37 @@ jobs:
           done
           echo "All expected tables exist in the real PostgreSQL database."
 
+  platform-tests:
+    # The SOC platform (platform/) is a separate Node service with its own
+    # 216-test suite, including the console: every page module is executed
+    # against a real seeded API. Without this job a console regression could
+    # merge green, because the C# suite knows nothing about it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: platform
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: platform/package-lock.json
+
+      - name: Install dependencies
+        # `npm ci` needs a lockfile that matches package.json exactly; it does
+        # not exist for every dependency here, so install from the manifest.
+        run: npm install --no-audit --no-fund
+
+      - name: Run the platform and console test suite
+        run: node --test 'tests/*.test.js'
+
+      - name: Audit SQL, permissions, rules and schema
+        run: npm run check
+
   package-msix:
     # Builds a real, installable MSIX of the WinUI 3 app. Package.appxmanifest's
     # Publisher is the verified Microsoft Partner Center Windows Publisher ID
