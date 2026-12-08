@@ -15,7 +15,7 @@ upgrade.
 
 ---
 
-## [1.1.0] — unreleased
+## [1.1.0] — 2026-12-08
 
 ### The Windows app can now report to a SOC
 
