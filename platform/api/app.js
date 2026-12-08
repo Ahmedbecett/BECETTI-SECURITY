@@ -32,6 +32,7 @@ import integrationRoutes from './routes/integrations.js';
 import adminRoutes from './routes/admin.js';
 import dashboardRoutes from './routes/dashboard.js';
 import healthRoutes from './routes/health.js';
+import { registerConsole } from './lib/static-console.js';
 
 /**
  * @param {{
@@ -114,6 +115,9 @@ export async function buildApp(deps) {
   //
   // Public route prefixes never require a credential. Everything else resolves
   // a principal (JWT user or API key) and exposes it as request.principal.
+  // The pattern the console's wildcard route is registered under.
+  const CONSOLE_CATCH_ALL = '/*';
+
   const PUBLIC_PREFIXES = [
     '/health',
     '/api/v1/health',
@@ -182,6 +186,19 @@ export async function buildApp(deps) {
     // matched route *pattern* (e.g. '/api/v1/devices/:id'), so parameterised
     // routes are recognised correctly — unlike a literal-URL lookup.
     if (!request.routeOptions?.url) return;
+
+    // The console serves static files and the SPA shell. Anything outside the
+    // API prefix is not an authenticated resource — the console's own JS
+    // authenticates every API call it makes, so the shell itself carries no
+    // authority and demanding a bearer token for "/" would lock the login
+    // screen out.
+    const pathOnly = (request.url ?? '').split('?')[0];
+    if (!pathOnly.startsWith('/api/')) return;
+
+    // The console's catch-all also matches an unregistered path under /api/.
+    // Those must 404 as JSON, not 401: a mistyped endpoint is not an auth
+    // failure. Only a genuinely registered route reaches the credential check.
+    if (request.routeOptions.url === CONSOLE_CATCH_ALL) return;
 
     const cred = extractCredential(request);
     if (!cred) throw unauthorized('Provide a bearer token or X-API-Key.');
@@ -300,10 +317,6 @@ export async function buildApp(deps) {
     return reply.code(500).send({ error: { code: 'internal_error', message: 'Internal server error.' } });
   });
 
-  app.setNotFoundHandler((request, reply) => {
-    reply.code(404).send({ error: { code: 'not_found', message: `No route for ${request.method} ${request.url.split('?')[0]}` } });
-  });
-
   // ---------------------------------------------------------------- routes --
   await app.register(healthRoutes, { prefix: '/api/v1' });
   await app.register(healthRoutes, { prefix: '/' });
@@ -324,6 +337,20 @@ export async function buildApp(deps) {
   await app.register(integrationRoutes, { prefix: '/api/v1/integrations' });
   await app.register(adminRoutes, { prefix: '/api/v1/admin' });
   await app.register(dashboardRoutes, { prefix: '/api/v1/dashboard' });
+
+  // ------------------------------------------------------------------ console --
+  // Registered after every API route so a broad "/" and "/*" handler can never
+  // shadow an endpoint. The not-found handler below must stay last: it answers
+  // API 404s as JSON while the console answers its own routes with index.html.
+  //
+  // Serving the console needs no credential: it is static files, and the login
+  // screen is one of them. Every request it makes is authenticated by the API,
+  // so the shell itself carries no authority.
+  await registerConsole(app, { root: deps.consoleRoot });
+
+  app.setNotFoundHandler((request, reply) => {
+    reply.code(404).send({ error: { code: 'not_found', message: `No route for ${request.method} ${request.url.split('?')[0]}` } });
+  });
 
   return app;
 }

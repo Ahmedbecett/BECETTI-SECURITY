@@ -44,6 +44,26 @@ outage cannot fill the disk.
 updates and isolation requests are picked up on check-in. An action the app does
 not recognise is refused and recorded, never guessed at.
 
+### A real web console for the whole fleet
+
+The platform had an API but no console: an IT manager could not actually see or
+act on 50–500 endpoints without writing scripts. There is now a web console,
+served by the platform itself, covering the twelve things a fleet manager
+actually does — overview, devices, detections, incidents, policies, playbooks,
+hunting, reports, compliance, threat intel, team and settings.
+
+**One product, two surfaces.** The console uses the desktop agent's exact
+colour palette and is machine-checked against `App.xaml` in CI: if someone
+restyles one and not the other, the build fails.
+
+**Emergency isolation is one confirmed click.** Cut an endpoint off the network
+from the device row. The dialog states the consequence, requires a written
+reason for the audit trail, and the release control sits in the same place.
+
+**Fleet-wide hardening.** A policy is a named set of hardening switches and
+blocked domains with a target. Enabling it pushes it to every matching endpoint
+on its next check-in, so "block USB storage everywhere" is a single action.
+
 ### Working across several customers
 
 If you are a consultant or a managed service provider, the sign-in screen now
