@@ -87,7 +87,13 @@ public sealed partial class PrivacyPage : Page
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, $"BECETTI-PrivacyScore-{DateTime.Now:yyyyMMdd-HHmm}.png");
 
-            using (var stream = await File.OpenAsync(path, FileMode.Create))
+            // Create the file first, then encode through the WinRT stream API —
+            // BitmapEncoder requires an IRandomAccessStream, which only
+            // StorageFile.OpenAsync provides (System.IO.FileStream does not
+            // implement it).
+            using (File.Create(path)) { }
+            var file = await StorageFile.GetFileFromPathAsync(path);
+            using (var stream = await file.OpenAsync(FileAccessMode.ReadWrite))
             {
                 var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
                 encoder.SetPixelData(
@@ -101,9 +107,8 @@ public sealed partial class PrivacyPage : Page
                 await encoder.FlushAsync();
             }
 
-            var file = await StorageFile.GetFileFromPathAsync(path);
             var package = new DataPackage();
-            package.SetStorageFile(file);
+            package.SetData(StandardDataFormats.StorageFile, file);
             Clipboard.SetContent(package);
 
             ViewModel.StatusMessage = $"Score card saved to {path} and copied to the clipboard.";
