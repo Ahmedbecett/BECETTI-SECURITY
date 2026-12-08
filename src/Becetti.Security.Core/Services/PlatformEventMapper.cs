@@ -108,6 +108,13 @@ public static class PlatformEventMapper
         severity = Escalate(severity, record.Level);
 
         var message = record.Message ?? string.Empty;
+
+        // Enrichment is computed first and applied in the initializer below.
+        // PlatformEvent's members are init-only on purpose — an event is a record
+        // of something that already happened, and letting code mutate one after
+        // construction invites fields being overwritten by a later branch.
+        var extra = ExtractFields(record, message);
+
         var evt = new PlatformEvent
         {
             EventUid = DeterministicUid(type, record.Time, hostname, record.Id, message),
@@ -120,11 +127,12 @@ public static class PlatformEventMapper
                 Platform = "windows",
                 OsVersion = Environment.OSVersion.Version.ToString(),
             },
+            Process = extra.Process,
+            User = extra.User,
+            File = extra.File,
+            Registry = extra.Registry,
         };
 
-        // Event-specific enrichment from the message text. The collector already
-        // flattens newlines, so these are substring searches against one line.
-        ApplyEventSpecificFields(evt, record, message);
         return evt;
     }
 
@@ -232,8 +240,25 @@ public static class PlatformEventMapper
         return order[Math.Max(idx, levelSeverity)];
     }
 
-    private static void ApplyEventSpecificFields(PlatformEvent evt, WindowsRecord record, string message)
+    /// <summary>Fields recovered from a Windows event message.</summary>
+    private readonly record struct EventFields(
+        PlatformProcess? Process,
+        PlatformUser? User,
+        PlatformFile? File,
+        PlatformRegistry? Registry);
+
+    /// <summary>
+    /// Recover typed fields from the flattened message text of a Windows record.
+    /// Pure: it reads the record and returns values, so <see cref="PlatformEvent"/>
+    /// can stay immutable.
+    /// </summary>
+    private static EventFields ExtractFields(WindowsRecord record, string message)
     {
+        PlatformProcess? process = null;
+        PlatformUser? user = null;
+        PlatformFile? file = null;
+        PlatformRegistry? registry = null;
+
         // 4688/4689 carry the created process; the command line, when auditing is
         // enabled, is the single most valuable field for detection.
         if (record.Id is 4688 or 4689)
@@ -241,7 +266,7 @@ public static class PlatformEventMapper
             var image = ExtractQuotedOrToken(message, "New Process Name:");
             var commandLine = ExtractQuotedOrToken(message, "Process Command Line:");
             var parent = ExtractQuotedOrToken(message, "Creator Process Name:");
-            evt.Process = new PlatformProcess
+            process = new PlatformProcess
             {
                 Name = image is null ? null : Path.GetFileName(image),
                 Executable = image,
@@ -256,7 +281,7 @@ public static class PlatformEventMapper
             var account = ExtractQuotedOrToken(message, "Account Name:");
             var domain = ExtractQuotedOrToken(message, "Account Domain:");
             if (!string.IsNullOrWhiteSpace(account) && account != "-")
-                evt.User = new PlatformUser { Name = account, Domain = domain };
+                user = new PlatformUser { Name = account, Domain = domain };
         }
 
         // 4698/7045 name the persistence artefact being installed.
@@ -266,9 +291,9 @@ public static class PlatformEventMapper
             var imagePath = ExtractQuotedOrToken(message, "Service File Name:")
                             ?? ExtractQuotedOrToken(message, "Task Content:");
             if (imagePath is not null)
-                evt.File = new PlatformFile { Path = imagePath };
+                file = new PlatformFile { Path = imagePath };
             if (name is not null)
-                evt.Registry = new PlatformRegistry { Key = name };
+                registry = new PlatformRegistry { Key = name };
         }
 
         // 1116/1117 name what Defender found.
@@ -276,15 +301,17 @@ public static class PlatformEventMapper
         {
             var threat = ExtractQuotedOrToken(message, "Name:");
             if (threat is not null)
-                evt.File = new PlatformFile { Path = threat };
+                file = new PlatformFile { Path = threat };
         }
 
         // 4104 script blocks are the highest-signal PowerShell source.
         if (record.Id is 4104 && message.Length > 0)
         {
             var trimmed = message.Length > 2000 ? message[..2000] : message;
-            evt.Process = new PlatformProcess { Name = "powershell.exe", CommandLine = trimmed };
+            process = new PlatformProcess { Name = "powershell.exe", CommandLine = trimmed };
         }
+
+        return new EventFields(process, user, file, registry);
     }
 
     /// <summary>

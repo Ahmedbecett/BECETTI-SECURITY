@@ -102,12 +102,15 @@ public sealed class PlatformAgentService : IPlatformAgentService
             hostname = Environment.MachineName,
             platform = "windows",
             osVersion = Environment.OSVersion.Version.ToString(),
-            architecture = (string?)RuntimeInformation.OSArchitecture switch
+            // Cast the RESULT, not the subject: the switch arms are strings, so
+            // `(string?)expr switch` would compare strings against a string and
+            // never match the enum patterns.
+            architecture = RuntimeInformation.OSArchitecture switch
             {
                 Architecture.X64 => "x64",
                 Architecture.Arm64 => "arm64",
                 Architecture.X86 => "x86",
-                _ => null,
+                _ => (string?)null,
             },
             agentVersion = AgentVersion,
         };

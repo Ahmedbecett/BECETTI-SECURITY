@@ -257,8 +257,15 @@ public sealed class PlatformAgentRunner : IDisposable
         }
     }
 
+    // FormatDescription() is Windows-only. Marking the guard is how the
+    // platform-compatibility analyzer proves this is unreachable elsewhere,
+    // instead of us suppressing CA1416 and losing the protection for everything.
+    [System.Runtime.Versioning.SupportedOSPlatformGuard("windows")]
+    private static bool OnWindows => OperatingSystem.IsWindows();
+
     private static string? SafeMessage(EventRecord record)
     {
+        if (!OnWindows) return null;
         try { return record.FormatDescription(); }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException) { return null; }
     }
@@ -283,6 +290,9 @@ public sealed class PlatformAgentRunner : IDisposable
     private static DateTimeOffset? ParseWmiDate(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
+        // ManagementDateTimeConverter is Windows-only; the caller already returns
+        // early on other platforms, and this guard keeps the analyzer satisfied.
+        if (!OnWindows) return null;
         try { return ManagementDateTimeConverter.ToDateTime(value); }
         catch (Exception ex) when (ex is ArgumentException or FormatException) { return null; }
     }
