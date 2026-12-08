@@ -219,19 +219,23 @@ public sealed partial class SupportTicketService : ISupportTicketService
         if (string.IsNullOrEmpty(text))
             return string.Empty;
 
-        text = DriveUsersRegex().Replace(text, "<redacted-path>");
+        text = DrivePathRegex().Replace(text, "<redacted-path>");
+        text = UncPathRegex().Replace(text, "<redacted-path>");
         text = UnixHomeRegex().Replace(text, "<redacted-path>");
-        text = UserProfileRegex().Replace(text, "<redacted-path>");
         return text;
     }
 
-    [GeneratedRegex(@"(?i)[A-Za-z]:\\Users\\[^\r\n""<>|?*]+")]
-    private static partial Regex DriveUsersRegex();
+    // Redact every absolute drive path (not only C:\\Users), since an app
+    // error can include user-selected files on another volume. Also cover
+    // UNC shares and Unix-style home paths. Losing the rest of a log line
+    // after a path is intentional: privacy takes precedence over path detail.
+    [GeneratedRegex(@"(?i)\b[A-Za-z]:\\/[^\r\n""<>|?*]+")]
+    private static partial Regex DrivePathRegex();
 
-    [GeneratedRegex(@"(?i)[A-Za-z]:\\Documents and Settings\\[^\r\n""<>|?*]+")]
-    private static partial Regex UserProfileRegex();
+    [GeneratedRegex(@"(?i)(?:\\\\|//)[^\\/\s]+[\\/][^\\/\s]+(?:[\\/][^\r\n""<>|?*]*)?")]
+    private static partial Regex UncPathRegex();
 
-    [GeneratedRegex(@"(?i)/home/[^\r\n""<>|]+")]
+    [GeneratedRegex(@"(?i)(?:/home/|/Users/|~/)[^\r\n""<>|]+")]
     private static partial Regex UnixHomeRegex();
 
     private static BackendError? TryReadError(string body)

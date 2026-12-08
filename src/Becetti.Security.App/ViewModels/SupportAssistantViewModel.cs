@@ -264,8 +264,6 @@ public sealed class SupportAssistantViewModel : ViewModelBase
             var history = BuildHistory();
             var result = await _ai.SendAsync(history);
 
-            Messages.Remove(pending);
-
             if (result.Success && result.Value is not null)
             {
                 // The backend appends its honesty marker when a human must
@@ -284,8 +282,19 @@ public sealed class SupportAssistantViewModel : ViewModelBase
                 ChatError = result.Message;
             }
         }
+        catch (Exception ex)
+        {
+            // Keep the transcript usable even if an unexpected client error
+            // escapes the AI service: never leave a permanent typing bubble.
+            var error = string.IsNullOrWhiteSpace(ex.Message)
+                ? "The assistant could not complete the request. Try again or contact the developer."
+                : ex.Message;
+            Messages.Add(new SupportChatMessage { IsFromUser = false, Text = error, IsError = true });
+            ChatError = error;
+        }
         finally
         {
+            Messages.Remove(pending);
             IsSending = false;
         }
     }
