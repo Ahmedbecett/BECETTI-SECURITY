@@ -199,7 +199,12 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Run the platform and console test suite
-        run: node --test 'tests/*.test.js'
+        # `npm test` rather than `node --test 'tests/*.test.js'`: Node 20 (this
+        # job's runtime) does not expand a quoted glob, so quoting it makes the
+        # runner look for a file literally named "*.test.js", find nothing and
+        # exit 1 in under a second. The npm script leaves the glob unquoted so
+        # the shell expands it.
+        run: npm test
 
       - name: Audit SQL, permissions, rules and schema
         run: npm run check
