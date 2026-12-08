@@ -40,6 +40,13 @@ export const ROLE_PERMISSIONS = Object.freeze({
     'compliance:read',
     'integrations:read', 'integrations:write', 'audit:read',
     'keys:read', 'keys:write', 'hunt:execute',
+    // Frontier capabilities (migration 013).
+    'ai_dlp:read', 'ai_dlp:write',
+    'detonate:read', 'detonate:submit', 'detonate:approve_rule',
+    'redteam:read', 'redteam:run',
+    'deepfake:read',
+    'pqc:read', 'pqc:write',
+    'xdr:read', 'xdr:write',
   ],
   analyst: [
     'tenant:read', 'members:read',
@@ -48,15 +55,21 @@ export const ROLE_PERMISSIONS = Object.freeze({
     'incidents:read', 'incidents:write', 'incidents:assign',
     'intel:read', 'rules:read', 'playbooks:read', 'reports:read', 'reports:generate',
     'compliance:read', 'hunt:execute',
+    'ai_dlp:read', 'detonate:read', 'detonate:submit',
+    'redteam:read', 'deepfake:read', 'pqc:read', 'xdr:read',
   ],
   responder: [
     'tenant:read', 'devices:read', 'devices:isolate',
     'telemetry:read', 'detections:read', 'detections:write',
     'incidents:read', 'incidents:write', 'respond:execute',
     'intel:read', 'rules:read', 'playbooks:read', 'reports:read',
+    'ai_dlp:read', 'detonate:read', 'detonate:submit', 'redteam:read', 'deepfake:read', 'xdr:read',
   ],
-  viewer: ['tenant:read', 'devices:read', 'telemetry:read', 'detections:read', 'incidents:read', 'intel:read', 'rules:read', 'reports:read', 'compliance:read'],
-  auditor: ['tenant:read', 'members:read', 'devices:read', 'telemetry:read', 'detections:read', 'incidents:read', 'reports:read', 'compliance:read', 'audit:read', 'reports:generate'],
+  // A viewer may see the AI-DLP findings and deepfake verdicts (they are
+  // management evidence) but may not submit samples for detonation, run a red
+  // team, or mint post-quantum keys — those change state or spend money.
+  viewer: ['tenant:read', 'devices:read', 'telemetry:read', 'detections:read', 'incidents:read', 'intel:read', 'rules:read', 'reports:read', 'compliance:read', 'ai_dlp:read', 'deepfake:read', 'redteam:read'],
+  auditor: ['tenant:read', 'members:read', 'devices:read', 'telemetry:read', 'detections:read', 'incidents:read', 'reports:read', 'compliance:read', 'audit:read', 'reports:generate', 'ai_dlp:read', 'deepfake:read', 'redteam:read', 'pqc:read'],
 });
 
 export function roleHasPermission(role, permission) {

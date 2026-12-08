@@ -19,6 +19,7 @@
  * "field" can never inject SQL; unknown paths are rejected.
  */
 import { z } from 'zod';
+import { translateQuestion, summariseResult } from '../services/nl-hunt-service.js';
 import { handler, badRequest } from '../lib/errors.js';
 import { requirePermission } from '../lib/auth.js';
 import { audit, clientMeta } from '../lib/audit.js';
@@ -193,6 +194,109 @@ export default async function huntRoutes(app) {
         severity: r.severity, occurredAt: r.occurred_at, techniques: r.techniques, data: r.data,
       })),
       count: rows.rows.length,
+      elapsedMs: Date.now() - started,
+    };
+  }));
+
+  /**
+   * Natural-language hunt.
+   *
+   * An analyst asks "which machines ran encoded PowerShell this week?" and the
+   * translator produces a hunt spec, which is then run by the exact same engine
+   * as the form-based hunt. That path matters: the natural-language layer must
+   * never be able to query something the structured UI cannot, or it becomes a
+   * privilege-escalation route that bypasses the field allowlist in compileHunt.
+   *
+   * The translator only ever emits a spec — it cannot emit SQL.
+   */
+  app.post('/ask', handler(async (request) => {
+    const p = request.principal;
+    requirePermission(p, 'hunt:execute');
+    const body = z.object({
+      question: z.string().min(3).max(1000),
+      execute: z.boolean().default(true),
+      limit: z.number().int().min(1).max(500).default(100),
+    }).parse(request.body ?? {});
+
+    const translation = translateQuestion(body.question);
+
+    // "show me the telemetry" is not a hunt. Saying so is more useful than
+    // guessing and returning a misleading empty result.
+    if (!translation.understood) {
+      return {
+        understood: false,
+        question: body.question,
+        clarification: translation.note,
+        spec: null,
+        results: null,
+      };
+    }
+
+    // The translator speaks in relative hours; the hunt engine speaks in
+    // absolute timestamps. Dropping sinceHours (as an earlier version did)
+    // silently widened every question to the default 7 days.
+    const { sinceHours, ...rest } = translation.spec;
+    const absoluteSince = new Date(Date.now() - (sinceHours ?? 168) * 3_600_000).toISOString();
+    const spec = huntSchema.parse({ ...rest, since: rest.since ?? absoluteSince, limit: body.limit });
+
+    const windowDays = (Date.now() - Date.parse(spec.since)) / 86_400_000;
+    if (windowDays > config.limits.huntMaxWindowDays) {
+      throw badRequest(`Hunt window exceeds ${config.limits.huntMaxWindowDays} days. Ask about a shorter period.`);
+    }
+
+    if (!body.execute) {
+      // Dry run: show the analyst exactly what will be asked before it runs.
+      return { understood: true, question: body.question, spec, explanation: translation.matched, results: null };
+    }
+
+    const compiled = compileHunt(spec, p.tenantId);
+    const started = Date.now();
+    const bag = [...compiled.values, spec.limit];
+
+    let response;
+    if (spec.groupBy) {
+      const rows = await db.query(
+        `select ${compiled.groupExpr} as bucket, count(*)::int as n,
+                min(e.occurred_at) as first_seen, max(e.occurred_at) as last_seen,
+                array_agg(distinct e.device_id)::text[] as devices
+           from telemetry_events e where ${compiled.where}
+          group by 1 order by 2 desc limit $${bag.length}`,
+        bag,
+      );
+      response = {
+        mode: 'aggregate',
+        groupBy: spec.groupBy,
+        results: rows.rows.map((r) => ({ bucket: r.bucket, count: r.n, firstSeen: r.first_seen, lastSeen: r.last_seen, deviceCount: r.devices.length })),
+      };
+    } else {
+      const rows = await db.query(
+        `select e.id, e.device_id, d.hostname, e.event_type, e.severity, e.occurred_at, e.techniques, e.data
+           from telemetry_events e join devices d on d.id = e.device_id
+          where ${compiled.where}
+          order by e.occurred_at ${spec.order} limit $${bag.length}`,
+        bag,
+      );
+      response = {
+        mode: 'events',
+        results: rows.rows.map((r) => ({
+          id: Number(r.id), deviceId: r.device_id, hostname: r.hostname, eventType: r.event_type,
+          severity: r.severity, occurredAt: r.occurred_at, techniques: r.techniques, data: r.data,
+        })),
+        count: rows.rows.length,
+      };
+    }
+
+    await recordHunt(db, p, spec, request, Date.now() - started);
+
+    return {
+      understood: true,
+      question: body.question,
+      spec,
+      explanation: translation.matched,
+      mode: response.mode,
+      results: response.results,
+      count: response.results.length,
+      answer: summariseResult(spec, response),
       elapsedMs: Date.now() - started,
     };
   }));
