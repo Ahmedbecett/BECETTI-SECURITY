@@ -438,7 +438,7 @@ public partial class App : Application
 
                     if (settings.Current.BehavioralBiometricsEnabled)
                     {
-                        var queue = Microsoft.UI.Xaml.Application.Current?.DispatcherQueue;
+                        var queue = _window?.DispatcherQueue;
                         if (queue is not null)
                         {
                             _mouseProbe?.Dispose();
