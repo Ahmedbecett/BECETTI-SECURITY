@@ -414,7 +414,7 @@ public sealed class PlatformAgentServiceTests
     }
 
     [Fact]
-    public void Settings_save_is_durable_and_atomic()
+    public async Task Settings_save_is_durable_and_atomic()
     {
         var dir = NewTempDir();
         try
@@ -425,7 +425,7 @@ public sealed class PlatformAgentServiceTests
             settings.Save();
 
             var reloaded = new SettingsService(dir);
-            reloaded.LoadAsync().GetAwaiter().GetResult();
+            await reloaded.LoadAsync();
 
             Assert.Equal("https://soc.example.test", reloaded.Current.PlatformBaseUrl);
             Assert.NotNull(reloaded.Current.PlatformDeviceId);

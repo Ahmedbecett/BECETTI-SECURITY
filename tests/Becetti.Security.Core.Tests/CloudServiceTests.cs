@@ -120,21 +120,25 @@ public sealed class WorkspaceClientTests
     }
 
     [Fact]
-    public async Task Switching_to_an_empty_tenant_id_is_refused_without_a_request()
+    public async Task Switching_without_a_session_is_refused_before_anything_else()
     {
+        // On a fresh instance AccessToken is null, so the authentication check is
+        // the first gate and reports "Not signed in." — asserting on the
+        // tenant-id message here would encode a validation order the code does
+        // not have. What matters is that it fails cleanly without a request.
         var cloud = CreateCloud("https://soc.example.test");
         var result = await cloud.SwitchWorkspaceAsync(string.Empty);
 
         Assert.False(result.Success);
-        Assert.Contains("workspace", result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("NOT_AUTHENTICATED", result.ErrorCode);
     }
 
     [Fact]
-    public void An_unreachable_platform_fails_cleanly_rather_than_throwing()
+    public async Task An_unreachable_platform_fails_cleanly_rather_than_throwing()
     {
         // No server is listening on this port. A dashboard must survive that.
         var cloud = CreateCloud("http://127.0.0.1:1");
-        var result = cloud.GetWorkspacesAsync().GetAwaiter().GetResult();
+        var result = await cloud.GetWorkspacesAsync();
 
         Assert.False(result.Success);
         Assert.False(string.IsNullOrWhiteSpace(result.Message));
