@@ -138,6 +138,39 @@ public sealed class PlatformEventMapperTests
         Assert.Equal("FIN", evt.User.Domain);
     }
 
+    [Theory]
+    // Windows separates fields with a tab, but the collector flattens newlines and
+    // some tabs become spaces. Both forms must yield the same clean value: a field
+    // that reads "jsmith  Account Domain:" instead of "jsmith" is worse than a
+    // missing one, because a rule then matches text that is not the value.
+    [InlineData("Account Name:\tjsmith  Account Domain:\tFIN", "Account Name:", "jsmith")]
+    [InlineData("Account Name:  jsmith  Account Domain:  FIN", "Account Name:", "jsmith")]
+    [InlineData("Account Name:\tjsmith", "Account Name:", "jsmith")]
+    [InlineData("Account Domain:  FIN  Failure Reason:  bad password", "Account Domain:", "FIN")]
+    public void A_field_value_ends_at_the_next_label_whether_or_not_a_tab_survived(
+        string message, string label, string expected)
+    {
+        Assert.Equal(expected, PlatformEventMapper.ExtractQuotedOrToken(message, label));
+    }
+
+    [Fact]
+    public void A_command_line_keeps_its_single_spaces()
+    {
+        // The label-boundary rule must require two spaces, or every command line
+        // would be truncated at its first argument.
+        const string message =
+            "Process Command Line:  powershell.exe -nop -w hidden -enc SQBFAFgA  Creator Process Name:  C:\\x\\WINWORD.EXE";
+        Assert.Equal("powershell.exe -nop -w hidden -enc SQBFAFgA",
+            PlatformEventMapper.ExtractQuotedOrToken(message, "Process Command Line:"));
+    }
+
+    [Fact]
+    public void A_missing_label_returns_null_rather_than_guessing()
+    {
+        Assert.Null(PlatformEventMapper.ExtractQuotedOrToken("no such field here", "Account Name:"));
+        Assert.Null(PlatformEventMapper.ExtractQuotedOrToken("Account Name:   ", "Account Name:"));
+    }
+
     [Fact]
     public void Missing_fields_stay_null_rather_than_being_invented()
     {

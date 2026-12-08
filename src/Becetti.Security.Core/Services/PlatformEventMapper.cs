@@ -324,15 +324,60 @@ public static class PlatformEventMapper
         var at = message.IndexOf(label, StringComparison.OrdinalIgnoreCase);
         if (at < 0) return null;
 
-        var rest = message[(at + label.Length)..].TrimStart();
+        // The value starts after the label and its separators. Windows uses tabs
+        // here, but the collector's newline flattening turns some into spaces, so
+        // both are skipped.
+        var rest = message[(at + label.Length)..].TrimStart(' ', '\t');
         if (rest.Length == 0) return null;
 
-        // The collector preserves the tab that separates field name from value;
-        // if it survived, the value ends at the next tab.
-        var tab = rest.IndexOf('\t');
-        if (tab > 0) rest = rest[..tab];
+        // A value ends at whichever comes first: the next tab (the original field
+        // separator) or the next "Title Case Label:" fragment. Relying on the tab
+        // alone returned values like "jsmith  Account Domain:" whenever the tab
+        // had been flattened to spaces — a corrupted field is worse than a missing
+        // one, because the rule engine then matches on text that is not the value.
+        var tabAt = rest.IndexOf('\t');
+        var labelAt = FindNextLabelStart(rest, 1);
 
-        return rest.Trim().Length == 0 ? null : rest.Trim();
+        var end = (tabAt, labelAt) switch
+        {
+            (< 0, < 0) => rest.Length,
+            (< 0, _) => labelAt,
+            (_, < 0) => tabAt,
+            _ => Math.Min(tabAt, labelAt),
+        };
+
+        var value = rest[..end].Trim();
+        return value.Length == 0 ? null : value;
+    }
+
+    /// <summary>
+    /// Index at which a following "Account Domain:" style label begins, or -1.
+    ///
+    /// Requires at least two spaces before the label so ordinary values are not
+    /// truncated: a command line such as "powershell.exe -nop -w hidden" is full
+    /// of single spaces and must survive intact.
+    /// </summary>
+    private static int FindNextLabelStart(string text, int from)
+    {
+        for (var i = Math.Max(from, 0); i < text.Length - 2; i++)
+        {
+            if (text[i] != ' ' || text[i + 1] != ' ') continue;
+
+            var start = i;
+            while (start < text.Length && text[start] == ' ') start++;
+            if (start >= text.Length || !char.IsUpper(text[start])) continue;
+
+            // Walk the label: words, digits and the few separators labels use.
+            var j = start;
+            while (j < text.Length && j - start < 64 &&
+                   (char.IsLetterOrDigit(text[j]) || text[j] == ' ' || text[j] == '-' ||
+                    text[j] == '.' || text[j] == '#' || text[j] == '/'))
+                j++;
+
+            while (j < text.Length && text[j] == ' ') j++;
+            if (j < text.Length && text[j] == ':') return i;
+        }
+        return -1;
     }
 }
 
