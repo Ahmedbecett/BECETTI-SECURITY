@@ -30,12 +30,6 @@
 const XON_BASE = "https://api.xposedornot.com/v1";
 const HIBP_RANGE_BASE = "https://api.pwnedpasswords.com/range";
 
-function setCors(res, methods) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", `${methods}, OPTIONS`);
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-}
-
 async function fetchJson(url, options = {}) {
   const upstream = await fetch(url, options);
   const text = await upstream.text();
@@ -110,7 +104,6 @@ function normalizeEmailBreachAnalytics(email, json) {
 module.exports = {
   XON_BASE,
   HIBP_RANGE_BASE,
-  setCors,
   fetchJson,
   fetchText,
   normalizeEmailBreachAnalytics

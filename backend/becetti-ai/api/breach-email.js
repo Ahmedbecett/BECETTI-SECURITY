@@ -3,20 +3,14 @@
 // report. Never fabricates a breach or a "clean" result — a "not breached"
 // answer only ever comes from XposedOrNot's own documented empty-result
 // shape (BreachMetrics/ExposedBreaches both null).
-const { XON_BASE, setCors, fetchJson, normalizeEmailBreachAnalytics } = require("./_breachlib");
+const { XON_BASE, fetchJson, normalizeEmailBreachAnalytics } = require("./_breachlib");
+const { guard } = require("./_security");
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 module.exports = async (req, res) => {
-  setCors(res, "GET");
-  if (req.method === "OPTIONS") {
-    res.status(204).end();
-    return;
-  }
-  if (req.method !== "GET") {
-    res.status(405).json({ error: "METHOD_NOT_ALLOWED", message: "Use GET." });
-    return;
-  }
+  // CORS allowlist + per-IP rate limit.
+  if (!guard(req, res, { methods: "GET", bucket: "breach-email", limit: 30 })) return;
 
   const email = typeof req.query.email === "string" ? req.query.email.trim() : "";
   if (!email || email.length > 320 || !EMAIL_RE.test(email)) {

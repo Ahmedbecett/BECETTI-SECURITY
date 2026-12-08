@@ -209,30 +209,8 @@ public sealed class LocalSiemService : ILocalSiemService
 
     private static async Task<string> RunPowerShellAsync(string command, CancellationToken ct)
     {
-        try
-        {
-            using var p = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"{command.Replace("\"", "\\\"")}\"",
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                }
-            };
-            p.Start();
-            var outputTask = p.StandardOutput.ReadToEndAsync(ct);
-            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            cts.CancelAfter(TimeSpan.FromSeconds(20));
-            await p.WaitForExitAsync(cts.Token).ConfigureAwait(false);
-            return await outputTask.ConfigureAwait(false);
-        }
-        catch
-        {
-            return string.Empty;
-        }
+        // 1.0.2.0: executed via -EncodedCommand (SafePowerShell) instead of a
+        // hand-built -Command "..." string — no quoting/escaping surface.
+        return await SafePowerShell.RunAsync(command, TimeSpan.FromSeconds(20), ct).ConfigureAwait(false);
     }
 }

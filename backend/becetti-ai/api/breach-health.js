@@ -4,14 +4,12 @@
 // upstream needs an API key, so this always reports "configured": true —
 // the field exists for symmetry with /api/vt-health and to leave room for a
 // future paid tier that would need a key.
-const { XON_BASE, HIBP_RANGE_BASE, setCors, fetchJson, fetchText } = require("./_breachlib");
+const { XON_BASE, HIBP_RANGE_BASE, fetchJson, fetchText } = require("./_breachlib");
+const { guard } = require("./_security");
 
 module.exports = async (req, res) => {
-  setCors(res, "GET");
-  if (req.method === "OPTIONS") {
-    res.status(204).end();
-    return;
-  }
+  // Health probe: generous budget, methods "*" (same behaviour as before).
+  if (!guard(req, res, { methods: "*", bucket: "breach-health", limit: 60 })) return;
 
   const result = { configured: true };
 

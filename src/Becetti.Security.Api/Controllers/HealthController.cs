@@ -14,7 +14,7 @@ public sealed class HealthController : ControllerBase
         return new HealthResponse
         {
             Status = "ok",
-            Version = "1.0.0",
+            Version = "1.0.2",
             ServerTime = DateTimeOffset.UtcNow
         };
     }

@@ -151,24 +151,8 @@ public sealed class NetworkDnsMonitorService : INetworkDnsMonitorService
 
     private static async Task<string> RunPowerShellAsync(string command, CancellationToken ct)
     {
-        try
-        {
-            using var p = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"{command}\"",
-                    RedirectStandardOutput = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                }
-            };
-            p.Start();
-            var output = await p.StandardOutput.ReadToEndAsync(ct).ConfigureAwait(false);
-            await p.WaitForExitAsync(ct).ConfigureAwait(false);
-            return output;
-        }
-        catch { return string.Empty; }
+        // 1.0.2.0: executed via -EncodedCommand (SafePowerShell) instead of a
+        // hand-built -Command "..." string — no quoting/escaping surface.
+        return await SafePowerShell.RunAsync(command, TimeSpan.FromSeconds(20), ct).ConfigureAwait(false);
     }
 }

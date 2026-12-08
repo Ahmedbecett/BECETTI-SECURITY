@@ -97,9 +97,17 @@ try {
         $identityNode = $doc.SelectSingleNode("/f:Package/f:Identity", $nsm)
         if ($null -eq $identityNode) { throw "No <Identity> element in $SideloadManifest" }
         # Only the version changes; Name and Publisher are copied verbatim.
-        $identityNode.SetAttribute("Version", "1.0.0.0")
+        # Major.Minor.Build come from the sideload (product) manifest so a
+        # product version bump (1.0.0 -> 1.0.2) flows into the Store package
+        # automatically; the fourth component is forced to 0 because Microsoft
+        # reserves it for Store use.
+        $sideVer = $identityNode.GetAttribute("Version")
+        $vp = @($sideVer -split '\.')
+        if ($vp.Count -ne 4) { throw "Sideload Identity Version '$sideVer' does not have exactly 4 components." }
+        $storeVer = "$($vp[0]).$($vp[1]).$($vp[2]).0"
+        $identityNode.SetAttribute("Version", $storeVer)
         $doc.Save((Join-Path $root $StoreManifest))
-        Write-Host "Rewrote Identity/@Version to 1.0.0.0; Name and Publisher copied unchanged."
+        Write-Host "Rewrote Identity/@Version to $storeVer (Major.Minor.Build from the sideload manifest, fourth component forced to 0); Name and Publisher copied unchanged."
     }
 
     $storeDoc = Read-ManifestDoc $StoreManifest

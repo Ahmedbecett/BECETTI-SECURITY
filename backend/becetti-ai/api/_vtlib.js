@@ -21,12 +21,6 @@ function getApiKey() {
   return process.env.VIRUSTOTAL_API_KEY;
 }
 
-function setCors(res, methods) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", `${methods}, OPTIONS`);
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-}
-
 /** Calls the real VirusTotal v3 API. Never fabricates a response. */
 async function vtFetch(apiKey, path, options = {}) {
   const upstream = await fetch(`${VT_BASE}${path}`, {
@@ -124,4 +118,4 @@ function normalizeAttributes(attributes, kind, meta, idForPermalink) {
   };
 }
 
-module.exports = { getApiKey, setCors, vtFetch, upstreamErrorResponse, normalizeAttributes };
+module.exports = { getApiKey, vtFetch, upstreamErrorResponse, normalizeAttributes };

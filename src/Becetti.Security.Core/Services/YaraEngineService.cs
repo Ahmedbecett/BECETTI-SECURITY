@@ -72,12 +72,16 @@ public sealed class YaraEngineService : IYaraEngineService
             Description = "Trusted open-source YARA detection rules for webshells, ransomware indicators, exploit kits, and suspicious tools.",
             RepositoryUrl = "https://github.com/Neo23x0/signature-base",
             License = "Detection Rule License (DRL) 1.1 / Apache-2.0",
+            // 1.0.2.0 supply-chain hardening: raw URLs are pinned to a specific
+            // commit of the default branch instead of the moving "master" ref,
+            // so a compromised upstream branch can never silently change what
+            // this app downloads. Refresh the pin deliberately when updating.
             RuleFileUrls = new[]
             {
-                "https://raw.githubusercontent.com/Neo23x0/signature-base/master/yara/gen_webshells.yar",
-                "https://raw.githubusercontent.com/Neo23x0/signature-base/master/yara/gen_powershell_susp.yar",
-                "https://raw.githubusercontent.com/Neo23x0/signature-base/master/yara/crime_ransomware_general.yar",
-                "https://raw.githubusercontent.com/Neo23x0/signature-base/master/yara/gen_loaders.yar"
+                "https://raw.githubusercontent.com/Neo23x0/signature-base/06a9af77fab17c5492b27f7b921fa4907721a1ca/yara/gen_webshells.yar",
+                "https://raw.githubusercontent.com/Neo23x0/signature-base/06a9af77fab17c5492b27f7b921fa4907721a1ca/yara/gen_powershell_susp.yar",
+                "https://raw.githubusercontent.com/Neo23x0/signature-base/06a9af77fab17c5492b27f7b921fa4907721a1ca/yara/crime_ransomware_general.yar",
+                "https://raw.githubusercontent.com/Neo23x0/signature-base/06a9af77fab17c5492b27f7b921fa4907721a1ca/yara/gen_loaders.yar"
             }
         },
         new YaraTrustedRepository
@@ -87,12 +91,13 @@ public sealed class YaraEngineService : IYaraEngineService
             Description = "Community-maintained open-source YARA rule sets covering webshells, capabilities, and suspicious scripts.",
             RepositoryUrl = "https://github.com/Yara-Rules/rules",
             License = "GPL-2.0 / Community Open Source",
+            // 1.0.2.0: pinned to a specific commit of master (see above).
             RuleFileUrls = new[]
             {
-                "https://raw.githubusercontent.com/Yara-Rules/rules/master/webshells/WShell_PHP_in_images.yar",
-                "https://raw.githubusercontent.com/Yara-Rules/rules/master/webshells/WShell_ChinaChopper.yar",
-                "https://raw.githubusercontent.com/Yara-Rules/rules/master/malware/RANSOM_WannaCry.yar",
-                "https://raw.githubusercontent.com/Yara-Rules/rules/master/malware/RANSOM_Locky.yar"
+                "https://raw.githubusercontent.com/Yara-Rules/rules/0f93570194a80d2f2032869055808b0ddcdfb360/webshells/WShell_PHP_in_images.yar",
+                "https://raw.githubusercontent.com/Yara-Rules/rules/0f93570194a80d2f2032869055808b0ddcdfb360/webshells/WShell_ChinaChopper.yar",
+                "https://raw.githubusercontent.com/Yara-Rules/rules/0f93570194a80d2f2032869055808b0ddcdfb360/malware/RANSOM_WannaCry.yar",
+                "https://raw.githubusercontent.com/Yara-Rules/rules/0f93570194a80d2f2032869055808b0ddcdfb360/malware/RANSOM_Locky.yar"
             }
         }
     };

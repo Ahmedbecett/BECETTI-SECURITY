@@ -11,8 +11,12 @@
 // live-verified diagnosis).
 const GEMINI_MODEL = "gemini-flash-lite-latest";
 
+const { guard } = require("./_security");
+
 module.exports = async (req, res) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
+  // CORS allowlist + generous health-probe budget; any method accepted
+  // (same behaviour as the previous implementation).
+  if (!guard(req, res, { methods: "*", bucket: "health", limit: 60 })) return;
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {

@@ -30,6 +30,7 @@ public sealed class GlobalIntelViewModel : ViewModelBase
     private string _updaterSummary = "Click 'Check for Updates' to query official BECETTI SECURITY GitHub Releases.";
     private string _updaterNotes = string.Empty;
     private string _updaterDownloadUrl = string.Empty;
+    private string _updaterSha256Url = string.Empty;
     private bool _hasUpdateDownload;
 
     public GlobalIntelViewModel(
@@ -275,7 +276,10 @@ public sealed class GlobalIntelViewModel : ViewModelBase
             if (!res.Success || res.Value is null) { ErrorMessage = res.Message; return; }
             var info = res.Value;
             UpdaterSummary = res.Message;
-            UpdaterNotes = $"Release: {info.LatestTag} (v{info.LatestVersion})\nAsset: {info.MsixFileName}\n\n{info.ReleaseNotes}";
+            var sidecarNote = string.IsNullOrWhiteSpace(info.MsixSha256Url)
+                ? string.Empty
+                : "\nSHA-256 sidecar: published — the download will be verified before Windows sees it.";
+            UpdaterNotes = $"Release: {info.LatestTag} (v{info.LatestVersion})\nAsset: {info.MsixFileName}{sidecarNote}\n\n{info.ReleaseNotes}";
             // Store build: AppUpdaterService deliberately returns no direct MSIX
             // URL (Store policy 10.2.5 - updates come only from the Store), so the
             // only reachable link is the release notes page. Never turn that into a
@@ -284,30 +288,63 @@ public sealed class GlobalIntelViewModel : ViewModelBase
             _updaterDownloadUrl = !string.IsNullOrWhiteSpace(info.MsixDownloadUrl)
                 ? info.MsixDownloadUrl
                 : (packaged ? string.Empty : info.ReleasePageUrl);
+            _updaterSha256Url = info.MsixSha256Url;
             HasUpdateDownload = !string.IsNullOrWhiteSpace(_updaterDownloadUrl);
             StatusMessage = res.Message;
         }
         finally { IsBusy = false; NotifyCommands(); }
     }
 
-    private Task DownloadUpdateAsync()
+    private async Task DownloadUpdateAsync()
     {
-        if (Uri.TryCreate(_updaterDownloadUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+        if (!Uri.TryCreate(_updaterDownloadUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
         {
+            if (!string.IsNullOrWhiteSpace(_updaterDownloadUrl))
+                ErrorMessage = "Blocked non-HTTPS update URL for security.";
+            return;
+        }
+
+        // Preferred path (1.0.2.0): download the MSIX IN-APP and verify it
+        // against the SHA-256 digest CI published next to it BEFORE the file
+        // ever reaches the Windows installer. A tampered or truncated download
+        // is deleted and reported as HASH_MISMATCH.
+        if (!string.IsNullOrWhiteSpace(_updaterSha256Url) &&
+            _updaterDownloadUrl.EndsWith(".msix", StringComparison.OrdinalIgnoreCase))
+        {
+            StatusMessage = "Downloading the update and verifying its published SHA-256…";
+            ErrorMessage = string.Empty;
+
+            var res = await _updater.DownloadAndVerifyMsixAsync(_updaterDownloadUrl, _updaterSha256Url);
+            if (!res.Success || string.IsNullOrEmpty(res.Value))
+            {
+                ErrorMessage = res.Message;
+                await _events.RecordAsync("update.download.blocked", res.Message, false);
+                return;
+            }
+
             try
             {
-                Process.Start(new ProcessStartInfo { FileName = uri.ToString(), UseShellExecute = true });
-                StatusMessage = "Opened official signed MSIX update download in your browser.";
+                Process.Start(new ProcessStartInfo { FileName = res.Value, UseShellExecute = true });
+                StatusMessage = $"{res.Message}\nVerified installer opened — follow the Windows prompt to finish updating.";
+                await _events.RecordAsync("update.download.verified", res.Message, true);
             }
             catch (Exception ex)
             {
-                ErrorMessage = $"Could not open update URL: {ex.Message}";
+                ErrorMessage = $"The update was downloaded and verified to {res.Value}, but Windows could not open it: {ex.Message}";
             }
+            return;
         }
-        else if (!string.IsNullOrWhiteSpace(_updaterDownloadUrl))
+
+        // Fallback: this release has no SHA-256 sidecar — hand the official
+        // HTTPS release URL to the browser, exactly as earlier versions did.
+        try
         {
-            ErrorMessage = "Blocked non-HTTPS update URL for security.";
+            Process.Start(new ProcessStartInfo { FileName = uri.ToString(), UseShellExecute = true });
+            StatusMessage = "Opened the official release page in your browser (this release published no SHA-256 sidecar to verify against).";
         }
-        return Task.CompletedTask;
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not open update URL: {ex.Message}";
+        }
     }
 }

@@ -2,18 +2,12 @@
 // /api/vt-url or /api/vt-file) by its id and returns the real, current
 // status: still queued/in-progress, or the completed normalized report.
 // Never invents a "completed" result before VirusTotal itself reports one.
-const { getApiKey, setCors, vtFetch, upstreamErrorResponse, normalizeAttributes } = require("./_vtlib");
+const { getApiKey, vtFetch, upstreamErrorResponse, normalizeAttributes } = require("./_vtlib");
+const { guard } = require("./_security");
 
 module.exports = async (req, res) => {
-  setCors(res, "GET");
-  if (req.method === "OPTIONS") {
-    res.status(204).end();
-    return;
-  }
-  if (req.method !== "GET") {
-    res.status(405).json({ error: "METHOD_NOT_ALLOWED", message: "Use GET." });
-    return;
-  }
+  // CORS allowlist + per-IP rate limit (polling-friendly budget).
+  if (!guard(req, res, { methods: "GET", bucket: "vt-analysis", limit: 30 })) return;
 
   const apiKey = getApiKey();
   if (!apiKey) {

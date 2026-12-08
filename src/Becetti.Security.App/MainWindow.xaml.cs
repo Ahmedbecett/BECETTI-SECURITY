@@ -149,7 +149,7 @@ public sealed partial class MainWindow : Window
             titleBar.ButtonInactiveBackgroundColor = Color.FromArgb(0xFF, 0x09, 0x0C, 0x12);
             titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0xFF, 0x64, 0x74, 0x8B);
         }
-        catch { }
+        catch (Exception ex) { App.LogSwallowed("TitleBar.Configure", ex); }
     }
 
     private void ConfigureSystemTray()
@@ -167,7 +167,7 @@ public sealed partial class MainWindow : Window
 
             AppWindow.Closing += OnAppWindowClosing;
         }
-        catch { }
+        catch (Exception ex) { App.LogSwallowed("SystemTray.Configure", ex); }
     }
 
     private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
@@ -175,7 +175,8 @@ public sealed partial class MainWindow : Window
         if (!_allowFullExit && _settings.Current.MinimizeToTrayOnClose)
         {
             args.Cancel = true;
-            try { sender.Hide(); } catch { }
+            try { sender.Hide(); }
+            catch (Exception ex) { App.LogSwallowed("Window.HideToTray", ex); }
         }
         else
         {
@@ -190,7 +191,7 @@ public sealed partial class MainWindow : Window
             AppWindow.Show();
             Activate();
         }
-        catch { }
+        catch (Exception ex) { App.LogSwallowed("Window.RestoreFromTray", ex); }
     }
 
     public void ExitApplicationCompletely()
@@ -487,7 +488,7 @@ public sealed partial class MainWindow : Window
 
             await dialog.ShowAsync();
         }
-        catch { }
+        catch (Exception ex) { App.LogSwallowed("Onboarding.WelcomeDialog", ex); }
     }
 
     private void NavigateTo(string tag) => NavigateTo(tag, null);
@@ -547,7 +548,7 @@ public sealed partial class MainWindow : Window
                 _lastYaraRuleCount = yaraInit.Value.ActiveRuleCount;
             }
         }
-        catch { }
+        catch (Exception ex) { App.LogSwallowed("Footer.YaraStatus", ex); }
 
         try
         {
@@ -657,7 +658,7 @@ public sealed partial class MainWindow : Window
             await _localization.SetLanguageAsync(LocalizationService.ParseLanguageCode(code));
             RenderOnboardingStep();
         }
-        catch { }
+        catch (Exception ex) { App.LogSwallowed("Onboarding.LanguageChange", ex); }
     }
 
     private void OnboardingBack_Click(object sender, RoutedEventArgs e)
@@ -697,7 +698,7 @@ public sealed partial class MainWindow : Window
                     if (_settings.Current.HostsGuardEnabled)
                         App.Services.GetRequiredService<IHostsDnsGuardService>().StartWatching();
                 }
-                catch { }
+                catch (Exception ex) { App.LogSwallowed("Onboarding.ShieldStart", ex); }
 
                 _onboardingStep = 3;
                 RenderOnboardingStep();
@@ -709,7 +710,7 @@ public sealed partial class MainWindow : Window
             OnboardingOverlay.Visibility = Visibility.Collapsed;
             NavigateTo("GlobalIntel", null);
         }
-        catch { }
+        catch (Exception ex) { App.LogSwallowed("Onboarding.Complete", ex); }
     }
 
     private async void OnboardingSkip_Click(object sender, RoutedEventArgs e)
@@ -720,6 +721,6 @@ public sealed partial class MainWindow : Window
             await _settings.SaveAsync();
             OnboardingOverlay.Visibility = Visibility.Collapsed;
         }
-        catch { }
+        catch (Exception ex) { App.LogSwallowed("Onboarding.Skip", ex); }
     }
 }

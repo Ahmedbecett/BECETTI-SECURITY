@@ -17,7 +17,8 @@
 // direct uploads. We enforce a conservative 3 MB raw-file cap here and
 // report FILE_TOO_LARGE honestly rather than silently truncating or
 // pretending to scan a file we could not actually send.
-const { getApiKey, setCors, vtFetch, upstreamErrorResponse, normalizeAttributes } = require("./_vtlib");
+const { getApiKey, vtFetch, upstreamErrorResponse, normalizeAttributes } = require("./_vtlib");
+const { guard } = require("./_security");
 
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // 3 MB raw file size
 
@@ -26,15 +27,8 @@ function isValidSha256(value) {
 }
 
 module.exports = async (req, res) => {
-  setCors(res, "POST");
-  if (req.method === "OPTIONS") {
-    res.status(204).end();
-    return;
-  }
-  if (req.method !== "POST") {
-    res.status(405).json({ error: "METHOD_NOT_ALLOWED", message: "Use POST." });
-    return;
-  }
+  // CORS allowlist + per-IP rate limit (uploads are quota-expensive: tightest budget).
+  if (!guard(req, res, { methods: "POST", bucket: "vt-file", limit: 10 })) return;
 
   const apiKey = getApiKey();
   if (!apiKey) {

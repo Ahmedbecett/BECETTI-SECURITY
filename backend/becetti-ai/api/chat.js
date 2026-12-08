@@ -11,6 +11,8 @@
 
 const SENTINEL = "[[OFFER_SUPPORT_TICKET]]";
 
+const { guard } = require("./_security");
+
 const SYSTEM_PROMPT = `You are BECETTI AI, the in-app assistant built into BECETTI SECURITY, a Windows x64 security application that combines a real local Native YARA Malware Engine (official VirusTotal/yara x64) with Microsoft Defender and Windows Firewall management. Your core job is to help the user use THIS app correctly: tell them exactly where to click and what the real result they see actually means.
 
 The app's real sections, and what each one actually does, are:
@@ -82,19 +84,9 @@ function buildAlternatingContents(messages) {
 }
 
 module.exports = async (req, res) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-
-  if (req.method === "OPTIONS") {
-    res.status(204).end();
-    return;
-  }
-
-  if (req.method !== "POST") {
-    res.status(405).json({ error: "METHOD_NOT_ALLOWED", message: "Use POST." });
-    return;
-  }
+  // CORS allowlist + strict per-IP rate limit: this route spends the paid
+  // Gemini quota, so it gets the smallest budget in the backend.
+  if (!guard(req, res, { methods: "POST", bucket: "chat", limit: 15 })) return;
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {

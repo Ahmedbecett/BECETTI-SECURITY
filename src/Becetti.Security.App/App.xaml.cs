@@ -25,17 +25,30 @@ public partial class App : Application
 
     private void OnAppUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
     {
-        try
-        {
-            System.Diagnostics.Debug.WriteLine($"[BECETTI UnhandledException] {e.Exception}");
-            var events = Services?.GetService<IEventLogService>();
-            if (events is not null)
-                _ = events.RecordAsync("AppUnhandledException", e.Message ?? e.Exception?.Message ?? "Unexpected UI exception", false);
-        }
-        catch { }
+        LogSwallowed("AppUnhandledException", e.Exception ?? new Exception(e.Message ?? "Unexpected UI exception"));
 
         // Keep the security dashboard alive on recoverable UI exceptions
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// 1.0.2.0: records an exception that a UI path chose to swallow instead of
+    /// letting it vanish silently — Debug output plus a best-effort entry in the
+    /// local security history. Never throws (it runs inside catch blocks).
+    /// </summary>
+    internal static void LogSwallowed(string context, Exception ex)
+    {
+        try
+        {
+            System.Diagnostics.Debug.WriteLine($"[BECETTI swallowed] {context}: {ex}");
+            var events = Services?.GetService<IEventLogService>();
+            if (events is not null)
+                _ = events.RecordAsync(context, ex.Message, false);
+        }
+        catch
+        {
+            // Logging must never turn a handled exception into a crash.
+        }
     }
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)

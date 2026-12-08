@@ -19,12 +19,6 @@ function getApiKey() {
   return process.env.ABUSEIPDB_API_KEY;
 }
 
-function setCors(res, methods) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", `${methods}, OPTIONS`);
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-}
-
 /** Calls the real AbuseIPDB v2 API. Never fabricates a response. */
 async function abuseIpDbFetch(apiKey, path) {
   const upstream = await fetch(`${ABUSEIPDB_BASE}${path}`, {
@@ -108,4 +102,4 @@ function normalizeCheckResult(data) {
   };
 }
 
-module.exports = { getApiKey, setCors, abuseIpDbFetch, upstreamErrorResponse, normalizeCheckResult };
+module.exports = { getApiKey, abuseIpDbFetch, upstreamErrorResponse, normalizeCheckResult };

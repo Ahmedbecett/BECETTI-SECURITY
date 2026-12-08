@@ -79,7 +79,7 @@ public sealed class OutboundRadarReport
 
 public sealed class AppReleaseInfo
 {
-    public string CurrentVersion { get; init; } = "1.0.0";
+    public string CurrentVersion { get; init; } = "1.0.2";
     public string LatestTag { get; init; } = string.Empty;
     public string LatestVersion { get; init; } = string.Empty;
     public bool IsUpdateAvailable { get; init; }
@@ -88,6 +88,13 @@ public sealed class AppReleaseInfo
     public string ReleasePageUrl { get; init; } = string.Empty;
     public string MsixDownloadUrl { get; init; } = string.Empty;
     public string MsixFileName { get; init; } = string.Empty;
+
+    /// <summary>
+    /// URL of the companion "&lt;msix&gt;.msix.sha256" asset CI publishes next to
+    /// the package (1.0.2.0+). When present the updater downloads the MSIX and
+    /// verifies it against this digest BEFORE offering it to Windows.
+    /// </summary>
+    public string MsixSha256Url { get; init; } = string.Empty;
 }
 
 // ── Feature #8: Windows Privacy & Anti-Telemetry Hardener ────────────────────────

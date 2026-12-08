@@ -1,4 +1,6 @@
+using System.Net;
 using System.Text;
+using Microsoft.AspNetCore.HttpOverrides;
 using Becetti.Security.Api.Data;
 using Becetti.Security.Api.Models;
 using Becetti.Security.Api.Services;
@@ -77,11 +79,45 @@ builder.Services.AddRateLimiter(options =>
             }));
 });
 
+// ---------- Forwarded headers (client IP for rate limiting) ----------
+// The defaults only trust loopback proxies, which is correct when the API is
+// exposed directly (a client cannot spoof X-Forwarded-For and escape the IP
+// rate limiter). When TLS terminates at a real reverse proxy on ANOTHER host,
+// that proxy's address must be added explicitly via configuration:
+//   ForwardedHeaders__KnownProxies__0=10.0.0.5      (comma-free list, one per index)
+//   ForwardedHeaders__KnownNetworks__0=10.0.0.0/8
+// Anything not listed here is treated as an untrusted peer, so an attacker
+// hitting the API directly can never inject a fake client IP.
+var forwardedOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+};
+foreach (var proxy in builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? Array.Empty<string>())
+{
+    if (IPAddress.TryParse(proxy?.Trim(), out var proxyIp))
+        forwardedOptions.KnownProxies.Add(proxyIp);
+}
+foreach (var network in builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? Array.Empty<string>())
+{
+    // "10.0.0.0/8" style entries; a malformed value is a deployment mistake,
+    // not a runtime failure — skip it and keep the loopback-only default.
+    var parts = network?.Trim().Split('/');
+    if (parts is { Length: 2 } &&
+        IPAddress.TryParse(parts[0], out var netAddr) &&
+        int.TryParse(parts[1], out var prefixLength) &&
+        prefixLength >= 0 &&
+        prefixLength <= (netAddr.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? 32 : 128))
+    {
+        forwardedOptions.KnownNetworks.Add(new IPNetwork(netAddr, prefixLength));
+    }
+}
+
 var app = builder.Build();
 
 // ---------- Middleware pipeline ----------
-// TLS is terminated at the reverse proxy in production; trust forwarded headers.
-app.UseForwardedHeaders();
+// TLS is terminated at the reverse proxy; only explicitly trusted proxies
+// (see options above) may supply X-Forwarded-For.
+app.UseForwardedHeaders(forwardedOptions);
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
