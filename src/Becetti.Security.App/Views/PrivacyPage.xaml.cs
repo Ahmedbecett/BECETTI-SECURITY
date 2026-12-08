@@ -108,7 +108,7 @@ public sealed partial class PrivacyPage : Page
             }
 
             var package = new DataPackage();
-            package.SetData(StandardDataFormats.StorageFile, file);
+            package.SetStorageItems(new List<IStorageFile> { file });
             Clipboard.SetContent(package);
 
             ViewModel.StatusMessage = $"Score card saved to {path} and copied to the clipboard.";
