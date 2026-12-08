@@ -89,6 +89,8 @@ const PAGES = [
   'overview', 'devices', 'detections', 'incidents', 'policies',
   'playbooks', 'hunt', 'reports', 'compliance', 'intel', 'team', 'settings',
   'risk', 'guard', 'exposure',
+  // Segment 2: commercial and access control.
+  'patching', 'access', 'billing', 'branding',
 ];
 
 describe('console page smoke', () => {
@@ -242,6 +244,66 @@ describe('console page smoke', () => {
     assert.match(text, /translated on your server/i, 'the privacy promise belongs on the screen');
   });
 
+
+  // ---------------------------------------------------------- segment 2 pages --
+
+  test('patching states that an exposure only closes on a verified install', async () => {
+    const module = await loadConsoleModule('patching');
+    const root = rootNode();
+    await module.render(root, makeContext());
+
+    const text = flatten(root);
+    assert.match(text, /Patch management/i);
+    assert.match(text, /only closed when a device reports the patch as verified/i,
+      'a scheduled patch must not be presented as closing an exposure');
+    // Seeded demo data has no rollouts, so the honest empty state must appear.
+    assert.match(text, /No rollouts yet|Rollouts/i);
+  });
+
+  test('access page says denied by default and shows the access log', async () => {
+    const module = await loadConsoleModule('access');
+    const root = rootNode();
+    await module.render(root, makeContext());
+
+    const text = flatten(root);
+    assert.match(text, /Zero-trust access/i);
+    assert.match(text, /Denied by default/i);
+    assert.match(text, /posture/i);
+    assert.match(text, /No protected applications|Protected applications/i);
+  });
+
+  test('billing shows the arithmetic, not just a total', async () => {
+    const module = await loadConsoleModule('billing');
+    const root = rootNode();
+    await module.render(root, makeContext());
+
+    const text = flatten(root);
+    assert.match(text, /Billing & usage/i);
+    assert.match(text, /per device per month/i, 'the unit price must be visible');
+    assert.match(text, /Annualised/i);
+    assert.match(text, /frozen when issued/i, 'the invoice immutability promise belongs on screen');
+  });
+
+  test('branding computes a readable header colour instead of guessing', async () => {
+    const module = await loadConsoleModule('branding');
+    const root = rootNode();
+    await module.render(root, makeContext());
+
+    const text = flatten(root);
+    assert.match(text, /Branding/i);
+    assert.match(text, /Text on header/i, 'the computed contrast colour must be shown');
+    assert.match(text, /Preview/i);
+  });
+
+  test('an empty patch catalogue never renders a fake 100% green state', async () => {
+    const module = await loadConsoleModule('patching');
+    const root = rootNode();
+    await module.render(root, makeContext());
+
+    const text = flatten(root);
+    assert.doesNotMatch(text, /100% (patched|complete|compliant)/i,
+      'nothing has been deployed yet, so no percentage may claim completeness');
+  });
 });
 
 /** Depth-first text content of a fake node tree. */

@@ -74,7 +74,7 @@ export async function seedDemo({ db, config, cryptoBox, app }) {
       `insert into devices (tenant_id, device_key, hostname, platform, os_version, architecture, agent_version,
                             group_name, tags, status, risk_score, posture_score, last_seen_at, last_ip)
        values ($1,$2,$3,$4,$5,'x64','2.4.1',$6,$7,'online',$8,$9, now() - ($10::int * interval '1 minute'), $11)
-       returning id, hostname, platform`,
+       returning id, hostname, platform, risk_score`,
       [
         tenantId, `dev-${slug}-${i + 1}`, spec.hostname, spec.platform,
         spec.platform === 'windows' ? 'Windows 11 23H2' : spec.platform === 'macos' ? 'macOS 15.1' : 'Ubuntu 24.04',
@@ -432,6 +432,103 @@ export async function seedDemo({ db, config, cryptoBox, app }) {
        values ($1,$2,$3,$4,$5)`,
       [tenantId, name, `Natural-language question: "${question}"`,
         JSON.stringify({ question, source: 'natural_language' }), owner.rows[0].id]
+    );
+  }
+
+  // ------------------------------------------- commercial and access (014) ---
+  //
+  // Demo data for the four screens added in segment 2. It is deliberately
+  // *realistic rather than perfect*: one rollout has a failed device, one CVE
+  // stays open, and one access decision is denied. A demo where everything is
+  // green teaches the operator nothing and hides the screens' purpose.
+
+  // Usage: a plausible ramp over the past 30 days so the chart has a shape.
+  for (let daysAgo = 29; daysAgo >= 0; daysAgo -= 1) {
+    const ramp = 6 + Math.round((29 - daysAgo) / 6);
+    await db.query(
+      `insert into usage_meters (tenant_id, meter, day, peak)
+       values ($1,'devices', current_date - $2::int, $3)
+       on conflict (tenant_id, meter, day) do update set peak = greatest(usage_meters.peak, excluded.peak)`,
+      [tenantId, daysAgo, Math.min(ramp, devices.length)]
+    );
+  }
+
+  // Branding stays default so the demo shows the platform look; a partner build
+  // would seed its own row here.
+
+  // Patch catalogue: one bulletin that is being rolled out and one that is not
+  // yet, so the exposure list has a genuine open CVE.
+  // patch_catalog is vendor-wide data, not tenant data: a Windows bulletin is
+  // the same bulletin for every customer, so it deliberately has no tenant_id.
+  const bulletins = await db.query(
+    `insert into patch_catalog (identifier, platform, title, severity, cves, requires_reboot, released_at)
+     values
+       ('KB5040442','windows','Cumulative update for Windows 11 23H2','critical','{CVE-2024-38080,CVE-2024-38112}',true, current_date - 9),
+       ('KB5039212','windows','Servicing stack update','important','{}',false, current_date - 21)
+     returning id, identifier, severity`
+  );
+
+  const criticalBulletin = bulletins.rows.find((b) => b.severity === 'critical');
+  if (criticalBulletin) {
+    const rollout = await db.query(
+      `insert into patch_rollouts (tenant_id, patch_id, name, status, maintenance_start, maintenance_end, target_filter, created_by)
+       values ($1,$2,'August critical update','running','22:00','04:00','{"groups":["Workstations"]}'::jsonb,$3)
+       returning id`,
+      [tenantId, criticalBulletin.id, owner.rows[0].id]
+    );
+    const rolloutId = rollout.rows[0].id;
+
+    // Most devices verified, one still downloading, one failed — a real fleet.
+    const stateByIndex = ['verified', 'verified', 'verified', 'verified', 'installed', 'downloading', 'failed'];
+    for (let i = 0; i < devices.length; i += 1) {
+      await db.query(
+        `insert into patch_deployments (tenant_id, rollout_id, device_id, state, failure_reason, updated_at)
+         values ($1,$2,$3,$4,$5, now() - interval '2 days')`,
+        [tenantId, rolloutId, devices[i].id, stateByIndex[i] ?? 'pending',
+          stateByIndex[i] === 'failed' ? 'Installer exited with 0x80070005 (access denied).' : null]
+      );
+    }
+  }
+
+  // The second bulletin has no rollout at all, which is why its exposure stays
+  // open on every device in the demo.
+  const importantBulletin = bulletins.rows.find((b) => b.severity === 'important');
+  void importantBulletin;
+
+  // ZTNA: two internal applications and a policy set that is close to, but not
+  // quite, working for one device — the same situation a real rollout starts in.
+  const apps = await db.query(
+    `insert into ztna_applications (tenant_id, name, hostname, port, protocol, criticality)
+     values
+       ($1,'Payroll','payroll.internal',443,'https','crown_jewel'),
+       ($1,'Finance file share','fs01.finance.internal',445,'smb','sensitive')
+     returning id, name`,
+    [tenantId]
+  );
+  const payroll = apps.rows.find((a) => a.name === 'Payroll');
+
+  if (payroll) {
+    await db.query(
+      `insert into ztna_policies (tenant_id, name, application_id, priority, action, conditions, enabled)
+       values
+         ($1,'Quarantined devices never reach payroll',$2,10,'deny','{"require":["noActiveCritical"],"maxRiskScore":79}'::jsonb,true),
+         ($1,'Healthy payroll access',$2,100,'allow','{"require":["diskEncrypted","realTimeProtected"]}'::jsonb,true)`,
+      [tenantId, payroll.id]
+    );
+
+    // One logged decision, denied because that endpoint has two critical
+    // detections outstanding — the access screen must show a denial, not only
+    // the happy path.
+    const risky = devices.find((d) => Number(d.risk_score) >= 70) ?? devices[devices.length - 1];
+    await db.query(
+      `insert into ztna_decisions (tenant_id, application_id, device_id, user_id, decision, reason, posture, policy_id, decided_at)
+       select $1,$2,$3,$4,'deny',
+              'Denied by policy "Quarantined devices never reach payroll": 2 critical detection(s) are unresolved.',
+              '{"enrolled":true,"agentFresh":true,"diskEncrypted":true,"realTimeProtected":true,"noActiveCritical":false,"osSupported":true,"firewallOn":true}'::jsonb,
+              (select id from ztna_policies where tenant_id = $1 and action = 'deny' limit 1),
+              now() - interval '2 hours'
+       where exists (select 1 from devices where id = $3)`,
+      [tenantId, payroll.id, risky?.id, owner.rows[0].id]
     );
   }
 

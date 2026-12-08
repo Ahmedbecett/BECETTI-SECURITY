@@ -23,12 +23,17 @@ export const ROUTES = [
   { group: 'Operations', id: 'playbooks', label: 'Playbooks', icon: 'playbooks', load: () => import('./pages/playbooks.js') },
   { group: 'Operations', id: 'hunt', label: 'Threat hunting', icon: 'hunt', load: () => import('./pages/hunt.js') },
   { group: 'Operations', id: 'risk', label: 'Exposure & red team', icon: 'bolt', load: () => import('./pages/risk.js') },
+  { group: 'Operations', id: 'patching', label: 'Patching', icon: 'download', load: () => import('./pages/patching.js') },
   { group: 'Operations', id: 'reports', label: 'Reports', icon: 'reports', load: () => import('./pages/reports.js') },
 
   { group: 'Governance', id: 'compliance', label: 'Compliance', icon: 'compliance', load: () => import('./pages/compliance.js') },
   { group: 'Governance', id: 'intel', label: 'Threat intel', icon: 'intel', load: () => import('./pages/intel.js') },
   { group: 'Data protection', id: 'guard', label: 'AI & data guard', icon: 'lock', load: () => import('./pages/guard.js') },
   { group: 'Data protection', id: 'exposure', label: 'Unified exposure (XDR)', icon: 'activity', load: () => import('./pages/exposure.js') },
+  { group: 'Data protection', id: 'access', label: 'Zero-trust access', icon: 'unlock', load: () => import('./pages/access.js') },
+
+  { group: 'Commercial', id: 'usage', label: 'Billing & usage', icon: 'reports', load: () => import('./pages/billing.js') },
+  { group: 'Commercial', id: 'branding', label: 'Branding', icon: 'tag', load: () => import('./pages/branding.js') },
 
   { group: 'Workspace', id: 'team', label: 'Team & access', icon: 'team', load: () => import('./pages/team.js') },
   { group: 'Workspace', id: 'settings', label: 'Settings', icon: 'settings', load: () => import('./pages/settings.js') },
@@ -47,6 +52,10 @@ const PAGE_TITLES = {
   exposure: ['Unified exposure (XDR)', 'One story from the email, the sign-in and the endpoint — not three alerts.'],
   reports: ['Reports', 'Evidence for auditors, insurers and customers.'],
   compliance: ['Compliance', 'Measure and track the controls this workspace actually satisfies.'],
+  patching: ['Patch management', 'Which machines are still exposed to a known CVE, and the rollout that closes it.'],
+  access: ['Zero-trust access', 'Access follows device posture, not network location. Denied by default.'],
+  usage: ['Billing & usage', 'What this fleet costs, and the evidence behind every invoice line.'],
+  branding: ['Branding', 'Make the console and the reports look like yours.'],
   intel: ['Threat intel', 'Indicators, feeds and reputation data feeding the detection engine.'],
   team: ['Team & access', 'Who can reach this workspace and what they may do.'],
   settings: ['Settings', 'Workspace configuration, plan, branding and audit trail.'],
