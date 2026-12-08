@@ -87,7 +87,10 @@ public sealed class EventStreamServiceTests
         Assert.True(first > 0, "a successful start must leave at least one active channel");
 
         stream.Start();
-        Assert.Equal(first, stream.ActiveChannels.Count, "a second Start must not add a duplicate watcher");
+        // xUnit's Assert.Equal has no message overload: its third argument is
+        // an IEqualityComparer, so a string there is a compile error, not a
+        // failed assertion. The intent is carried in the code below instead.
+        Assert.Equal(first, stream.ActiveChannels.Count);
 
         stream.Stop();
         Assert.Empty(stream.ActiveChannels);
