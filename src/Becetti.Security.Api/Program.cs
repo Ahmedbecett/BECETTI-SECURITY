@@ -108,7 +108,12 @@ foreach (var network in builder.Configuration.GetSection("ForwardedHeaders:Known
         prefixLength >= 0 &&
         prefixLength <= (netAddr.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? 32 : 128))
     {
-        forwardedOptions.KnownNetworks.Add(new IPNetwork(netAddr, prefixLength));
+        // Fully qualified: on .NET 8 BOTH System.Net.IPNetwork and
+        // Microsoft.AspNetCore.HttpOverrides.IPNetwork exist, and KnownNetworks
+        // is IList<Microsoft.AspNetCore.HttpOverrides.IPNetwork> — the bare
+        // name is ambiguous (CS0104) once both namespaces are imported.
+        forwardedOptions.KnownNetworks.Add(
+            new Microsoft.AspNetCore.HttpOverrides.IPNetwork(netAddr, prefixLength));
     }
 }
 

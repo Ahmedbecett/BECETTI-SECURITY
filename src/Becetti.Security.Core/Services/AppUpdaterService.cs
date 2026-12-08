@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -256,7 +257,9 @@ public sealed class AppUpdaterService : IAppUpdaterService
     /// Only https://github.com/.../release assets are ever downloaded for an
     /// update — a non-official or non-HTTPS URL fails closed.
     /// </summary>
-    private static bool TryParseOfficialReleaseUrl(string? url, out Uri? uri)
+    private static bool TryParseOfficialReleaseUrl(
+        [NotNullWhen(true)] string? url,
+        [NotNullWhen(true)] out Uri? uri)
     {
         uri = null;
         if (string.IsNullOrWhiteSpace(url) ||
