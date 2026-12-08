@@ -34,6 +34,7 @@ import dashboardRoutes from './routes/dashboard.js';
 import healthRoutes from './routes/health.js';
 import { registerConsole } from './lib/static-console.js';
 import frontierRoutes from './routes/frontier.js';
+import enterpriseRoutes from './routes/enterprise.js';
 
 /**
  * @param {{
@@ -339,6 +340,7 @@ export async function buildApp(deps) {
   await app.register(adminRoutes, { prefix: '/api/v1/admin' });
   await app.register(dashboardRoutes, { prefix: '/api/v1/dashboard' });
   await app.register(frontierRoutes, { prefix: '/api/v1' });
+  await app.register(enterpriseRoutes, { prefix: '/api/v1' });
 
   // ------------------------------------------------------------------ console --
   // Registered after every API route so a broad "/" and "/*" handler can never

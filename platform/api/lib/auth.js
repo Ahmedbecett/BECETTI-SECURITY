@@ -47,6 +47,9 @@ export const ROLE_PERMISSIONS = Object.freeze({
     'deepfake:read',
     'pqc:read', 'pqc:write',
     'xdr:read', 'xdr:write',
+    // Commercial and access control (migration 014).
+    'billing:read', 'billing:write', 'branding:read', 'branding:write',
+    'patch:read', 'patch:write', 'ztna:read', 'ztna:write',
   ],
   analyst: [
     'tenant:read', 'members:read',
@@ -57,6 +60,7 @@ export const ROLE_PERMISSIONS = Object.freeze({
     'compliance:read', 'hunt:execute',
     'ai_dlp:read', 'detonate:read', 'detonate:submit',
     'redteam:read', 'deepfake:read', 'pqc:read', 'xdr:read',
+    'billing:read', 'branding:read', 'patch:read', 'patch:write', 'ztna:read',
   ],
   responder: [
     'tenant:read', 'devices:read', 'devices:isolate',
@@ -64,12 +68,14 @@ export const ROLE_PERMISSIONS = Object.freeze({
     'incidents:read', 'incidents:write', 'respond:execute',
     'intel:read', 'rules:read', 'playbooks:read', 'reports:read',
     'ai_dlp:read', 'detonate:read', 'detonate:submit', 'redteam:read', 'deepfake:read', 'xdr:read',
+    'patch:read', 'ztna:read',
   ],
   // A viewer may see the AI-DLP findings and deepfake verdicts (they are
   // management evidence) but may not submit samples for detonation, run a red
   // team, or mint post-quantum keys — those change state or spend money.
-  viewer: ['tenant:read', 'devices:read', 'telemetry:read', 'detections:read', 'incidents:read', 'intel:read', 'rules:read', 'reports:read', 'compliance:read', 'ai_dlp:read', 'deepfake:read', 'redteam:read'],
-  auditor: ['tenant:read', 'members:read', 'devices:read', 'telemetry:read', 'detections:read', 'incidents:read', 'reports:read', 'compliance:read', 'audit:read', 'reports:generate', 'ai_dlp:read', 'deepfake:read', 'redteam:read', 'pqc:read'],
+  viewer: ['tenant:read', 'devices:read', 'telemetry:read', 'detections:read', 'incidents:read', 'intel:read', 'rules:read', 'reports:read', 'compliance:read', 'ai_dlp:read', 'deepfake:read', 'redteam:read', 'patch:read', 'ztna:read'],
+  auditor: ['tenant:read', 'members:read', 'devices:read', 'telemetry:read', 'detections:read', 'incidents:read', 'reports:read', 'compliance:read', 'audit:read', 'reports:generate', 'ai_dlp:read', 'deepfake:read', 'redteam:read', 'pqc:read',
+    'billing:read', 'patch:read', 'ztna:read'],
 });
 
 export function roleHasPermission(role, permission) {

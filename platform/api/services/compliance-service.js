@@ -193,6 +193,51 @@ export const FRAMEWORKS = {
     { id: 'RS.MA', title: 'Incident management', checks: ['incident_sla'] },
     { id: 'RC.RP', title: 'Recovery planning', checks: ['backup_posture'] },
   ],
+  // PCI DSS v4.0. Only the requirements that endpoint and logging telemetry can
+  // actually evidence are listed. A framework that claims to cover requirement
+  // 3 (stored card data) from an endpoint agent would be a lie a QSA would find
+  // in the first interview, so it is deliberately absent.
+  'PCI DSS v4.0': [
+    { id: '2.2', title: 'System components configured securely', checks: ['devices_managed'] },
+    { id: '5.2', title: 'Malicious software prevention', checks: ['av_health', 'detection_active'] },
+    { id: '5.3', title: 'Anti-malware kept current', checks: ['av_health', 'intel_fresh'] },
+    { id: '6.3', title: 'Security vulnerabilities addressed', checks: ['av_health', 'detection_active'] },
+    { id: '7.2', title: 'Access appropriately assigned', checks: ['least_privilege'] },
+    { id: '8.4', title: 'Multi-factor authentication', checks: ['mfa_coverage'] },
+    { id: '10.2', title: 'Audit logs record access', checks: ['audit_chain_intact'] },
+    { id: '10.4', title: 'Audit logs reviewed', checks: ['detection_active', 'audit_chain_intact'] },
+    { id: '10.5', title: 'Audit log retention', checks: ['telemetry_retention'] },
+    { id: '10.6', title: 'Time synchronisation', checks: ['audit_chain_intact'] },
+    { id: '11.5', title: 'Detect and respond to changes on payment pages', checks: ['detection_active'] },
+    { id: '12.10', title: 'Incident response', checks: ['incident_sla'] },
+  ],
+
+  // HIPAA Security Rule. Mapped to the named implementation specifications so
+  // the evidence lines up with what an auditor asks to see by name.
+  'HIPAA Security Rule': [
+    { id: '164.308(a)(1)', title: 'Security management process', checks: ['detection_active', 'incident_sla'] },
+    { id: '164.308(a)(5)', title: 'Security awareness and malicious software protection', checks: ['av_health'] },
+    { id: '164.308(a)(6)', title: 'Security incident procedures', checks: ['incident_sla'] },
+    { id: '164.308(a)(7)', title: 'Contingency plan / backup', checks: ['backup_posture'] },
+    { id: '164.312(a)(1)', title: 'Access control', checks: ['least_privilege', 'mfa_coverage'] },
+    { id: '164.312(b)', title: 'Audit controls', checks: ['audit_chain_intact', 'telemetry_retention'] },
+    { id: '164.312(c)(1)', title: 'Integrity', checks: ['audit_chain_intact'] },
+    { id: '164.312(e)(2)(ii)', title: 'Encryption of ePHI', checks: ['encryption_at_rest'] },
+  ],
+
+  // GDPR. Article 32 is the security-of-processing article; article 33 is the
+  // 72-hour breach notification clock, which the incident SLA check evidences.
+  'GDPR (Art. 32-33)': [
+    { id: 'Art.32(1)(a)', title: 'Pseudonymisation and encryption of personal data', checks: ['encryption_at_rest'] },
+    { id: 'Art.32(1)(b)', title: 'Ongoing confidentiality of processing systems', checks: ['devices_managed', 'least_privilege'] },
+    { id: 'Art.32(1)(c)', title: 'Ability to restore availability after an incident', checks: ['backup_posture'] },
+    { id: 'Art.32(1)(d)', title: 'Regular testing of security measures', checks: ['detection_active', 'intel_fresh'] },
+    { id: 'Art.32(2)', title: 'Risk-appropriate technical measures', checks: ['mfa_coverage', 'av_health'] },
+    { id: 'Art.33(1)', title: 'Breach notification within 72 hours', checks: ['incident_sla'] },
+    { id: 'Art.33(5)', title: 'Documentation of breaches', checks: ['audit_chain_intact'] },
+    { id: 'Art.30', title: 'Records of processing activities (access evidence)', checks: ['access_reviews'] },
+  ],
+
   'CIS Controls v8 (IG1)': [
     { id: 'CIS 4.1', title: 'Secure configuration process', checks: ['devices_managed'] },
     { id: 'CIS 5.1', title: 'Inventory of authorized software', checks: ['devices_managed'] },
