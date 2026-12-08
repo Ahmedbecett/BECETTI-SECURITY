@@ -1,0 +1,150 @@
+<Page
+    x:Class="Becetti.Security.App.Views.PlatformAgentPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:helpers="using:Becetti.Security.App.Helpers"
+    mc:Ignorable="d">
+
+    <!--
+        SOC platform connection.
+
+        The ViewModel and the agent service existed with no page and no
+        navigation entry, so enrollment could not be performed from the app at
+        all. Every value on this page is read from the agent's real state: an
+        enrolled machine that is failing to deliver says so rather than showing
+        a green dot, and consent defaults to off because telemetry must be a
+        decision rather than a side effect of installing the app.
+    -->
+
+    <ScrollViewer Background="{StaticResource AppBackgroundBrush}">
+        <StackPanel Padding="32" MaxWidth="900">
+            <TextBlock x:Uid="TitlePlatformAgent" helpers:Loc.Uid="TitlePlatformAgent"
+                       Text="SOC connection" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock x:Uid="SubtitlePlatformAgent" helpers:Loc.Uid="SubtitlePlatformAgent"
+                       Text="Connect this device to a BECETTI SOC platform so analysts can see what happened here and respond. Nothing leaves this machine until you enrol and turn reporting on."
+                       Style="{StaticResource SectionSubtitleStyle}" TextWrapping="Wrap" />
+
+            <InfoBar x:Uid="PlatformAgentConsentBar" helpers:Loc.Uid="PlatformAgentConsentBar"
+                     Title="Reporting is off"
+                     Message="This device is enrolled but reporting is paused. Nothing is being sent to your SOC."
+                     Severity="Warning"
+                     IsOpen="{x:Bind ViewModel.IsEnrolled, Mode=OneWay}"
+                     IsClosable="False" Margin="0,0,0,16" />
+
+            <!-- Server address -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel>
+                    <TextBlock x:Uid="PlatformAgentServerLabel" helpers:Loc.Uid="PlatformAgentServerLabel"
+                               Text="Platform address" Style="{StaticResource ValueStyle}" />
+                    <TextBlock x:Uid="PlatformAgentServerHint" helpers:Loc.Uid="PlatformAgentServerHint"
+                               Text="The address your SOC gave you. It must be HTTPS in production; plain HTTP is only accepted for a local test server."
+                               Style="{StaticResource SectionSubtitleStyle}" TextWrapping="Wrap" Margin="0,4,0,8" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Uid="PlatformAgentUrlBox" helpers:Loc.Uid="PlatformAgentUrlBox"
+                                 Grid.Column="0"
+                                 Text="{x:Bind ViewModel.PlatformUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 PlaceholderText="https://soc.example.com" Margin="0,0,8,0" />
+                        <Button x:Uid="PlatformAgentSaveUrlButton" helpers:Loc.Uid="PlatformAgentSaveUrlButton"
+                                Grid.Column="1" Content="Save" Command="{x:Bind ViewModel.SaveUrlCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}" />
+                    </Grid>
+                    <TextBlock Text="{x:Bind ViewModel.ConnectionText, Mode=OneWay}"
+                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"
+                               Margin="0,8,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- Enrollment -->
+            <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock x:Uid="PlatformAgentEnrollLabel" helpers:Loc.Uid="PlatformAgentEnrollLabel"
+                               Text="Enrollment" Style="{StaticResource ValueStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.EnrollmentText, Mode=OneWay}"
+                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"
+                               TextWrapping="Wrap" Margin="0,4,0,8" />
+                    <TextBlock x:Uid="PlatformAgentCodeHint" helpers:Loc.Uid="PlatformAgentCodeHint"
+                               Text="Paste the enrollment code from your SOC portal. The code is single-use and expires; request a new one if it is rejected."
+                               Style="{StaticResource SectionSubtitleStyle}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Uid="PlatformAgentCodeBox" helpers:Loc.Uid="PlatformAgentCodeBox"
+                                 Grid.Column="0"
+                                 Text="{x:Bind ViewModel.EnrollmentCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 PlaceholderText="Enrollment code" Margin="0,0,8,0" />
+                        <Button x:Uid="PlatformAgentEnrollButton" helpers:Loc.Uid="PlatformAgentEnrollButton"
+                                Grid.Column="1" Content="Enrol this device"
+                                Command="{x:Bind ViewModel.EnrollCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0" />
+                        <Button x:Uid="PlatformAgentUnenrollButton" helpers:Loc.Uid="PlatformAgentUnenrollButton"
+                                Grid.Column="2" Content="Remove"
+                                Command="{x:Bind ViewModel.UnenrollCommand}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Reporting state -->
+            <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock x:Uid="PlatformAgentReportingLabel" helpers:Loc.Uid="PlatformAgentReportingLabel"
+                               Text="Reporting" Style="{StaticResource ValueStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.ReportingStateText, Mode=OneWay}"
+                               Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap"
+                               Margin="0,4,0,12" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Uid="PlatformAgentToggleConsentButton" helpers:Loc.Uid="PlatformAgentToggleConsentButton"
+                                Content="{x:Bind ViewModel.ConsentButtonText, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.ToggleConsentCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}" />
+                        <Button x:Uid="PlatformAgentSendNowButton" helpers:Loc.Uid="PlatformAgentSendNowButton"
+                                Content="Send queued events now"
+                                Command="{x:Bind ViewModel.SendNowCommand}" />
+                        <Button x:Uid="PlatformAgentCheckinButton" helpers:Loc.Uid="PlatformAgentCheckinButton"
+                                Content="Check in with the SOC"
+                                Command="{x:Bind ViewModel.CheckinCommand}" />
+                    </StackPanel>
+
+                    <TextBlock Text="{x:Bind ViewModel.QueueText, Mode=OneWay}"
+                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"
+                               Margin="0,12,0,0" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind ViewModel.LastDeliveryText, Mode=OneWay}"
+                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"
+                               Margin="0,4,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- Actions requested by the SOC -->
+            <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock x:Uid="PlatformAgentActionsLabel" helpers:Loc.Uid="PlatformAgentActionsLabel"
+                               Text="Actions requested by your SOC" Style="{StaticResource ValueStyle}" />
+                    <TextBlock x:Uid="PlatformAgentActionsHint" helpers:Loc.Uid="PlatformAgentActionsHint"
+                               Text="Your SOC can ask this device to run a scan, isolate itself from the network, or collect evidence. Requests appear here and are carried out by the agent; nothing happens silently."
+                               Style="{StaticResource SectionSubtitleStyle}" TextWrapping="Wrap" Margin="0,4,0,8" />
+                    <TextBlock Text="{x:Bind ViewModel.PendingActionsText, Mode=OneWay}"
+                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"
+                               TextWrapping="Wrap" />
+                    <ListView ItemsSource="{x:Bind ViewModel.PendingActions, Mode=OneWay}"
+                              MinHeight="40" Margin="0,8,0,0">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap"
+                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -58,6 +58,7 @@ public sealed partial class MainWindow : Window
         ["MultiEngineAv"] = typeof(MultiEngineAvPage),
         ["DomainHosting"] = typeof(DomainHostingPage),
         ["SocOperations"] = typeof(SocOperationsPage),
+        ["PlatformAgent"] = typeof(PlatformAgentPage),
         ["InfraCompliance"] = typeof(InfrastructureCompliancePage),
         ["Protection"] = typeof(ProtectionPage),
         ["Cloud"] = typeof(CloudPage),

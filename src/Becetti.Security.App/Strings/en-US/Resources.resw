@@ -1291,4 +1291,64 @@ BECETTI SECURITY never simulates or fabricates detections.</value>
   <data name="DomainHosting_Subtitle.Text" xml:space="preserve">
     <value>Live DNS &amp; 4-Resolver Global Propagation · Official IANA RDAP/WHOIS · SSL/TLS &amp; HTTP Headers Grade · SPF/DMARC/DKIM · IP/ASN/DNSBL/Ports · crt.sh Subdomains</value>
   </data>
+  <data name="NavPlatformAgent.Content" xml:space="preserve">
+    <value>SOC connection</value>
+  </data>
+  <data name="TitlePlatformAgent.Text" xml:space="preserve">
+    <value>SOC connection</value>
+  </data>
+  <data name="SubtitlePlatformAgent.Text" xml:space="preserve">
+    <value>Connect this device to a BECETTI SOC platform so analysts can see what happened here and respond. Nothing leaves this machine until you enrol and turn reporting on.</value>
+  </data>
+  <data name="PlatformAgentConsentBar.Title" xml:space="preserve">
+    <value>Reporting is off</value>
+  </data>
+  <data name="PlatformAgentConsentBar.Message" xml:space="preserve">
+    <value>This device is enrolled but reporting is paused. Nothing is being sent to your SOC.</value>
+  </data>
+  <data name="PlatformAgentServerLabel.Text" xml:space="preserve">
+    <value>Platform address</value>
+  </data>
+  <data name="PlatformAgentServerHint.Text" xml:space="preserve">
+    <value>The address your SOC gave you. It must be HTTPS in production; plain HTTP is only accepted for a local test server.</value>
+  </data>
+  <data name="PlatformAgentUrlBox.PlaceholderText" xml:space="preserve">
+    <value>https://soc.example.com</value>
+  </data>
+  <data name="PlatformAgentSaveUrlButton.Content" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="PlatformAgentEnrollLabel.Text" xml:space="preserve">
+    <value>Enrollment</value>
+  </data>
+  <data name="PlatformAgentCodeHint.Text" xml:space="preserve">
+    <value>Paste the enrollment code from your SOC portal. The code is single-use and expires; request a new one if it is rejected.</value>
+  </data>
+  <data name="PlatformAgentCodeBox.PlaceholderText" xml:space="preserve">
+    <value>Enrollment code</value>
+  </data>
+  <data name="PlatformAgentEnrollButton.Content" xml:space="preserve">
+    <value>Enrol this device</value>
+  </data>
+  <data name="PlatformAgentUnenrollButton.Content" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="PlatformAgentReportingLabel.Text" xml:space="preserve">
+    <value>Reporting</value>
+  </data>
+  <data name="PlatformAgentToggleConsentButton.Content" xml:space="preserve">
+    <value>Start or stop reporting</value>
+  </data>
+  <data name="PlatformAgentSendNowButton.Content" xml:space="preserve">
+    <value>Send queued events now</value>
+  </data>
+  <data name="PlatformAgentCheckinButton.Content" xml:space="preserve">
+    <value>Check in with the SOC</value>
+  </data>
+  <data name="PlatformAgentActionsLabel.Text" xml:space="preserve">
+    <value>Actions requested by your SOC</value>
+  </data>
+  <data name="PlatformAgentActionsHint.Text" xml:space="preserve">
+    <value>Your SOC can ask this device to run a scan, isolate itself from the network, or collect evidence. Requests appear here and are carried out by the agent; nothing happens silently.</value>
+  </data>
 </root>
