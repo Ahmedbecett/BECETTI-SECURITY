@@ -1,0 +1,92 @@
+# Changelog
+
+All notable changes to BECETTI SECURITY are recorded here.
+
+The version in the newest `## [x.y.z]` heading is the **product version**. The
+CI pipeline reads it to publish a versioned release (`v1.1.0`) alongside the
+per-commit build. To ship a new version: add a heading and a section describing
+what changed for the customer, in that customer's terms rather than in commit
+message terms.
+
+Windows package versions are `<major>.<minor>.<build>.0`. The fourth component
+is reserved by the Microsoft Store and is always 0; CI stamps a unique fourth
+component only on the sideload test builds so Windows treats every one as an
+upgrade.
+
+---
+
+## [1.1.0] — unreleased
+
+### The Windows app can now report to a SOC
+
+Before this release the desktop app was a strong standalone antivirus. It could
+not connect to the BECETTI SOC platform at all, so the 49 detection rules, the
+incident queue and the response actions were unreachable in a real deployment.
+That is now the product's core loop.
+
+**Connecting the app to your SOC.** Settings gains a SOC Platform page: enter the
+address your provider gives you, paste the enrolment code, and the device appears
+in the console. No administrator session is needed on the endpoint — the code is
+the credential, it works once, and it expires.
+
+**What the app reports.** Security, System and Defender event log records, and
+the command line of newly-started processes. Nothing else: no file contents, no
+keystrokes, no screen capture. Reporting is **off by default** and the switch is
+on that page; turning it off also stops writing the local queue, so nothing is
+traced on disk either.
+
+**Never losing an incident.** Events are written to a local queue and removed
+only after the SOC confirms receipt. A network outage or a closed laptop delays
+reporting instead of losing it. The queue is capped at 5,000 events so a long
+outage cannot fill the disk.
+
+**Your SOC can act on the device.** Scans, evidence collection, signature
+updates and isolation requests are picked up on check-in. An action the app does
+not recognise is refused and recorded, never guessed at.
+
+### Working across several customers
+
+If you are a consultant or a managed service provider, the sign-in screen now
+lists every workspace you can reach and switching reloads the whole app for that
+customer. Switching issues a new session for that workspace and invalidates the
+previous one, so a stolen session is confined to the customer it was issued for.
+
+### Security fixes in this release
+
+- A provider's account can no longer grant itself more access inside a customer
+  workspace than a customer responder. Two bugs allowed it to mint device
+  enrolment codes and to change workspace settings.
+- Replayed telemetry no longer re-raises an alert the analyst has already seen.
+- An event field could be parsed with the next field name appended to it, which
+  would have matched detection rules against the wrong text.
+- The telemetry queue ignored the configured data directory, so two instances
+  could share one queue and one device identity.
+
+### Platform (for operators)
+
+- Self-service device enrolment with single-use, expiring codes.
+- MSSP partner accounts: one provider, many customers, with a cross-customer
+  triage view and a customer-side kill switch that revokes provider access
+  without leaving the partnership.
+- Plan limits now come from one table; a second hardcoded copy that had drifted
+  from the published prices was removed.
+
+---
+
+## [1.0.1] — 2026-11-24
+
+Microsoft Store submission package. No functional change from 1.0.0; the
+submission artifact is unsigned and re-signed by Microsoft on ingestion.
+
+---
+
+## [1.0.0] — 2026-11-23
+
+First release: Windows desktop security agent (WinUI 3, self-contained x64).
+
+- Microsoft Defender integration, on-demand and scheduled scans
+- Behavioural protection: real-time YARA guard, ransomware canaries, USB
+  autorun blocking, hosts-file guard, file-integrity monitoring
+- 45 pages covering PC health, startup, software inventory, drivers, browser
+  security, breach monitoring, AI assistance and emergency response
+- Arabic, English, French, Spanish, German and Turkish interfaces

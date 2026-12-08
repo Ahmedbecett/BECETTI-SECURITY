@@ -6,17 +6,19 @@
   from. It differs from src/Becetti.Security.App/Package.appxmanifest in
   exactly ONE respect, and that difference is a hard Microsoft requirement:
 
-    <Identity Version="1.0.0.0" />
+    <Identity Version="1.1.0.0" />
 
   Microsoft: "For Windows 10 or Windows 11 (UWP) packages, the last (fourth)
   section of the version number is reserved for Store use and must be left
   as 0 when you build your package" (App package requirements for MSIX app,
   learn.microsoft.com/windows/apps/publish/publish-your-app/msix/
-  app-package-requirements). CI stamps a unique 4th component (1.0.0.981)
-  into the sideload manifest so testers get a real uninstall/install
-  identity per build; that artifact is NOT Store-submittable. The Store
-  build therefore uses version 1.0.0.0 (Major.Minor.Build come from the
-  product release; the Store fills the 4th field itself).
+  app-package-requirements). CI stamps a unique 4th component into the
+  sideload manifest so testers get a real uninstall/install identity per
+  build; that artifact is NOT Store-submittable. The Store build therefore
+  uses <major>.<minor>.<build>.0 (Major.Minor.Build come from the product
+  release; the Store fills the 4th field itself). This file must agree with
+  the sideload manifest - prepare-store-package.ps1 fails the build if the
+  two identities disagree.
 
   IDENTITY IS INTENTIONALLY UNCHANGED from the shipped sideload package:
     Name      = Ahmedbecetti.BECETTISECURITY
@@ -40,7 +42,7 @@
   <Identity
     Name="Ahmedbecetti.BECETTISECURITY"
     Publisher="CN=A5D5DC31-4A15-4059-8030-D96C51054596"
-    Version="1.0.0.0"
+    Version="1.1.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>

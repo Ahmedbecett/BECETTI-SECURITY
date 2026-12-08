@@ -28,9 +28,36 @@
 #                                                  # (keeps identity, forces .0)
 param(
     [switch]$Sync,
+    # The product release version (Major.Minor.Build). The fourth component is
+    # reserved by the Store and is always forced to 0 here. Previously this
+    # script hardcoded "1.0.0.0" while the workflow separately expected
+    # "1.0.0.0", so shipping a 1.1.0 release required editing two files in
+    # lockstep and the Store build would have silently published a stale
+    # version if either was missed. One parameter, one source of truth.
+    # Default: empty, meaning "read the version from $SideloadManifest". A
+    # hardcoded default silently goes stale the moment the product is bumped.
+    [string]$Version = "",
     [string]$SideloadManifest = "src\Becetti.Security.App\Package.appxmanifest",
     [string]$StoreManifest    = "packaging\store\Package.store.appxmanifest"
 )
+
+# No -Version given: take it from the manifest that CI actually packages.
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    $identity = [regex]::Match((Get-Content $SideloadManifest -Raw), '<Identity\b[^>]*>', 'Singleline')
+    $m = [regex]::Match($identity.Value, 'Version="(?<major>\d+)\.(?<minor>\d+)\.(?<build>\d+)\.\d+"')
+    if (-not $m.Success) {
+        throw "No -Version supplied and <Identity Version> could not be read from $SideloadManifest."
+    }
+    $Version = "$($m.Groups['major'].Value).$($m.Groups['minor'].Value).$($m.Groups['build'].Value).0"
+    Write-Host "Version not supplied - using $Version from $SideloadManifest"
+}
+
+# Normalise: accept 1.1.0 or 1.1.0.0 and store 1.1.0.0. Refuse anything that
+# would produce an invalid Store identity rather than letting it fail at pack time.
+if ($Version -notmatch '^\d+\.\d+\.\d+(\.0)?$') {
+    throw "Store version must be <major>.<minor>.<build> with the fourth component 0 (Store-reserved). Got: $Version"
+}
+$storeVersion = if ($Version -match '^\d+\.\d+\.\d+$') { "$Version.0" } else { $Version }
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -97,9 +124,9 @@ try {
         $identityNode = $doc.SelectSingleNode("/f:Package/f:Identity", $nsm)
         if ($null -eq $identityNode) { throw "No <Identity> element in $SideloadManifest" }
         # Only the version changes; Name and Publisher are copied verbatim.
-        $identityNode.SetAttribute("Version", "1.0.0.0")
+        $identityNode.SetAttribute("Version", $storeVersion)
         $doc.Save((Join-Path $root $StoreManifest))
-        Write-Host "Rewrote Identity/@Version to 1.0.0.0; Name and Publisher copied unchanged."
+        Write-Host "Rewrote Identity/@Version to $storeVersion; Name and Publisher copied unchanged."
     }
 
     $storeDoc = Read-ManifestDoc $StoreManifest
@@ -174,6 +201,15 @@ try {
             if ($numbers[0] -eq 0) { $script:errors.Add("First version component must not be 0.") }
             foreach ($n in $numbers) { if ($n -lt 0 -or $n -gt 65535) { $script:errors.Add("Version component $n is outside 0..65535.") } }
         }
+    }
+
+    # ---- 1b. The two manifests must agree on version. Without this, a version
+    # bump applied to one file and not the other produces a Store submission
+    # whose identity does not match the app it was built from, which Partner
+    # Center accepts and then fails at install time on a customer machine.
+    $verSide = Get-Attr $sideId "Version"
+    if ($verSide -ne $verStore) {
+        $script:errors.Add("Sideload manifest version '$verSide' does not match Store manifest version '$verStore'. Run with -Sync, or pass -Version explicitly.")
     }
 
     # ---- 2. Identity must match the shipped package exactly (case-sensitive)
