@@ -62,6 +62,14 @@ dotnet build src/Becetti.Security.App/Becetti.Security.App.csproj -c Release -p:
 - `tests/Becetti.Security.Core.Tests/` — Comprehensive xUnit test suite covering Core engines, EDR, Hardening, Forensics, Localization parity, and Global Wave services
 - `backend/becetti-ai/` — Vercel-hosted BECETTI AI backend proxy + Official 6-language Global Website (`https://becetti-ai-backend.vercel.app`)
 - `packaging/winget/` — Official Winget package manifest
+- `platform/` — Multi-tenant SOC platform: API, console, migrations (see [`platform/docs/`](platform/docs/))
+
+### What is and is not built
+
+Two documents state the limits rather than leaving them to be discovered:
+
+- [`platform/docs/ENDPOINT-AGENT.md`](platform/docs/ENDPOINT-AGENT.md) — real-time event collection, and the agent capabilities that are **not** implemented (local ONNX triage, minifilter driver, update installation).
+- [`platform/docs/SANDBOX.md`](platform/docs/SANDBOX.md) — sample detonation, and why the execution engine is labelled `simulated`.
 
 ---
 

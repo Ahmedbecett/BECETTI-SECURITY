@@ -142,6 +142,10 @@ public partial class App : Application
 
         services.AddHttpClient<ICloudService, CloudService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IPlatformAgentService, PlatformAgentService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
+        // One live event stream for the process. Registered as a singleton so the
+        // agent loop and any page that displays channel status observe the same
+        // subscription rather than each creating an OS watcher.
+        services.AddSingleton<IEventStreamService, EventStreamService>();
         services.AddSingleton<PlatformAgentRunner>();
         services.AddHttpClient<IBecettiAiService, BecettiAiService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IYaraEngineService, YaraEngineService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);

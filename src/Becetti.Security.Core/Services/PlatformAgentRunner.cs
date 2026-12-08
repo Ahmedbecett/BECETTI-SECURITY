@@ -28,6 +28,13 @@ public sealed class PlatformAgentRunner : IDisposable
     private readonly ISettingsService _settings;
     private readonly IEventLogService _events;
 
+    // Live event subscription. When it is running, the polled event-log read is
+    // skipped for the channels already covered, so the two paths never send the
+    // same record twice. Polling remains the fallback for a host where the
+    // watcher could not be created (non-elevated agent, Server Core, a channel
+    // that does not exist), which is why it is still here at all.
+    private readonly IEventStreamService _stream;
+
     private CancellationTokenSource? _cts;
     private readonly HashSet<int> _seenPids = new();
     private DateTimeOffset _lastFlush = DateTimeOffset.MinValue;
@@ -42,12 +49,37 @@ public sealed class PlatformAgentRunner : IDisposable
     private static readonly TimeSpan FlushInterval = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan CheckinInterval = TimeSpan.FromMinutes(15);
 
+    /// <summary>
+    /// Constructor used by the app's service container.
+    ///
+    /// The container does not honour optional constructor parameters — it fails
+    /// with "unable to resolve service" rather than falling back to the default —
+    /// so the parameterless-stream case gets its own explicit overload instead of
+    /// a defaulted parameter. Callers that have a stream (tests, or a page that
+    /// owns one) use the four-argument form.
+    /// </summary>
     public PlatformAgentRunner(IPlatformAgentService agent, ISettingsService settings, IEventLogService events)
+        : this(agent, settings, events, new EventStreamService())
+    {
+    }
+
+    public PlatformAgentRunner(
+        IPlatformAgentService agent,
+        ISettingsService settings,
+        IEventLogService events,
+        IEventStreamService stream)
     {
         _agent = agent;
         _settings = settings;
         _events = events;
+        _stream = stream;
     }
+
+    /// <summary>
+    /// The live stream, exposed so a page can show which channels are actually
+    /// being watched and which could not be subscribed.
+    /// </summary>
+    public IEventStreamService Stream => _stream;
 
     public bool IsRunning => _cts is { IsCancellationRequested: false };
 
@@ -55,6 +87,20 @@ public sealed class PlatformAgentRunner : IDisposable
     public void Start()
     {
         if (IsRunning) return;
+
+        // Subscribe before the first pass so events arriving during collection
+        // are captured rather than missed.
+        if (_agent.IsReportingEnabled)
+        {
+            var started = _stream.Start();
+            if (!started.Success)
+            {
+                // Not fatal: the polled path still works. Recorded so the SOC can
+                // see that this endpoint is on polling, not live delivery.
+                _ = SafeLogAsync($"Live event stream unavailable, using polling: {started.Message}", null);
+            }
+        }
+
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
 
@@ -82,6 +128,7 @@ public sealed class PlatformAgentRunner : IDisposable
         _cts?.Cancel();
         _cts?.Dispose();
         _cts = null;
+        _stream.Stop();
     }
 
     /// <summary>
@@ -121,7 +168,49 @@ public sealed class PlatformAgentRunner : IDisposable
         var host = Environment.MachineName;
 
         await CollectProcessesAsync(host, ct).ConfigureAwait(false);
+        CollectLiveEvents(host);
         await CollectSecurityEventsAsync(host, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Forward everything the live subscription has received since the last
+    /// pass. Runs before the polled read, and is what makes a service that is
+    /// installed and deleted inside a minute visible at all.
+    /// </summary>
+    private void CollectLiveEvents(string host)
+    {
+        if (!_stream.IsRunning) return;
+
+        var batch = _stream.Drain();
+        if (batch.DroppedEvents)
+        {
+            // Surfaced as a real event, not a log line: an operator filtering on
+            // "what happened on this host" must see that the stream overflowed.
+            _ = SafeLogAsync(
+                $"Live event stream dropped {batch.DroppedCount} event(s) because the agent could not keep up",
+                null);
+        }
+
+        var forwarded = 0;
+        foreach (var entry in batch.Events)
+        {
+            var evt = PlatformEventMapper.FromWindowsEvent(
+                new PlatformEventMapper.WindowsRecord(
+                    LogName: entry.LogName,
+                    Id: entry.EventId,
+                    Level: entry.Level,
+                    Provider: entry.ProviderName,
+                    Time: entry.Timestamp,
+                    Message: entry.Message),
+                host);
+
+            if (evt is null) continue;
+            _agent.Capture(evt);
+
+            // A burst after a quiet period must not create an unbounded spool in
+            // one cycle. Whatever is left stays queued for the next pass.
+            if (++forwarded >= 300) break;
+        }
     }
 
     /// <summary>
@@ -209,6 +298,11 @@ public sealed class PlatformAgentRunner : IDisposable
         {
             var since = DateTimeOffset.UtcNow.AddMinutes(-5);
             var forwarded = 0;
+
+            // When the live subscription owns these channels, reading them again
+            // here would deliver every event twice. The polled path is kept for
+            // the case where the subscription failed, not as a parallel feed.
+            if (_stream.IsRunning) return;
 
             foreach (var logName in new[] { "Security", "System", "Microsoft-Windows-Windows Defender/Operational" })
             {
