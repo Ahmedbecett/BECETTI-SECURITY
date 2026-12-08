@@ -54,12 +54,21 @@ public sealed class PlatformAgentService : IPlatformAgentService
         _settings = settings;
         _secrets = secrets;
 
-        _deviceId = GetOrCreateDeviceId();
-        var appData = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Becetti", "Security");
-        Directory.CreateDirectory(appData);
-        _spoolPath = Path.Combine(appData, "platform-spool.jsonl");
+        // Derive everything from the settings service rather than hardcoding a
+        // path. Two reasons: a portable/USB install has a different data
+        // directory and the spool must follow it, and a second instance of the
+        // agent (tests, or a future multi-profile setup) must not silently share
+        // one spool file with the first — which is exactly what a hardcoded path
+        // causes, and it showed up as one instance reporting another's queue.
+        var dataDir = !string.IsNullOrWhiteSpace(settings.DataDirectory)
+            ? settings.DataDirectory
+            : Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Becetti", "Security");
+
+        Directory.CreateDirectory(dataDir);
+        _deviceId = GetOrCreateDeviceId(dataDir);
+        _spoolPath = Path.Combine(dataDir, "platform-spool.jsonl");
     }
 
     public bool IsEnrolled =>
@@ -427,11 +436,8 @@ public sealed class PlatformAgentService : IPlatformAgentService
     /// enrolment; it is a random GUID held locally, never derived from hardware
     /// identifiers (which would make the device trackable across reinstalls).
     /// </summary>
-    private static string GetOrCreateDeviceId()
+    private static string GetOrCreateDeviceId(string dir)
     {
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Becetti", "Security");
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, "platform-device-id.txt");
 
