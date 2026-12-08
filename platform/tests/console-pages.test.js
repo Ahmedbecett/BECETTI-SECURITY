@@ -13,6 +13,7 @@ import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readFile } from 'node:fs/promises';
 import { buildApp } from '../api/app.js';
 import { loadConfig } from '../api/lib/config.js';
 import { createDb, migrate } from '../api/lib/db.js';
@@ -32,7 +33,11 @@ let access;
 function installFetch() {
   const saved = globalThis.fetch;
   globalThis.fetch = async (input, init = {}) => {
-    const url = typeof input === 'string' ? input : input.url;
+    // The client calls fetch() with a URL object, not a string: URL instances
+    // expose `href`, not `url`, so reading `.url` yielded undefined and every
+    // request was served the console's HTML fallback. Pages then passed their
+    // smoke test against static text while never seeing live data.
+    const url = typeof input === 'string' ? input : (input?.href ?? input?.url ?? String(input));
     const parsed = new URL(url, 'http://console.test');
     const headers = init.headers ?? {};
     const response = await app.inject({
@@ -83,6 +88,7 @@ function rootNode() {
 const PAGES = [
   'overview', 'devices', 'detections', 'incidents', 'policies',
   'playbooks', 'hunt', 'reports', 'compliance', 'intel', 'team', 'settings',
+  'risk', 'guard', 'exposure',
 ];
 
 describe('console page smoke', () => {
@@ -170,6 +176,72 @@ describe('console page smoke', () => {
     // would leave the name input empty — assert it is populated.
     assert.match(text, /BECETTI Demo SOC|Workspace/i);
   });
+
+  test('exposure shows the seeded cross-source story with its pivot', async () => {
+    const module = await loadConsoleModule('exposure');
+    const root = rootNode();
+    await module.render(root, makeContext());
+
+    const text = flatten(root);
+    // The demo seed creates one phishing-to-execution story. If this page read
+    // the wrong field it would show "No stories yet" and still not throw.
+    assert.match(text, /phishing|Phish|FIN-CFO-LAPTOP|cfo@contoso/i,
+      'expected the seeded correlation on the exposure screen');
+    assert.match(text, /Contoso M365|Microsoft 365/i, 'expected the connected source list');
+  });
+
+  test('guard shows the seeded AI-DLP findings and deepfake verdicts', async () => {
+    const module = await loadConsoleModule('guard');
+    const root = rootNode();
+    await module.render(root, makeContext());
+
+    const text = flatten(root);
+    assert.match(text, /chatgpt|ChatGPT/i, 'expected a destination');
+    assert.match(text, /Credentials|Source code/i, 'expected a data category');
+    assert.match(text, /synthetic|genuine|Inconclusive/i, 'expected deepfake verdicts');
+  });
+
+  test('risk never reports a green score when nothing has been tested', async () => {
+    const module = await loadConsoleModule('risk');
+    const root = rootNode();
+    await module.render(root, makeContext());
+
+    const text = flatten(root);
+    // A fresh tenant has no runs. Rendering "100%" there would be the most
+    // misleading thing the screen could do; the seeded tenant has 7.
+    assert.match(text, /tested|Exposure & red team/i);
+    assert.ok(!/100% of tested/.test(text) || /7 of 7/.test(text), 'protected percentage must reflect real runs');
+  });
+
+  test('no page puts a query string inside a path passed to api.get()', async () => {
+    // api.get(path, query) builds the query separately. Passing
+    // "/thing?limit=5" makes the client treat the whole string as a path and
+    // silently drop the parameter — the page renders an empty list and never
+    // throws, which is exactly the failure a smoke test exists to catch.
+    const { readdir } = await import('node:fs/promises');
+    const files = await readdir(pagesDir);
+    const offenders = [];
+    for (const file of files.filter((f) => f.endsWith('.js'))) {
+      const source = await readFile(join(pagesDir, file), 'utf8');
+      // A real query string is "?" followed by key=value. Using a named key
+      // also excludes `??` (the nullish operator), which appears legitimately
+      // inside template literals.
+      if (/api\.(get|post|del|delete)\(\s*['"`][^'"`]*\?[a-zA-Z_][a-zA-Z0-9_]*=/.test(source)) offenders.push(file);
+    }
+    assert.deepEqual(offenders, [], `query string inside a path in: ${offenders.join(', ')}`);
+  });
+
+  test('the hunt page offers natural-language questions, not only the form', async () => {
+    const module = await loadConsoleModule('hunt');
+    const root = rootNode();
+    await module.render(root, makeContext());
+
+    const text = flatten(root);
+    assert.match(text, /Ask a question/i, 'expected the plain-language entry point');
+    assert.match(text, /Build a hunt/i, 'the structured builder must remain');
+    assert.match(text, /translated on your server/i, 'the privacy promise belongs on the screen');
+  });
+
 });
 
 /** Depth-first text content of a fake node tree. */

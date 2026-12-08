@@ -62,6 +62,105 @@ const PRESETS = [
   },
 ];
 
+  /**
+   * Natural-language hunting.
+   *
+   * The translator on the server only ever produces a hunt spec, so this is the
+   * same engine as the form below — it cannot ask a question the structured
+   * builder could not, and it cannot emit SQL.
+   */
+  function naturalLanguageCard() {
+    const question = h('input.input', {
+      placeholder: 'Which machines ran encoded PowerShell this week?',
+      'aria-label': 'Ask a question about the fleet',
+      style: { flex: 1 },
+    });
+    const answerHost = h('div');
+    const askButton = h('button.btn.btn--primary', { type: 'button' }, icon(ICONS.search, 15), 'Ask');
+
+    // Enter submits: typing a question and then hunting for the mouse is a
+    // small insult in a screen used every day.
+    question.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') ask();
+    });
+    askButton.addEventListener('click', ask);
+
+    async function ask() {
+      const text = question.value.trim();
+      if (text.length < 3) return;
+
+      clear(answerHost).appendChild(h('div.card.card--flat', null, skeletonRows(3)));
+      askButton.disabled = true;
+
+      let result;
+      try {
+        result = await api.post('/hunt/ask', { question: text });
+      } catch (err) {
+        clear(answerHost).appendChild(h('div.card.card--flat', null, errorState(err, ask)));
+        return;
+      } finally {
+        askButton.disabled = false;
+      }
+
+      clear(answerHost);
+
+      if (!result.understood) {
+        clear(answerHost).appendChild(h('div.banner.banner--warn', { role: 'status' },
+          h('div.stack', { style: { gap: '4px' } },
+            h('strong', null, 'That question is too broad'),
+            h('span.small', null, result.clarification ?? 'Add what to look for, for example "failed logons per host".'))));
+        return;
+      }
+
+      // Show what was actually asked. An analyst must be able to see how the
+      // question was interpreted before trusting the answer.
+      const chips = (result.explanation ?? []).map((m) => h('span.pill.pill--plain', null, m.explain));
+      const header = h('div.stack', { style: { gap: '8px' } },
+        h('div.row', { style: { gap: '6px', flexWrap: 'wrap' } }, chips),
+        h('p', { style: { margin: 0 } }, result.answer ?? ''),
+        h('p.small.muted', { style: { margin: 0 } },
+          `${result.count ?? 0} row(s) · ${result.elapsedMs ?? 0} ms · window from ${new Date(result.spec.since).toLocaleString()}`));
+
+      const rows = result.results ?? [];
+      let table = null;
+      if (result.mode === 'aggregate') {
+        table = h('div.table-wrap', null,
+          h('table.table', null,
+            h('thead', null, h('tr', null, h('th', null, 'Value'), h('th', { class: 'num' }, 'Events'), h('th', { class: 'num' }, 'Endpoints'))),
+            h('tbody', null, rows.map((r) => h('tr', null,
+              h('td.mono', null, r.bucket ?? '—'),
+              h('td.num', null, r.count),
+              h('td.num', null, r.deviceCount ?? '—'))))));
+      } else if (rows.length > 0) {
+        table = h('div.table-wrap', null,
+          h('table.table', null,
+            h('thead', null, h('tr', null, h('th', null, 'When'), h('th', null, 'Endpoint'), h('th', null, 'Event'))),
+            h('tbody', null, rows.map((r) => h('tr', null,
+              h('td.muted.small', null, relTime(r.occurredAt)),
+              h('td', null, r.hostname ?? '—'),
+              h('td.mono.small', null, r.eventType))))));
+      }
+
+      clear(answerHost).appendChild(h('div.card.card--flat', null,
+        header,
+        table,
+        rows.length === 0
+          ? h('p.small.muted', null, 'Nothing matched. That is a real answer, not an error — the fleet did not do this in the window asked about.')
+          : null));
+    }
+
+    return h('div.card', null,
+      h('div.card__header', null,
+        h('h3', null, 'Ask a question'),
+        h('span.small.muted', null, 'Plain language, translated on your server — the question never leaves the deployment')),
+      h('div.card__body', null,
+        h('div.stack', null,
+          h('div.row', null, question, askButton),
+          h('div.small.muted', null,
+            'Try: “failed logons per host in the last 24 hours”, “powershell with an encoded command this week”, “files in Downloads”.'),
+          answerHost)));
+  }
+
 export async function render(container, ctx) {
   const conditions = [makeCondition()];
   const conditionsHost = h('div.stack', { style: { gap: '8px' } },
@@ -229,6 +328,8 @@ export async function render(container, ctx) {
   }
 
   mount(container, h('div.stack', null,
+    naturalLanguageCard(),
+
     h('div.card', null,
       h('div.card__header', null,
         h('h3', null, 'Build a hunt'),

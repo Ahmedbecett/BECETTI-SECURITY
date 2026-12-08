@@ -312,7 +312,7 @@ export default async function frontierRoutes(app) {
     requirePermission(p, 'detonate:read');
     const { limit, offset } = pageParams(request.query);
     const res = await db.query(
-      `select j.id, j.sha256, j.file_name, j.file_type, j.status, j.verdict, j.score, j.created_at, j.completed_at
+      `select j.id, j.sha256, j.file_name, j.file_type, j.status, j.verdict, j.score, j.engine, j.created_at, j.completed_at
          from detonation_jobs j where j.tenant_id = $1 order by j.created_at desc limit $2 offset $3`,
       [p.tenantId, limit, offset],
     );

@@ -22,10 +22,13 @@ export const ROUTES = [
   { group: 'Operations', id: 'policies', label: 'Policies', icon: 'policy', load: () => import('./pages/policies.js') },
   { group: 'Operations', id: 'playbooks', label: 'Playbooks', icon: 'playbooks', load: () => import('./pages/playbooks.js') },
   { group: 'Operations', id: 'hunt', label: 'Threat hunting', icon: 'hunt', load: () => import('./pages/hunt.js') },
+  { group: 'Operations', id: 'risk', label: 'Exposure & red team', icon: 'bolt', load: () => import('./pages/risk.js') },
   { group: 'Operations', id: 'reports', label: 'Reports', icon: 'reports', load: () => import('./pages/reports.js') },
 
   { group: 'Governance', id: 'compliance', label: 'Compliance', icon: 'compliance', load: () => import('./pages/compliance.js') },
   { group: 'Governance', id: 'intel', label: 'Threat intel', icon: 'intel', load: () => import('./pages/intel.js') },
+  { group: 'Data protection', id: 'guard', label: 'AI & data guard', icon: 'lock', load: () => import('./pages/guard.js') },
+  { group: 'Data protection', id: 'exposure', label: 'Unified exposure (XDR)', icon: 'activity', load: () => import('./pages/exposure.js') },
 
   { group: 'Workspace', id: 'team', label: 'Team & access', icon: 'team', load: () => import('./pages/team.js') },
   { group: 'Workspace', id: 'settings', label: 'Settings', icon: 'settings', load: () => import('./pages/settings.js') },
@@ -39,6 +42,9 @@ const PAGE_TITLES = {
   policies: ['Policies', 'Configuration pushed to endpoints — hardening, blocking and agent behaviour.'],
   playbooks: ['Playbooks', 'Automated response: trigger on a detection, act on the endpoint.'],
   hunt: ['Threat hunting', 'Ask questions of the fleet and search telemetry directly.'],
+  risk: ['Exposure & red team', 'Proof of what an attacker could reach, and the hole that let them.'],
+  guard: ['AI & data guard', 'Stop secrets leaving through AI tools, and deepfakes in live calls.'],
+  exposure: ['Unified exposure (XDR)', 'One story from the email, the sign-in and the endpoint — not three alerts.'],
   reports: ['Reports', 'Evidence for auditors, insurers and customers.'],
   compliance: ['Compliance', 'Measure and track the controls this workspace actually satisfies.'],
   intel: ['Threat intel', 'Indicators, feeds and reputation data feeding the detection engine.'],
