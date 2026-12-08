@@ -62,6 +62,7 @@ public sealed partial class MainWindow : Window
         ["Protection"] = typeof(ProtectionPage),
         ["Cloud"] = typeof(CloudPage),
         ["Ai"] = typeof(BecettiAiPage),
+        ["Support"] = typeof(SupportAssistantPage),
         ["Ransomware"] = typeof(RansomwarePage),
         ["Threats"] = typeof(ThreatsPage),
         ["PcHealth"] = typeof(PcHealthPage),

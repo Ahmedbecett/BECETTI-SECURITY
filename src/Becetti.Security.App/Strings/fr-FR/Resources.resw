@@ -1377,4 +1377,96 @@ BECETTI SECURITY ne simule jamais de détections.</value>
   <data name="MeshToggle.Header" xml:space="preserve">
     <value>Échanger des alertes IoC signées entre pairs locaux</value>
   </data>
+
+  <!-- Smart Support -->
+  <data name="NavSupport.Content" xml:space="preserve">
+    <value>Assistance et conseiller en direct</value>
+  </data>
+  <data name="TitleSupport.Text" xml:space="preserve">
+    <value>Assistance et conseiller en direct</value>
+  </data>
+  <data name="SubtitleSupport.Text" xml:space="preserve">
+    <value>Obtenez une réponse immédiate, puis contactez directement le développeur si vous avez besoin d’aide supplémentaire.</value>
+  </data>
+  <data name="SupportOpenFloating.Content" xml:space="preserve">
+    <value>Ouvrir dans une fenêtre flottante</value>
+  </data>
+  <data name="SupportErrorTitle.Title" xml:space="preserve">
+    <value>Erreur</value>
+  </data>
+  <data name="SupportEmptyTitle.Text" xml:space="preserve">
+    <value>Comment pouvons-nous vous aider ?</value>
+  </data>
+  <data name="SupportEmptySubtitle.Text" xml:space="preserve">
+    <value>Décrivez votre problème : l’assistant répondra immédiatement. S’il ne peut pas le résoudre, vous pourrez contacter directement le développeur.</value>
+  </data>
+  <data name="SupportTyping.Text" xml:space="preserve">
+    <value>L’assistant écrit…</value>
+  </data>
+  <data name="SupportResolveButton.Content" xml:space="preserve">
+    <value>Problème résolu</value>
+  </data>
+  <data name="SupportEscalateButton.Content" xml:space="preserve">
+    <value>Parler directement au développeur</value>
+  </data>
+  <data name="SupportChatBox.PlaceholderText" xml:space="preserve">
+    <value>Décrivez votre problème…</value>
+  </data>
+  <data name="SupportSend.Content" xml:space="preserve">
+    <value>Envoyer</value>
+  </data>
+  <data name="SupportRatingTitle.Text" xml:space="preserve">
+    <value>Cette réponse vous a-t-elle été utile ?</value>
+  </data>
+  <data name="SupportRatingThanks.Text" xml:space="preserve">
+    <value>Merci pour votre évaluation.</value>
+  </data>
+  <data name="SupportNewSession.Content" xml:space="preserve">
+    <value>Démarrer une nouvelle conversation</value>
+  </data>
+  <data name="SupportTicketSent.Text" xml:space="preserve">
+    <value>Votre message a été transmis au développeur. Vous recevrez une réponse par e-mail.</value>
+  </data>
+  <data name="SupportTicketIdLabel.Text" xml:space="preserve">
+    <value>Référence du ticket :</value>
+  </data>
+  <data name="SupportTicketTitle.Text" xml:space="preserve">
+    <value>Contacter le développeur</value>
+  </data>
+  <data name="SupportTicketIntro.Text" xml:space="preserve">
+    <value>Votre conversation est préremplie ci-dessous. Modifiez-la si nécessaire avant l’envoi.</value>
+  </data>
+  <data name="SupportTicketEmail.Header" xml:space="preserve">
+    <value>Votre e-mail (obligatoire)</value>
+  </data>
+  <data name="SupportTicketEmail.PlaceholderText" xml:space="preserve">
+    <value>vous@exemple.com</value>
+  </data>
+  <data name="SupportTicketSubject.Header" xml:space="preserve">
+    <value>Objet</value>
+  </data>
+  <data name="SupportTicketMessage.Header" xml:space="preserve">
+    <value>Détails</value>
+  </data>
+  <data name="SupportTicketDiagnostics.Content" xml:space="preserve">
+    <value>Joindre des diagnostics techniques anonymes (versions de Windows et de l’application, dernières erreurs) pour accélérer la résolution</value>
+  </data>
+  <data name="SupportMailto.Content" xml:space="preserve">
+    <value>Envoyer manuellement par e-mail</value>
+  </data>
+  <data name="SupportTicketSend.Content" xml:space="preserve">
+    <value>Envoyer le ticket</value>
+  </data>
+  <data name="SupportTicketBack.Content" xml:space="preserve">
+    <value>Retour à la conversation</value>
+  </data>
+  <data name="SupportErrEmail" xml:space="preserve">
+    <value>Saisissez une adresse e-mail valide.</value>
+  </data>
+  <data name="SupportErrEmpty" xml:space="preserve">
+    <value>Le message ne peut pas être vide.</value>
+  </data>
+  <data name="SupportMailtoAddressLabel.Text" xml:space="preserve">
+    <value>Adresse e-mail de secours : </value>
+  </data>
 </root>

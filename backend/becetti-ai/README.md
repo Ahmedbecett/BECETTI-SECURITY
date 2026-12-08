@@ -61,6 +61,13 @@ Every one of these returns VirusTotal's own real error (including real
 429 rate-limit/quota errors, forwarded with `Retry-After` when present) on
 failure — nothing here is simulated, cached as fake data, or backfilled.
 
+### Smart Support tickets
+
+- `POST /api/support-ticket` — body `{ "userEmail", "subject", "message", "diagnostics", "appVersion" }`. Validates the email, requires a non-empty message of at most 3,000 characters, escapes all user-controlled HTML, and sends a support email to `ahmedbecetti41@gmail.com` with the user's address as Reply-To. Success returns `{ "success": true, "ticketId": "TKT-9421" }`; configuration, rate-limit, and provider failures return a real error so the app can offer its manual `mailto:` fallback.
+- Hard limit: 3 valid ticket dispatch attempts per IP per hour, plus the shared 10/minute route guard. On Vercel the endpoint requires a shared KV/Upstash REST store (`KV_REST_API_URL` and `KV_REST_API_TOKEN`) and fails closed if it is missing or unavailable; a per-instance memory limiter is used only for local/single-instance development. The stored key is a SHA-256 digest of the IP, not the raw IP.
+- Email keys stay in Vercel environment variables only. Configure either `BREVO_API_KEY` or `RESEND_API_KEY`; optionally set `SUPPORT_MAIL_FROM` to a sender address verified by that provider. Do not put these values in the desktop app, repository, or MSIX.
+- Diagnostics, when the user opts in, are generated on-device from app/Windows version numbers and recent app-owned error entries only; complete Windows user-profile and Unix home paths are redacted before transmission.
+
 ### Data Breach Monitoring (XposedOrNot + HIBP)
 
 Neither upstream here needs an API key — both are free, public, keyless
@@ -111,5 +118,4 @@ linked GitHub repository.
   k-anonymity model HIBP itself designed and recommends).
 - `/api/breach-email` does not store the email addresses it is asked about;
   each request is a stateless pass-through to XposedOrNot.
-- CORS is open (`*`) because the caller is a desktop app (WinUI `HttpClient`),
-  not a browser page that needs to be restricted to an origin.
+- CORS is restricted by `api/_security.js` to the official BECETTI backend/web origins. Native desktop calls without an `Origin` header are intentionally allowed; they are still subject to method and rate-limit checks.

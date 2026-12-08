@@ -1378,4 +1378,96 @@ BECETTI SECURITY never simulates or fabricates detections.</value>
   <data name="MeshToggle.Header" xml:space="preserve">
     <value>Exchange signed IoC alerts with local peers</value>
   </data>
+
+  <!-- Smart Support -->
+  <data name="NavSupport.Content" xml:space="preserve">
+    <value>Support &amp; Live Assistant</value>
+  </data>
+  <data name="TitleSupport.Text" xml:space="preserve">
+    <value>Support &amp; Live Assistant</value>
+  </data>
+  <data name="SubtitleSupport.Text" xml:space="preserve">
+    <value>Get an immediate answer, then reach the developer directly if you need more help.</value>
+  </data>
+  <data name="SupportOpenFloating.Content" xml:space="preserve">
+    <value>Open floating window</value>
+  </data>
+  <data name="SupportErrorTitle.Title" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="SupportEmptyTitle.Text" xml:space="preserve">
+    <value>How can we help?</value>
+  </data>
+  <data name="SupportEmptySubtitle.Text" xml:space="preserve">
+    <value>Describe your problem and the assistant will answer instantly. If it cannot solve it, you can escalate straight to the developer.</value>
+  </data>
+  <data name="SupportTyping.Text" xml:space="preserve">
+    <value>Assistant is typing…</value>
+  </data>
+  <data name="SupportResolveButton.Content" xml:space="preserve">
+    <value>Problem solved</value>
+  </data>
+  <data name="SupportEscalateButton.Content" xml:space="preserve">
+    <value>Talk to the developer directly</value>
+  </data>
+  <data name="SupportChatBox.PlaceholderText" xml:space="preserve">
+    <value>Describe your problem…</value>
+  </data>
+  <data name="SupportSend.Content" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="SupportRatingTitle.Text" xml:space="preserve">
+    <value>How helpful was this answer?</value>
+  </data>
+  <data name="SupportRatingThanks.Text" xml:space="preserve">
+    <value>Thank you for your rating.</value>
+  </data>
+  <data name="SupportNewSession.Content" xml:space="preserve">
+    <value>Start a new conversation</value>
+  </data>
+  <data name="SupportTicketSent.Text" xml:space="preserve">
+    <value>Your message reached the developer. You will get a reply at your email address.</value>
+  </data>
+  <data name="SupportTicketIdLabel.Text" xml:space="preserve">
+    <value>Ticket reference:</value>
+  </data>
+  <data name="SupportTicketTitle.Text" xml:space="preserve">
+    <value>Talk to the developer</value>
+  </data>
+  <data name="SupportTicketIntro.Text" xml:space="preserve">
+    <value>Your conversation is prefilled below as the message — edit anything before sending.</value>
+  </data>
+  <data name="SupportTicketEmail.Header" xml:space="preserve">
+    <value>Your email (required)</value>
+  </data>
+  <data name="SupportTicketEmail.PlaceholderText" xml:space="preserve">
+    <value>you@example.com</value>
+  </data>
+  <data name="SupportTicketSubject.Header" xml:space="preserve">
+    <value>Subject</value>
+  </data>
+  <data name="SupportTicketMessage.Header" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="SupportTicketDiagnostics.Content" xml:space="preserve">
+    <value>Attach anonymous technical diagnostics (Windows version, app version, last app errors) to speed up the fix</value>
+  </data>
+  <data name="SupportMailto.Content" xml:space="preserve">
+    <value>Send manually by email instead</value>
+  </data>
+  <data name="SupportTicketSend.Content" xml:space="preserve">
+    <value>Send ticket</value>
+  </data>
+  <data name="SupportTicketBack.Content" xml:space="preserve">
+    <value>Back to chat</value>
+  </data>
+  <data name="SupportErrEmail" xml:space="preserve">
+    <value>Enter a valid email address.</value>
+  </data>
+  <data name="SupportErrEmpty" xml:space="preserve">
+    <value>The message cannot be empty.</value>
+  </data>
+  <data name="SupportMailtoAddressLabel.Text" xml:space="preserve">
+    <value>Manual fallback address: </value>
+  </data>
 </root>

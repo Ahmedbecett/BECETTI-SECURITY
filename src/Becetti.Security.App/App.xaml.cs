@@ -160,6 +160,7 @@ public partial class App : Application
 
         services.AddHttpClient<ICloudService, CloudService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IBecettiAiService, BecettiAiService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
+        services.AddHttpClient<ISupportTicketService, SupportTicketService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IYaraEngineService, YaraEngineService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IThreatIntelligenceService, ThreatIntelligenceService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IDataBreachService, DataBreachService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
@@ -191,6 +192,7 @@ public partial class App : Application
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<AboutViewModel>();
         services.AddTransient<BecettiAiViewModel>();
+        services.AddSingleton<SupportAssistantViewModel>();
         services.AddTransient<ContactViewModel>();
         services.AddTransient<RansomwareViewModel>();
         services.AddTransient<PcHealthViewModel>();

@@ -82,6 +82,9 @@
                         <NavigationViewItem x:Uid="NavAi" helpers:Loc.Uid="NavAi" Content="BECETTI AI" Tag="Ai">
                             <NavigationViewItem.Icon><FontIcon Glyph="&#xE99A;" /></NavigationViewItem.Icon>
                         </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavSupport" helpers:Loc.Uid="NavSupport" Content="المساعد والدعم المباشر" Tag="Support">
+                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE8F6;" /></NavigationViewItem.Icon>
+                        </NavigationViewItem>
                         <NavigationViewItem x:Uid="NavGlobalIntel" helpers:Loc.Uid="NavGlobalIntel" Content="Global Intel &amp; Radar" Tag="GlobalIntel">
                             <NavigationViewItem.Icon><FontIcon Glyph="&#xE774;" /></NavigationViewItem.Icon>
                         </NavigationViewItem>

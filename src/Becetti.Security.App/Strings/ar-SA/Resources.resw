@@ -1378,4 +1378,96 @@
   <data name="MeshToggle.Header" xml:space="preserve">
     <value>تبادل تنبيهات IoC موقّعة مع الأجهزة المحلية</value>
   </data>
+
+  <!-- Smart Support -->
+  <data name="NavSupport.Content" xml:space="preserve">
+    <value>المساعد والدعم المباشر</value>
+  </data>
+  <data name="TitleSupport.Text" xml:space="preserve">
+    <value>المساعد والدعم المباشر</value>
+  </data>
+  <data name="SubtitleSupport.Text" xml:space="preserve">
+    <value>احصل على إجابة فورية، وتواصل مباشرةً مع المطور إذا احتجت إلى مزيد من المساعدة.</value>
+  </data>
+  <data name="SupportOpenFloating.Content" xml:space="preserve">
+    <value>فتح في نافذة عائمة</value>
+  </data>
+  <data name="SupportErrorTitle.Title" xml:space="preserve">
+    <value>خطأ</value>
+  </data>
+  <data name="SupportEmptyTitle.Text" xml:space="preserve">
+    <value>كيف يمكننا مساعدتك؟</value>
+  </data>
+  <data name="SupportEmptySubtitle.Text" xml:space="preserve">
+    <value>صف مشكلتك وسيجيبك المساعد فوراً. وإذا لم يتمكن من حلها، يمكنك تصعيدها مباشرةً إلى المطور.</value>
+  </data>
+  <data name="SupportTyping.Text" xml:space="preserve">
+    <value>المساعد يكتب…</value>
+  </data>
+  <data name="SupportResolveButton.Content" xml:space="preserve">
+    <value>تم حل المشكلة</value>
+  </data>
+  <data name="SupportEscalateButton.Content" xml:space="preserve">
+    <value>تحدث مع المطور مباشرة</value>
+  </data>
+  <data name="SupportChatBox.PlaceholderText" xml:space="preserve">
+    <value>صِف مشكلتك…</value>
+  </data>
+  <data name="SupportSend.Content" xml:space="preserve">
+    <value>إرسال</value>
+  </data>
+  <data name="SupportRatingTitle.Text" xml:space="preserve">
+    <value>ما مدى فائدة هذه الإجابة؟</value>
+  </data>
+  <data name="SupportRatingThanks.Text" xml:space="preserve">
+    <value>شكراً على تقييمك.</value>
+  </data>
+  <data name="SupportNewSession.Content" xml:space="preserve">
+    <value>بدء محادثة جديدة</value>
+  </data>
+  <data name="SupportTicketSent.Text" xml:space="preserve">
+    <value>وصلت رسالتك إلى المطور. ستتلقى رداً على بريدك الإلكتروني.</value>
+  </data>
+  <data name="SupportTicketIdLabel.Text" xml:space="preserve">
+    <value>رقم التذكرة:</value>
+  </data>
+  <data name="SupportTicketTitle.Text" xml:space="preserve">
+    <value>التحدث مع المطور</value>
+  </data>
+  <data name="SupportTicketIntro.Text" xml:space="preserve">
+    <value>أُدرجت محادثتك أدناه كرسالة. يمكنك تعديلها قبل الإرسال.</value>
+  </data>
+  <data name="SupportTicketEmail.Header" xml:space="preserve">
+    <value>بريدك الإلكتروني (مطلوب)</value>
+  </data>
+  <data name="SupportTicketEmail.PlaceholderText" xml:space="preserve">
+    <value>you@example.com</value>
+  </data>
+  <data name="SupportTicketSubject.Header" xml:space="preserve">
+    <value>الموضوع</value>
+  </data>
+  <data name="SupportTicketMessage.Header" xml:space="preserve">
+    <value>التفاصيل</value>
+  </data>
+  <data name="SupportTicketDiagnostics.Content" xml:space="preserve">
+    <value>إرفاق تشخيصات تقنية مجهولة الهوية (إصدار Windows وإصدار التطبيق وآخر أخطاء التطبيق) لتسريع الإصلاح</value>
+  </data>
+  <data name="SupportMailto.Content" xml:space="preserve">
+    <value>الإرسال يدوياً عبر البريد الإلكتروني بدلاً من ذلك</value>
+  </data>
+  <data name="SupportTicketSend.Content" xml:space="preserve">
+    <value>إرسال التذكرة</value>
+  </data>
+  <data name="SupportTicketBack.Content" xml:space="preserve">
+    <value>العودة إلى المحادثة</value>
+  </data>
+  <data name="SupportErrEmail" xml:space="preserve">
+    <value>أدخل عنوان بريد إلكتروني صحيحاً.</value>
+  </data>
+  <data name="SupportErrEmpty" xml:space="preserve">
+    <value>لا يمكن أن تكون الرسالة فارغة.</value>
+  </data>
+  <data name="SupportMailtoAddressLabel.Text" xml:space="preserve">
+    <value>عنوان البريد الاحتياطي: </value>
+  </data>
 </root>
