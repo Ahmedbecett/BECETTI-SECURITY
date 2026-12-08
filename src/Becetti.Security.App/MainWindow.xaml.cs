@@ -88,6 +88,7 @@ public sealed partial class MainWindow : Window
         ["GameMode"] = typeof(GamePerformanceModePage),
         ["Emergency"] = typeof(EmergencyCenterPage),
         ["Privacy"] = typeof(PrivacyPage),
+        ["Autonomous"] = typeof(AutonomousDefensePage),
         ["History"] = typeof(HistoryPage),
         ["Updates"] = typeof(UpdatesPage),
         ["Settings"] = typeof(SettingsPage),

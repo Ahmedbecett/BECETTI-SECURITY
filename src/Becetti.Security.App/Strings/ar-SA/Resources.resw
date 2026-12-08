@@ -1312,4 +1312,70 @@
   <data name="DataBreachWatchRemoveButton.Content" xml:space="preserve">
     <value>إزالة</value>
   </data>
+  <data name="NavAutonomous.Content" xml:space="preserve">
+    <value>الدفاع الذاتي</value>
+  </data>
+  <data name="TitleAutonomous.Text" xml:space="preserve">
+    <value>الدفاع الذاتي والتراجع الذاتي</value>
+  </data>
+  <data name="SubtitleAutonomous.Text" xml:space="preserve">
+    <value>تراجع ذاتي للشفاء، بصمات سلوكية حيوية، هوية مربوطة بـ TPM، حزم استجابة للحوادث، وشبكة تهديدات لامركزية.</value>
+  </data>
+  <data name="SelfHealLabel.Text" xml:space="preserve">
+    <value>لقطات مجهرية للشفاء الذاتي</value>
+  </data>
+  <data name="SelfHealToggle.Header" xml:space="preserve">
+    <value>استعادة تلقائية عند التلاعب</value>
+  </data>
+  <data name="TakeSnapshotButton.Content" xml:space="preserve">
+    <value>أخذ لقطة</value>
+  </data>
+  <data name="VerifySnapshotButton.Content" xml:space="preserve">
+    <value>تحقق</value>
+  </data>
+  <data name="RestoreSnapshotButton.Content" xml:space="preserve">
+    <value>استعادة الأحدث</value>
+  </data>
+  <data name="BiometricsLabel.Text" xml:space="preserve">
+    <value>القياسات الحيوية السلوكية</value>
+  </data>
+  <data name="BiometricsToggle.Header" xml:space="preserve">
+    <value>تقييم سلوكي مستمر</value>
+  </data>
+  <data name="BiometricLockToggle.Header" xml:space="preserve">
+    <value>قفل الجلسة عند ثبوت الشذوذ</value>
+  </data>
+  <data name="BehaviorSampleBox.PlaceholderText" xml:space="preserve">
+    <value>اكتب هنا لأخذ عيجة من إيقاعك</value>
+  </data>
+  <data name="EnrollBehaviorButton.Content" xml:space="preserve">
+    <value>تسجيل خط الأساس</value>
+  </data>
+  <data name="TpmLabel.Text" xml:space="preserve">
+    <value>هوية مربوطة بالعتاد (TPM 2.0)</value>
+  </data>
+  <data name="TpmProbeButton.Content" xml:space="preserve">
+    <value>فحص TPM</value>
+  </data>
+  <data name="TpmRoundtripButton.Content" xml:space="preserve">
+    <value>اختبار التخزين والفك</value>
+  </data>
+  <data name="DfirLabel.Text" xml:space="preserve">
+    <value>حزمة الاستجابة للحوادث (جنائية)</value>
+  </data>
+  <data name="DfirCaseBox.PlaceholderText" xml:space="preserve">
+    <value>رقم القضية</value>
+  </data>
+  <data name="CollectIncidentButton.Content" xml:space="preserve">
+    <value>جمع الحزمة</value>
+  </data>
+  <data name="VerifyIncidentButton.Content" xml:space="preserve">
+    <value>التحقق من سلسلة الأدلة</value>
+  </data>
+  <data name="MeshLabel.Text" xml:space="preserve">
+    <value>شبكة التهديدات اللامركزية (P2P)</value>
+  </data>
+  <data name="MeshToggle.Header" xml:space="preserve">
+    <value>تبادل تنبيهات IoC موقّعة مع الأجهزة المحلية</value>
+  </data>
 </root>

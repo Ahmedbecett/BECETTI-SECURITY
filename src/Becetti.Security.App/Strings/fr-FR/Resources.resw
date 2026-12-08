@@ -1311,4 +1311,70 @@ BECETTI SECURITY ne simule jamais de détections.</value>
   <data name="DataBreachWatchRemoveButton.Content" xml:space="preserve">
     <value>Supprimer</value>
   </data>
+  <data name="NavAutonomous.Content" xml:space="preserve">
+    <value>Défense autonome</value>
+  </data>
+  <data name="TitleAutonomous.Text" xml:space="preserve">
+    <value>Défense autonome</value>
+  </data>
+  <data name="SubtitleAutonomous.Text" xml:space="preserve">
+    <value>Restauration automatique, biométrie comportementale, identité liée au TPM, packs de réponse à incident et maillage de menaces décentralisé.</value>
+  </data>
+  <data name="SelfHealLabel.Text" xml:space="preserve">
+    <value>Micro-snapshots auto-réparateurs</value>
+  </data>
+  <data name="SelfHealToggle.Header" xml:space="preserve">
+    <value>Restauration auto en cas de altération</value>
+  </data>
+  <data name="TakeSnapshotButton.Content" xml:space="preserve">
+    <value>Créer un instantané</value>
+  </data>
+  <data name="VerifySnapshotButton.Content" xml:space="preserve">
+    <value>Vérifier</value>
+  </data>
+  <data name="RestoreSnapshotButton.Content" xml:space="preserve">
+    <value>Restaurer la dernière</value>
+  </data>
+  <data name="BiometricsLabel.Text" xml:space="preserve">
+    <value>Biométrie comportementale</value>
+  </data>
+  <data name="BiometricsToggle.Header" xml:space="preserve">
+    <value>Évaluation comportementale continue</value>
+  </data>
+  <data name="BiometricLockToggle.Header" xml:space="preserve">
+    <value>Verrouiller la session en cas d'anomalie prouvée</value>
+  </data>
+  <data name="BehaviorSampleBox.PlaceholderText" xml:space="preserve">
+    <value>Tapez ici pour échantillonner votre rythme</value>
+  </data>
+  <data name="EnrollBehaviorButton.Content" xml:space="preserve">
+    <value>Enregistrer la référence</value>
+  </data>
+  <data name="TpmLabel.Text" xml:space="preserve">
+    <value>Identité liée au matériel (TPM 2.0)</value>
+  </data>
+  <data name="TpmProbeButton.Content" xml:space="preserve">
+    <value>Interroger le TPM</value>
+  </data>
+  <data name="TpmRoundtripButton.Content" xml:space="preserve">
+    <value>Test sceller / déverrouiller</value>
+  </data>
+  <data name="DfirLabel.Text" xml:space="preserve">
+    <value>Pack de réponse à incident (forensics)</value>
+  </data>
+  <data name="DfirCaseBox.PlaceholderText" xml:space="preserve">
+    <value>ID de dossier</value>
+  </data>
+  <data name="CollectIncidentButton.Content" xml:space="preserve">
+    <value>Collecter le pack</value>
+  </data>
+  <data name="VerifyIncidentButton.Content" xml:space="preserve">
+    <value>Vérifier la chaîne de preuves</value>
+  </data>
+  <data name="MeshLabel.Text" xml:space="preserve">
+    <value>Maillage de menaces décentralisé (P2P)</value>
+  </data>
+  <data name="MeshToggle.Header" xml:space="preserve">
+    <value>Échanger des alertes IoC signées entre pairs locaux</value>
+  </data>
 </root>

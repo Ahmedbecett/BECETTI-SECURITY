@@ -202,6 +202,9 @@
                         <NavigationViewItem x:Uid="NavSettings" helpers:Loc.Uid="NavSettings" Content="Settings" Tag="Settings">
                             <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" /></NavigationViewItem.Icon>
                         </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavAutonomous" helpers:Loc.Uid="NavAutonomous" Content="Autonomous Defense" Tag="Autonomous">
+                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE945;" /></NavigationViewItem.Icon>
+                        </NavigationViewItem>
                         <NavigationViewItem x:Uid="NavContact" helpers:Loc.Uid="NavContact" Content="Contact Becetti" Tag="Contact">
                             <NavigationViewItem.Icon><FontIcon Glyph="&#xE715;" /></NavigationViewItem.Icon>
                         </NavigationViewItem>

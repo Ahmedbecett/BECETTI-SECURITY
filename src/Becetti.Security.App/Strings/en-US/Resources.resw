@@ -1312,4 +1312,70 @@ BECETTI SECURITY never simulates or fabricates detections.</value>
   <data name="DataBreachWatchRemoveButton.Content" xml:space="preserve">
     <value>Remove</value>
   </data>
+  <data name="NavAutonomous.Content" xml:space="preserve">
+    <value>Autonomous Defense</value>
+  </data>
+  <data name="TitleAutonomous.Text" xml:space="preserve">
+    <value>Autonomous Defense</value>
+  </data>
+  <data name="SubtitleAutonomous.Text" xml:space="preserve">
+    <value>Self-healing rollback, behavioural biometrics, TPM-bound identity, incident-response packs and the decentralised threat mesh.</value>
+  </data>
+  <data name="SelfHealLabel.Text" xml:space="preserve">
+    <value>Self-healing micro-snapshots</value>
+  </data>
+  <data name="SelfHealToggle.Header" xml:space="preserve">
+    <value>Auto-restore on tamper</value>
+  </data>
+  <data name="TakeSnapshotButton.Content" xml:space="preserve">
+    <value>Take snapshot</value>
+  </data>
+  <data name="VerifySnapshotButton.Content" xml:space="preserve">
+    <value>Verify</value>
+  </data>
+  <data name="RestoreSnapshotButton.Content" xml:space="preserve">
+    <value>Restore latest</value>
+  </data>
+  <data name="BiometricsLabel.Text" xml:space="preserve">
+    <value>Behavioural biometrics</value>
+  </data>
+  <data name="BiometricsToggle.Header" xml:space="preserve">
+    <value>Continuous behaviour scoring</value>
+  </data>
+  <data name="BiometricLockToggle.Header" xml:space="preserve">
+    <value>Lock session on proven anomaly</value>
+  </data>
+  <data name="BehaviorSampleBox.PlaceholderText" xml:space="preserve">
+    <value>Type here to sample your rhythm</value>
+  </data>
+  <data name="EnrollBehaviorButton.Content" xml:space="preserve">
+    <value>Enroll baseline</value>
+  </data>
+  <data name="TpmLabel.Text" xml:space="preserve">
+    <value>Hardware-bound identity (TPM 2.0)</value>
+  </data>
+  <data name="TpmProbeButton.Content" xml:space="preserve">
+    <value>Probe TPM</value>
+  </data>
+  <data name="TpmRoundtripButton.Content" xml:space="preserve">
+    <value>Seal / unseal test</value>
+  </data>
+  <data name="DfirLabel.Text" xml:space="preserve">
+    <value>Incident response pack (forensics)</value>
+  </data>
+  <data name="DfirCaseBox.PlaceholderText" xml:space="preserve">
+    <value>Case ID</value>
+  </data>
+  <data name="CollectIncidentButton.Content" xml:space="preserve">
+    <value>Collect pack</value>
+  </data>
+  <data name="VerifyIncidentButton.Content" xml:space="preserve">
+    <value>Verify evidence chain</value>
+  </data>
+  <data name="MeshLabel.Text" xml:space="preserve">
+    <value>Decentralised threat mesh (P2P)</value>
+  </data>
+  <data name="MeshToggle.Header" xml:space="preserve">
+    <value>Exchange signed IoC alerts with local peers</value>
+  </data>
 </root>

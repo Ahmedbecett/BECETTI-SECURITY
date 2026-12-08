@@ -1312,4 +1312,70 @@ BECETTI SECURITY never simulates or fabricates detections.</value>
   <data name="DataBreachWatchRemoveButton.Content" xml:space="preserve">
     <value>Kaldır</value>
   </data>
+  <data name="NavAutonomous.Content" xml:space="preserve">
+    <value>Otonom Savunma</value>
+  </data>
+  <data name="TitleAutonomous.Text" xml:space="preserve">
+    <value>Otonom Savunma</value>
+  </data>
+  <data name="SubtitleAutonomous.Text" xml:space="preserve">
+    <value>Kendini iyileştiren geri alma, davranışsal biyometri, TPM bağlı kimlik, olay müdahale paketleri ve merkezsiz tehdit ağı.</value>
+  </data>
+  <data name="SelfHealLabel.Text" xml:space="preserve">
+    <value>Kendini onaran mikro anlık görüntüleri</value>
+  </data>
+  <data name="SelfHealToggle.Header" xml:space="preserve">
+    <value>Manipülasyonda otomatik geri yükleme</value>
+  </data>
+  <data name="TakeSnapshotButton.Content" xml:space="preserve">
+    <value>Anlık görüntü al</value>
+  </data>
+  <data name="VerifySnapshotButton.Content" xml:space="preserve">
+    <value>Doğrula</value>
+  </data>
+  <data name="RestoreSnapshotButton.Content" xml:space="preserve">
+    <value>Son geri yükle</value>
+  </data>
+  <data name="BiometricsLabel.Text" xml:space="preserve">
+    <value>Davranışsal biyometri</value>
+  </data>
+  <data name="BiometricsToggle.Header" xml:space="preserve">
+    <value>Sürekli davranış puanlama</value>
+  </data>
+  <data name="BiometricLockToggle.Header" xml:space="preserve">
+    <value>Kanıtlanmış anormalide oturumu kilitle</value>
+  </data>
+  <data name="BehaviorSampleBox.PlaceholderText" xml:space="preserve">
+    <value>Ritmini örneklemek için buraya yaz</value>
+  </data>
+  <data name="EnrollBehaviorButton.Content" xml:space="preserve">
+    <value>Temel çizgiyi kaydet</value>
+  </data>
+  <data name="TpmLabel.Text" xml:space="preserve">
+    <value>Donanıma bağlı kimlik (TPM 2.0)</value>
+  </data>
+  <data name="TpmProbeButton.Content" xml:space="preserve">
+    <value>TPM yokla</value>
+  </data>
+  <data name="TpmRoundtripButton.Content" xml:space="preserve">
+    <value>Mühürleme testi</value>
+  </data>
+  <data name="DfirLabel.Text" xml:space="preserve">
+    <value>Olay müdahale paketi (adli)</value>
+  </data>
+  <data name="DfirCaseBox.PlaceholderText" xml:space="preserve">
+    <value>Vaka kimliği</value>
+  </data>
+  <data name="CollectIncidentButton.Content" xml:space="preserve">
+    <value>Paketi topla</value>
+  </data>
+  <data name="VerifyIncidentButton.Content" xml:space="preserve">
+    <value>Kanıt zincirini doğrula</value>
+  </data>
+  <data name="MeshLabel.Text" xml:space="preserve">
+    <value>Merkezsiz tehdit ağı (P2P)</value>
+  </data>
+  <data name="MeshToggle.Header" xml:space="preserve">
+    <value>Yerel akranlarla imzalı IoC uyarılarını paylaş</value>
+  </data>
 </root>

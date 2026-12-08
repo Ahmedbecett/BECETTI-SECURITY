@@ -98,6 +98,11 @@ public partial class App : Application
         services.AddSingleton<IRealTimeYaraGuardService, RealTimeYaraGuardService>();
         services.AddSingleton<IRansomwareCanaryService, RansomwareCanaryService>();
         services.AddSingleton<IBreachWatchService, BreachWatchService>();
+        services.AddSingleton<ISelfHealingService, SelfHealingService>();
+        services.AddSingleton<IBehavioralBiometricsService, BehavioralBiometricsService>();
+        services.AddSingleton<ITpmBindingService, TpmBindingService>();
+        services.AddSingleton<IIncidentResponseService, IncidentResponseService>();
+        services.AddSingleton<IThreatGossipService, ThreatGossipService>();
         services.AddSingleton<IClipboardGuardService, ClipboardGuardService>();
         services.AddSingleton<IUsbAutoScanService, UsbAutoScanService>();
         services.AddSingleton<IScheduledYaraUpdateService, ScheduledYaraUpdateService>();
@@ -206,6 +211,7 @@ public partial class App : Application
         services.AddTransient<KnowledgeBaseViewModel>();
         services.AddTransient<ThreatIntelligenceViewModel>();
         services.AddTransient<DataBreachViewModel>();
+        services.AddTransient<AutonomousDefenseViewModel>();
         services.AddTransient<IpReputationViewModel>();
         services.AddTransient<FileShredderViewModel>();
         services.AddTransient<SecureVaultViewModel>();
@@ -242,6 +248,8 @@ public partial class App : Application
             mainWindow.NavigateTo("Yara", "AUTO:" + yaraScanArg);
     }
 
+    private static Services.BehavioralMouseProbe? _mouseProbe;
+
     private static void WireAdvancedSecurityGuards(ISettingsService settings, Services.NotificationService notifications)
     {
         var folderGuard = Services.GetRequiredService<IRealTimeYaraGuardService>();
@@ -265,6 +273,28 @@ public partial class App : Application
         var hostsGuard = Services.GetRequiredService<IHostsDnsGuardService>();
         hostsGuard.HostsTampered += (_, alert) =>
             _ = notifications.NotifyCriticalAsync("Hosts File Modified!", alert.Message);
+
+        // Autonomous self-healing: when the hosts guard reports tampering and
+        // the feature is on, roll the file back from the latest micro-snapshot.
+        var selfHeal = Services.GetRequiredService<ISelfHealingService>();
+        hostsGuard.HostsTampered += (_, _) =>
+        {
+            if (!settings.Current.SelfHealEnabled)
+                return;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var restored = await selfHeal.RestoreHostsAsync();
+                    if (restored.Success)
+                        await notifications.NotifyCriticalAsync("BECETTI SECURITY — self-healed", restored.Message);
+                }
+                catch
+                {
+                    // Self-heal is best-effort; the tamper alert already fired.
+                }
+            });
+        };
 
         var fim = Services.GetRequiredService<IFileIntegrityMonitorService>();
         fim.IntegrityViolation += (_, alert) =>
@@ -339,6 +369,88 @@ public partial class App : Application
                 catch
                 {
                     // Background nicety — never block startup on it.
+                }
+
+                // Autonomous defense wave: micro-snapshot cadence, threat mesh
+                // and behavioural biometrics — each independent and failure-
+                // isolated so a broken feature can never block startup.
+                try
+                {
+                    if (settings.Current.SelfHealEnabled)
+                    {
+                        var snaps = await selfHeal.GetSnapshotsAsync();
+                        var stale = snaps.Count == 0 ||
+                                    DateTimeOffset.UtcNow - snaps[0].TakenUtc > TimeSpan.FromHours(24);
+                        if (stale)
+                            await selfHeal.TakeSnapshotAsync("startup");
+                        await selfHeal.TrimAsync();
+                    }
+                }
+                catch
+                {
+                    // Snapshot cadence is a background nicety.
+                }
+
+                try
+                {
+                    var mesh = Services.GetRequiredService<IThreatGossipService>();
+                    if (settings.Current.ThreatMeshEnabled)
+                        mesh.Start();
+
+                    // Broadcast locally detected threats so peers learn in seconds.
+                    folderGuard.ThreatDetected += async (_, ev) =>
+                    {
+                        try
+                        {
+                            if (!settings.Current.ThreatMeshEnabled || !ev.ThreatDetected)
+                                return;
+                            var info = new FileInfo(ev.FilePath);
+                            if (!info.Exists || info.Length > 50L * 1024 * 1024)
+                                return;
+                            await using var fs = File.OpenRead(ev.FilePath);
+                            var hash = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(fs)).ToLowerInvariant();
+                            await mesh.BroadcastThreatAsync(hash, ev.MatchedRulesSummary, "high");
+                        }
+                        catch
+                        {
+                            // Never let telemetry break the guard pipeline.
+                        }
+                    };
+                }
+                catch
+                {
+                    // Mesh is optional.
+                }
+
+                try
+                {
+                    var behavior = Services.GetRequiredService<IBehavioralBiometricsService>();
+                    await behavior.LoadAsync();
+
+                    behavior.AnomalyDetected += (_, similarity) =>
+                    {
+                        _ = notifications.NotifyCriticalAsync(
+                            "BECETTI SECURITY — behavioural anomaly",
+                            $"Input rhythm deviates from the enrolled baseline (similarity {similarity}/100).");
+                        if (settings.Current.BehavioralLockOnAnomaly)
+                            Services.GetRequiredService<IAppLockService>().LockSession();
+                    };
+
+                    if (settings.Current.BehavioralBiometricsEnabled)
+                    {
+                        var queue = Microsoft.UI.Xaml.Application.Current?.DispatcherQueue;
+                        if (queue is not null)
+                        {
+                            _mouseProbe?.Dispose();
+                            _mouseProbe = new Services.BehavioralMouseProbe(
+                                queue, speed => behavior.RecordMouseSpeed(speed));
+                            _mouseProbe.Start();
+                        }
+                    }
+                }
+                catch
+                {
+                    // Biometrics is optional.
                 }
 
                 var scheduledYara = Services.GetRequiredService<IScheduledYaraUpdateService>();
