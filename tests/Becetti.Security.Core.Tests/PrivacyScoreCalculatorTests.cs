@@ -133,7 +133,8 @@ public sealed class PrivacyScoreCalculatorTests
             firewallAllProfilesEnabled: false);
 
         Assert.Equal(37, result.Score);
-        Assert.Equal("D", result.Grade);
+        // 37 is below the D floor (40) → F, exactly as GradeFor documents.
+        Assert.Equal("F", result.Grade);
         Assert.Equal(4, result.Findings.Count);
     }
 }
