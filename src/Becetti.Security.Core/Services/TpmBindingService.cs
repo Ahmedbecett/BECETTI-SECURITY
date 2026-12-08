@@ -8,7 +8,7 @@ using System.Management;
 namespace Becetti.Security.Core.Services;
 
 /// <summary>Hardware TPM state as reported by the machine.</summary>
-public sealed class TpmStatus
+public sealed class TpmBindStatus
 {
     /// <summary>True when a TPM instance exists on this machine.</summary>
     public bool Present { get; set; }
@@ -43,7 +43,7 @@ public sealed class TpmStatus
 /// </summary>
 public interface ITpmBindingService
 {
-    Task<TpmStatus> GetStatusAsync(CancellationToken ct = default);
+    Task<TpmBindStatus> GetStatusAsync(CancellationToken ct = default);
 
     /// <summary>Encrypts a small secret inside the TPM (max 200 bytes).</summary>
     Task<OperationResult<byte[]>> SealAsync(byte[] secret, CancellationToken ct = default);
@@ -60,9 +60,9 @@ public sealed class TpmBindingService : ITpmBindingService
     private const int KeySize = 2048;
     private const int MaxSecretBytes = 200; // RSA-2048 PKCS#1: 256 - 11 - padding slack
 
-    public async Task<TpmStatus> GetStatusAsync(CancellationToken ct = default)
+    public async Task<TpmBindStatus> GetStatusAsync(CancellationToken ct = default)
     {
-        var status = new TpmStatus();
+        var status = new TpmBindStatus();
 
         await Task.Run(() =>
         {
