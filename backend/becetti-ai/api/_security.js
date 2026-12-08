@@ -3,7 +3,7 @@
 //
 // Filename starts with "_" so Vercel does NOT turn it into its own route.
 //
-// Why this exists (1.0.2.0 hardening):
+// Why this exists (1.2.0 hardening):
 // - CORS was previously "Access-Control-Allow-Origin: *" on every route,
 //   which let ANY website in a browser spend this project's Gemini /
 //   VirusTotal / AbuseIPDB quota. Now only explicitly allowed origins get

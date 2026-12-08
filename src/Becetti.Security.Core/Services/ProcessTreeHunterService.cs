@@ -180,7 +180,7 @@ public sealed class ProcessTreeHunterService : IProcessTreeHunterService
 
     private static async Task<string> RunPowerShellAsync(string command, CancellationToken ct)
     {
-        // 1.0.2.0: executed via -EncodedCommand (SafePowerShell) instead of a
+        // 1.2.0: executed via -EncodedCommand (SafePowerShell) instead of a
         // hand-built -Command "..." string — no quoting/escaping surface.
         return await SafePowerShell.RunAsync(command, TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
     }

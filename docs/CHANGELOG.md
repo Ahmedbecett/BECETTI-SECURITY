@@ -1,6 +1,6 @@
 # BECETTI SECURITY — Changelog
 
-## 1.0.2.0 — Comprehensive hardening release
+## 1.2.0 — Comprehensive hardening release
 
 Supersedes the published `BECETTI-SECURITY_1.0.1.0_x64` build. Every item
 below corresponds to a finding from the full repository audit of
@@ -53,7 +53,10 @@ below corresponds to a finding from the full repository audit of
 
 ### Versioning & CI
 - `Directory.Build.props`, `Package.appxmanifest` and all client-facing
-  version strings bumped to **1.0.2** (manifest base `1.0.2.0`).
+  version strings bumped to **1.2.0** (manifest base `1.2.0.0`). The base
+  had to outrank the pre-existing `1.1.0.1591` sideload build still listed
+  on GitHub Releases — the in-app updater and the official website both pick
+  the numerically highest MSIX, so anything ≤ 1.1.0.x would never be offered.
 - The CI version-stamping step now reads the X.Y.Z base from the manifest
   instead of hardcoding `1.0.0` — future bumps only touch the manifest.
 - Release notes and `INSTALL.txt` now include the MSIX SHA-256 digest.

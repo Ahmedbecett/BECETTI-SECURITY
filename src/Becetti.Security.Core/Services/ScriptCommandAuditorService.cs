@@ -52,7 +52,7 @@ public sealed class ScriptCommandAuditorService : IScriptCommandAuditorService
         var notes = new List<string>();
 
         // 1. Live process command lines via PowerShell Get-CimInstance Win32_Process.
-        // 1.0.2.0: executed via -EncodedCommand (SafePowerShell) — the script no
+        // 1.2.0: executed via -EncodedCommand (SafePowerShell) — the script no
         // longer passes through a hand-built -Command "..." command line.
         try
         {

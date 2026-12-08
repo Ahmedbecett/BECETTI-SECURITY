@@ -21,7 +21,7 @@ public interface IAppUpdaterService
     bool IsRunningPackaged();
 
     /// <summary>
-    /// 1.0.2.0 supply-chain hardening: downloads the MSIX from an OFFICIAL
+    /// 1.2.0 supply-chain hardening: downloads the MSIX from an OFFICIAL
     /// github.com release URL, downloads the ".msix.sha256" sidecar CI
     /// published next to it, and verifies the file's SHA-256 against that
     /// digest before returning the local path. On any mismatch the file is
@@ -184,7 +184,7 @@ public sealed class AppUpdaterService : IAppUpdaterService
                     bestNotes = notes;
                     bestPublished = pub;
 
-                    // 1.0.2.0: also pick up the "<msix>.sha256" sidecar CI publishes
+                    // 1.2.0: also pick up the "<msix>.sha256" sidecar CI publishes
                     // in the SAME release so the client can verify the download.
                     bestMsixShaUrl = string.Empty;
                     foreach (var side in assetsEl.EnumerateArray())
@@ -229,7 +229,7 @@ public sealed class AppUpdaterService : IAppUpdaterService
         };
     }
 
-    // ---------- Verified download (1.0.2.0 supply-chain hardening) ----------
+    // ---------- Verified download (1.2.0 supply-chain hardening) ----------
 
     /// <summary>
     /// Parses a sha256sum-style sidecar ("&lt;64 hex&gt;  &lt;filename&gt;" per line,

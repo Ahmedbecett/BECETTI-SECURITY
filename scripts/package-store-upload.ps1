@@ -24,7 +24,7 @@
 # Output:
 #   artifacts\store\BECETTI-SECURITY_<version>_x64.msixupload
 param(
-    [string]$Version = "1.0.2.0",
+    [string]$Version = "1.2.0.0",
     [switch]$SkipWack
 )
 

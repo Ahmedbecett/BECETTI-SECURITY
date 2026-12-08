@@ -34,7 +34,7 @@ public sealed class DashboardViewModel : ViewModelBase
     private string _deviceText = "Unknown";
     private string _cloudText = "Not configured";
     private string _lastScanText = "No scan has run yet";
-    private string _appVersion = "1.0.2";
+    private string _appVersion = "1.2.0";
     private ProtectionLevel _protectionLevel = ProtectionLevel.Unknown;
     private SecurityScoreResult _securityScore = new();
     private string _aiBriefingText = "Click 'Generate AI Briefing' for an instant executive security summary based on your live Windows, YARA, and Shield telemetry.";

@@ -59,7 +59,7 @@ function Find-NuGet {
     if ($cmd) { return $cmd.Source }
 
     $localNuget = Join-Path $workDir "nuget.exe"
-    # 1.0.2.0 supply-chain hardening: never fetch the moving "latest" target.
+    # 1.2.0 supply-chain hardening: never fetch the moving "latest" target.
     # A pinned, versioned URL plus an Authenticode check (nuget.exe from
     # dist.nuget.org is Microsoft-signed) means a tampered or substituted
     # binary is rejected before it ever runs. Returning $null disables the

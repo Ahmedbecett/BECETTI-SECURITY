@@ -98,7 +98,7 @@ try {
         if ($null -eq $identityNode) { throw "No <Identity> element in $SideloadManifest" }
         # Only the version changes; Name and Publisher are copied verbatim.
         # Major.Minor.Build come from the sideload (product) manifest so a
-        # product version bump (1.0.0 -> 1.0.2) flows into the Store package
+        # product version bump (1.0.0 -> 1.2.0) flows into the Store package
         # automatically; the fourth component is forced to 0 because Microsoft
         # reserves it for Store use.
         $sideVer = $identityNode.GetAttribute("Version")

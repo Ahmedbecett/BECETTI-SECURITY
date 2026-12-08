@@ -3,7 +3,7 @@ using Becetti.Security.Core.Services;
 namespace Becetti.Security.Core.Tests;
 
 /// <summary>
-/// 1.0.2.0: SafePowerShell executes scripts through -EncodedCommand so no
+/// 1.2.0: SafePowerShell executes scripts through -EncodedCommand so no
 /// character of a script can ever be re-interpreted by a hand-built
 /// -Command "..." command line. These tests run the real powershell.exe on
 /// Windows (the CI runner) and are skipped on other operating systems.

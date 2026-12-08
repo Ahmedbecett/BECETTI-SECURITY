@@ -72,7 +72,7 @@ public sealed class YaraEngineService : IYaraEngineService
             Description = "Trusted open-source YARA detection rules for webshells, ransomware indicators, exploit kits, and suspicious tools.",
             RepositoryUrl = "https://github.com/Neo23x0/signature-base",
             License = "Detection Rule License (DRL) 1.1 / Apache-2.0",
-            // 1.0.2.0 supply-chain hardening: raw URLs are pinned to a specific
+            // 1.2.0 supply-chain hardening: raw URLs are pinned to a specific
             // commit of the default branch instead of the moving "master" ref,
             // so a compromised upstream branch can never silently change what
             // this app downloads. Refresh the pin deliberately when updating.
@@ -91,7 +91,7 @@ public sealed class YaraEngineService : IYaraEngineService
             Description = "Community-maintained open-source YARA rule sets covering webshells, capabilities, and suspicious scripts.",
             RepositoryUrl = "https://github.com/Yara-Rules/rules",
             License = "GPL-2.0 / Community Open Source",
-            // 1.0.2.0: pinned to a specific commit of master (see above).
+            // 1.2.0: pinned to a specific commit of master (see above).
             RuleFileUrls = new[]
             {
                 "https://raw.githubusercontent.com/Yara-Rules/rules/0f93570194a80d2f2032869055808b0ddcdfb360/webshells/WShell_PHP_in_images.yar",

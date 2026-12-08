@@ -32,7 +32,7 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// 1.0.2.0: records an exception that a UI path chose to swallow instead of
+    /// 1.2.0: records an exception that a UI path chose to swallow instead of
     /// letting it vanish silently — Debug output plus a best-effort entry in the
     /// local security history. Never throws (it runs inside catch blocks).
     /// </summary>

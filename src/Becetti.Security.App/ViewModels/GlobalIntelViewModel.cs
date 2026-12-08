@@ -304,7 +304,7 @@ public sealed class GlobalIntelViewModel : ViewModelBase
             return;
         }
 
-        // Preferred path (1.0.2.0): download the MSIX IN-APP and verify it
+        // Preferred path (1.2.0): download the MSIX IN-APP and verify it
         // against the SHA-256 digest CI published next to it BEFORE the file
         // ever reaches the Windows installer. A tampered or truncated download
         // is deleted and reported as HASH_MISMATCH.

@@ -266,7 +266,7 @@ public sealed class GlobalWaveFeaturesTests : IDisposable
         Assert.Equal("1.0.0.94", withoutDraft!.LatestVersion);
 
         // LIVE call against api.github.com — assert shape only, never a
-        // hardcoded version: every newly published release (1.0.1.0, 1.0.2.x, …)
+        // hardcoded version: every newly published release (1.0.1.0, 1.2.0.x, …)
         // would otherwise break this test. The deterministic version-picking
         // logic is covered by the stubbed cases above.
         var live = await updater.CheckLatestGitHubReleaseAsync();
@@ -307,7 +307,7 @@ public sealed class GlobalWaveFeaturesTests : IDisposable
         Assert.Equal("BECETTI-SECURITY_1.0.0.99_x64.msix", info.MsixFileName);
     }
 
-    // 1.0.2.0 supply-chain hardening: the updater must discover the
+    // 1.2.0 supply-chain hardening: the updater must discover the
     // "<msix>.sha256" sidecar CI publishes next to the package, and the
     // sidecar parser must accept the sha256sum format CI writes while
     // rejecting anything that is not a real 64-hex digest.
@@ -319,10 +319,10 @@ public sealed class GlobalWaveFeaturesTests : IDisposable
           { "tag_name": "msix-test-sidecar", "html_url": "https://github.com/x/releases/tag/s",
             "body": "notes", "published_at": "2026-12-08T00:00:00Z", "draft": false,
             "assets": [
-              { "name": "BECETTI-SECURITY_1.0.2.4000_x64.msix",
-                "browser_download_url": "https://github.com/x/releases/download/s/BECETTI-SECURITY_1.0.2.4000_x64.msix" },
-              { "name": "BECETTI-SECURITY_1.0.2.4000_x64.msix.sha256",
-                "browser_download_url": "https://github.com/x/releases/download/s/BECETTI-SECURITY_1.0.2.4000_x64.msix.sha256" }
+              { "name": "BECETTI-SECURITY_1.2.0.4000_x64.msix",
+                "browser_download_url": "https://github.com/x/releases/download/s/BECETTI-SECURITY_1.2.0.4000_x64.msix" },
+              { "name": "BECETTI-SECURITY_1.2.0.4000_x64.msix.sha256",
+                "browser_download_url": "https://github.com/x/releases/download/s/BECETTI-SECURITY_1.2.0.4000_x64.msix.sha256" }
             ] }
         ]
         """;
@@ -330,14 +330,14 @@ public sealed class GlobalWaveFeaturesTests : IDisposable
         var info = AppUpdaterService.ParseLatestReleaseJson(json, "1.0.0.50");
         Assert.NotNull(info);
         Assert.Equal(
-            "https://github.com/x/releases/download/s/BECETTI-SECURITY_1.0.2.4000_x64.msix.sha256",
+            "https://github.com/x/releases/download/s/BECETTI-SECURITY_1.2.0.4000_x64.msix.sha256",
             info!.MsixSha256Url);
-        Assert.Equal("1.0.2.4000", info.LatestVersion);
+        Assert.Equal("1.2.0.4000", info.LatestVersion);
         Assert.True(info.IsUpdateAvailable);
 
         // sha256sum format as written by CI: "<hex>  <filename>".
         var digest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-        Assert.Equal(digest, AppUpdaterService.ParseSha256Sidecar($"{digest}  BECETTI-SECURITY_1.0.2.4000_x64.msix"));
+        Assert.Equal(digest, AppUpdaterService.ParseSha256Sidecar($"{digest}  BECETTI-SECURITY_1.2.0.4000_x64.msix"));
         // Bare digest and CRLF line endings also parse.
         Assert.Equal(digest, AppUpdaterService.ParseSha256Sidecar(digest + "\r\n"));
         // A comment line is skipped, the real digest below it is used.
@@ -359,8 +359,8 @@ public sealed class GlobalWaveFeaturesTests : IDisposable
           { "tag_name": "msix-test-nosidecar", "html_url": "https://github.com/x/releases/tag/n",
             "body": "notes", "published_at": "2026-12-08T00:00:00Z", "draft": false,
             "assets": [
-              { "name": "BECETTI-SECURITY_1.0.2.4001_x64.msix",
-                "browser_download_url": "https://github.com/x/releases/download/n/BECETTI-SECURITY_1.0.2.4001_x64.msix" }
+              { "name": "BECETTI-SECURITY_1.2.0.4001_x64.msix",
+                "browser_download_url": "https://github.com/x/releases/download/n/BECETTI-SECURITY_1.2.0.4001_x64.msix" }
             ] }
         ]
         """;
