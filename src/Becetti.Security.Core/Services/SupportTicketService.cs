@@ -229,7 +229,7 @@ public sealed partial class SupportTicketService : ISupportTicketService
     // error can include user-selected files on another volume. Also cover
     // UNC shares and Unix-style home paths. Losing the rest of a log line
     // after a path is intentional: privacy takes precedence over path detail.
-    [GeneratedRegex(@"(?i)\b[A-Za-z]:\\/[^\r\n""<>|?*]+")]
+    [GeneratedRegex(@"(?i)\b[A-Za-z]:[\\/][^\r\n""<>|?*]+")]
     private static partial Regex DrivePathRegex();
 
     [GeneratedRegex(@"(?i)(?:\\\\|//)[^\\/\s]+[\\/][^\\/\s]+(?:[\\/][^\r\n""<>|?*]*)?")]
