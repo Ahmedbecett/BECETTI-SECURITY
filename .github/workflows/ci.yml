@@ -243,7 +243,7 @@ jobs:
           for db in becetti_from_migrations becetti_from_model; do
             pg_dump --schema-only --no-owner --no-privileges -h localhost -U becetti "$db" 2>> /tmp/schema-check.log \
               | grep -v '^--' | grep -v '^[[:space:]]*$' | grep -v '__EFMigrationsHistory' \
-              | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/;$//' | sort > "/tmp/$db.norm" || fail "dumping $db"
+              | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/[;,]$//' | sort > "/tmp/$db.norm" || fail "dumping $db"
           done
           if ! diff -u /tmp/becetti_from_migrations.norm /tmp/becetti_from_model.norm > /tmp/schema.diff; then
             echo "::error::The schema produced by the migrations differs from the schema the EF model expects."
