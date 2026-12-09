@@ -322,21 +322,17 @@ process, endpoint reporting is "now", the API stores no history - is written out
 
 ## 17. What is verified, and how
 
-* **CI (GitHub Actions, real Windows + real PostgreSQL)** - `build-and-test` compiles the whole
-  solution and runs every test; `postgres-migrations` applies the migrations to PostgreSQL 16,
-  checks the model against the snapshot, checks the tables and diffs the schema produced by the
-  migrations against the schema produced by the model; `package-msix` builds the Store package.
-  **The last commit this ran green on is `409a175`.** Every later commit - heartbeat status,
-  policy import/export, audit export, metrics, seat billing, the console and its SSO screens,
-  SAML, the silent installer and the service-level module - has **not** been compiled or tested by
-  CI: the account's Actions runs have been refused for billing since `afd40b1`.
-  `docs/CI-WITHOUT-GITHUB-BILLING.md` describes the routes that do not need GitHub billing (own
-  Windows machine, Azure Pipelines, GitLab CI); none of them has been run either.
-* **What was checked instead, for the code written after CI stopped**: the C# parses
-  (tree-sitter), the YAML parses (PyYAML), the shell scripts pass `bash -n`, and the console was
-  driven by a jsdom harness against fixture responses (sign-in, fleet, organization creation,
-  both SSO returns, SSO discovery and start, the service-level view). A parse is not a compile
-  and a fixture is not the API.
+* **CI (GitHub Actions, Windows + PostgreSQL 16)** - on commit `f30a51f`,
+  [run 48335762833](https://github.com/Ahmedbecett/BECETTI-SECURITY/actions/runs/48335762833)
+  built the solution, passed its automated tests, applied migrations to PostgreSQL and verified
+  the schema and snapshot. The branch release job was intentionally skipped; it publishes
+  sideload test releases only from `main`.
+* **Store build** - [run 48335763127](https://github.com/Ahmedbecett/BECETTI-SECURITY/actions/runs/48335763127)
+  built the x64 unsigned `.msixupload` and passed structural checks and WACK; WACK reported
+  testing without application deployment. This does not verify interactive behavior or guarantee
+  Store certification. The package is separate from the API, which must be deployed independently.
+* **Console** - the jsdom harness used fixture responses, not a live API or real identity provider.
+  Alternative CI definitions in `docs/CI-WITHOUT-GITHUB-BILLING.md` have not been run.
 * **API tests** (`ControlPlaneTests`, `OrchestrationTests`, `EnterpriseOpsTests`, `SamlTests`,
   `SlaTests`) drive the real pipeline: enrollment, heartbeat, telemetry, alerts, commands,
   policies, connectors, API keys, tenant isolation, retention; then patch rings (validation,

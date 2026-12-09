@@ -73,8 +73,7 @@ alert rules `BecettiAlertsOverdue` and `BecettiAlertUnansweredTooLong` and two p
 
 ## Verification status
 
-Not compiled, not run. The service, controller, tests, console view, metrics and rules were
-written and syntax-checked in an environment without a .NET SDK, and CI has been blocked at the
-account level since `afd40b1` (see [CI-WITHOUT-GITHUB-BILLING.md](CI-WITHOUT-GITHUB-BILLING.md)).
-The console view was driven by a jsdom harness against a fixture report; the API tests in
-`tests/Becetti.Security.Api.Tests/SlaTests.cs` have never executed.
+The solution and API tests, including `SlaTests.cs`, passed in GitHub Actions on commit
+`f30a51f` ([run 48335762833](https://github.com/Ahmedbecett/BECETTI-SECURITY/actions/runs/48335762833)).
+Those tests use a test database; the console harness uses fixture responses. Prometheus and Grafana
+have not been tested against deployed services, and the report is not a contractual SLA.
