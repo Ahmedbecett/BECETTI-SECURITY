@@ -242,7 +242,8 @@ jobs:
           run psql -h localhost -U becetti -d becetti_from_model -v ON_ERROR_STOP=1 -f /tmp/from-model.sql || fail "applying the model script"
           for db in becetti_from_migrations becetti_from_model; do
             pg_dump --schema-only --no-owner --no-privileges -h localhost -U becetti "$db" 2>> /tmp/schema-check.log \
-              | grep -v '^--' | grep -v '^[[:space:]]*$' | grep -v '__EFMigrationsHistory' \
+              | grep -v '^--' | grep -v '^[[:space:]]*$' \
+              | awk '/__EFMigrationsHistory/ { skip = 1; next } skip && /^\);/ { skip = 0; next } !skip' \
               | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/[;,]$//' | sort > "/tmp/$db.norm" || fail "dumping $db"
           done
           if ! diff -u /tmp/becetti_from_migrations.norm /tmp/becetti_from_model.norm > /tmp/schema.diff; then
@@ -253,6 +254,19 @@ jobs:
             exit 1
           fi
           echo "The migration chain produces exactly the schema the EF model expects ($(wc -l < /tmp/becetti_from_model.norm) normalized schema lines)."
+
+      # The step above spends its annotation budget on the first lines of the diff; this
+      # step continues it so a long diff is not cut off after eight lines. The history
+      # table (__EFMigrationsHistory) exists only in the migration database, so the whole
+      # CREATE TABLE block is dropped above, not just the line that names it.
+      - name: Show the rest of the schema diff
+        if: failure()
+        run: |
+          if [ -s /tmp/schema.diff ]; then
+            tail -n +9 /tmp/schema.diff | head -9 | while IFS= read -r line; do
+              printf '::warning title=Schema diff (continued)::%s\n' "$line"
+            done
+          fi
 
   package-msix:
     # Builds a real, installable MSIX of the WinUI 3 app. Package.appxmanifest's
