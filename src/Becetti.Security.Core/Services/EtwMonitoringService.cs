@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using Becetti.Security.Core.Models;
-using Microsoft.Diagnostics.Tracing.Parsers.Kernel;
+using Microsoft.Diagnostics.Tracing.Parsers;
 using Microsoft.Diagnostics.Tracing.Session;
 
 namespace Becetti.Security.Core.Services;
