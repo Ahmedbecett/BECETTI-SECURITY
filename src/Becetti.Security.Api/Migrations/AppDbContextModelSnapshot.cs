@@ -154,6 +154,40 @@ namespace Becetti.Security.Api.Migrations
                     b.ToTable("Alerts");
                 });
 
+            modelBuilder.Entity("Becetti.Security.Api.Models.AlertComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AlertId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("AlertId", "CreatedAt");
+
+                    b.ToTable("AlertComments");
+                });
+
             modelBuilder.Entity("Becetti.Security.Api.Models.ApiKey", b =>
                 {
                     b.Property<Guid>("Id")
@@ -844,6 +878,49 @@ namespace Becetti.Security.Api.Migrations
                     b.ToTable("EnrollmentTokens");
                 });
 
+            modelBuilder.Entity("Becetti.Security.Api.Models.EvidenceSchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Framework")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("IntervalHours")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("LastRunAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("NextRunAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("Enabled", "NextRunAt");
+
+                    b.ToTable("EvidenceSchedules");
+                });
+
             modelBuilder.Entity("Becetti.Security.Api.Models.ExternalIdentity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -968,6 +1045,10 @@ namespace Becetti.Security.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AllowedEmailDomains")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
                     b.Property<string>("BrandName")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
@@ -996,6 +1077,9 @@ namespace Becetti.Security.Api.Migrations
 
                     b.Property<int>("RetentionDays")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("SsoRequired")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("SupportEmail")
                         .HasMaxLength(256)
@@ -1689,6 +1773,10 @@ namespace Becetti.Security.Api.Migrations
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Payload")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
                     b.Property<string>("Purpose")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -1699,7 +1787,7 @@ namespace Becetti.Security.Api.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid?>("UserId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
@@ -1763,6 +1851,26 @@ namespace Becetti.Security.Api.Migrations
                     b.HasOne("Becetti.Security.Api.Models.TelemetryEvent", null)
                         .WithMany()
                         .HasForeignKey("TelemetryEventId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Becetti.Security.Api.Models.AlertComment", b =>
+                {
+                    b.HasOne("Becetti.Security.Api.Models.Alert", null)
+                        .WithMany()
+                        .HasForeignKey("AlertId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Becetti.Security.Api.Models.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Becetti.Security.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
@@ -1977,6 +2085,20 @@ namespace Becetti.Security.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Becetti.Security.Api.Models.EvidenceSchedule", b =>
+                {
+                    b.HasOne("Becetti.Security.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Becetti.Security.Api.Models.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Becetti.Security.Api.Models.ExternalIdentity", b =>
                 {
                     b.HasOne("Becetti.Security.Api.Models.User", null)
@@ -2177,8 +2299,7 @@ namespace Becetti.Security.Api.Migrations
                     b.HasOne("Becetti.Security.Api.Models.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("Becetti.Security.Api.Models.Organization", b =>
