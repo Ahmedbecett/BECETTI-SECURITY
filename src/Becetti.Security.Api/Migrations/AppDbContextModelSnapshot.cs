@@ -1253,6 +1253,17 @@ namespace Becetti.Security.Api.Migrations
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<byte[]>("LogoBytes")
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("LogoContentType")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("LogoSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("LogoUrl")
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
@@ -1569,6 +1580,114 @@ namespace Becetti.Security.Api.Migrations
                     b.HasIndex("OrganizationId");
 
                     b.ToTable("PatchRings");
+                });
+
+            modelBuilder.Entity("Becetti.Security.Api.Models.Plugin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset?>("EnabledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("EnabledByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("EnabledVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("EnabledByUserId");
+
+                    b.HasIndex("EnabledVersionId");
+
+                    b.HasIndex("OrganizationId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Plugins");
+                });
+
+            modelBuilder.Entity("Becetti.Security.Api.Models.PluginVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("KeyId")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("PluginId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PublishedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Signature")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PublishedByUserId");
+
+                    b.HasIndex("PluginId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("PluginVersions");
                 });
 
             modelBuilder.Entity("Becetti.Security.Api.Models.RefreshToken", b =>
@@ -2519,6 +2638,50 @@ namespace Becetti.Security.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Becetti.Security.Api.Models.Plugin", b =>
+                {
+                    b.HasOne("Becetti.Security.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Becetti.Security.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("EnabledByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Becetti.Security.Api.Models.PluginVersion", "EnabledVersion")
+                        .WithMany()
+                        .HasForeignKey("EnabledVersionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Becetti.Security.Api.Models.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("EnabledVersion");
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("Becetti.Security.Api.Models.PluginVersion", b =>
+                {
+                    b.HasOne("Becetti.Security.Api.Models.Plugin", "Plugin")
+                        .WithMany("Versions")
+                        .HasForeignKey("PluginId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Becetti.Security.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("PublishedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Plugin");
+                });
+
             modelBuilder.Entity("Becetti.Security.Api.Models.RefreshToken", b =>
                 {
                     b.HasOne("Becetti.Security.Api.Models.User", "User")
@@ -2589,6 +2752,11 @@ namespace Becetti.Security.Api.Migrations
                     b.Navigation("Devices");
 
                     b.Navigation("Memberships");
+                });
+
+            modelBuilder.Entity("Becetti.Security.Api.Models.Plugin", b =>
+                {
+                    b.Navigation("Versions");
                 });
 
             modelBuilder.Entity("Becetti.Security.Api.Models.User", b =>

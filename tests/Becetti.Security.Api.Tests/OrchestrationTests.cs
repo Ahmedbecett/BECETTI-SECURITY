@@ -1053,7 +1053,8 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
         var signature = deliveredPlugin.GetProperty("signature").GetString()!;
         Assert.True(CommandSigner.Verify(payload, signature, publicKey));
         Assert.False(CommandSigner.Verify(payload.Replace("BECETTI-PLUGIN-V1", "BECETTI-PLUGIN-V2"), signature, publicKey));
-        Assert.False(CommandSigner.Verify(payload, signature.Replace('A', 'B'), publicKey));
+        var tampered = signature[0] == 'A' ? 'B' + signature[1..] : 'A' + signature[1..];
+        Assert.False(CommandSigner.Verify(payload, tampered, publicKey));
 
         // A newer version is not delivered until it is the one that is enabled.
         using var second = await UserAsync(client, HttpMethod.Post, $"/api/v1/plugins/{pluginId}/versions", tenant.Token,

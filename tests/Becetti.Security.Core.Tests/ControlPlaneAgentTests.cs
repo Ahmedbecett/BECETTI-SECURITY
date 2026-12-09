@@ -883,8 +883,9 @@ public sealed class ControlPlaneAgentTests
             var applied = await service.ApplyAsync(new[] { authentic }, PublicKey);
             Assert.Equal(1, applied.Imported);
             Assert.Single(recorder.Imported);
-            var ruleId = "user:becetti-plugin-" + pluginId.ToString("N") + "-v1.yar";
-            Assert.Contains(ruleId, recorder.Imported[0]);
+            var fileName = "becetti-plugin-" + pluginId.ToString("N") + "-v1.yar";
+            Assert.EndsWith(fileName, recorder.Imported[0]);
+            var ruleId = "user:" + fileName;
 
             var again = await service.ApplyAsync(new[] { authentic }, PublicKey);
             Assert.Equal(0, again.Imported);
