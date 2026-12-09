@@ -4,7 +4,7 @@
 # Nothing in this file has been run: see docs/CI-WITHOUT-GITHUB-BILLING.md.
 trigger:
   branches:
-    include: [main, "arena/*"]
+    include: ["*"]
   paths:
     exclude: [docs/*, "**/*.md"]
 pr:

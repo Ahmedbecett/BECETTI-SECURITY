@@ -28,7 +28,7 @@ pull requests on a personal or privileged machine.
 
 ```powershell
 git fetch origin
-git checkout arena/014054dd-becetti-security
+# Check out the branch you intend to test before running the script.
 git pull
 ./scripts/ci/Run-CiLocally.ps1
 ```

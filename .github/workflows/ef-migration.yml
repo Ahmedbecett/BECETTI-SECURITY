@@ -15,7 +15,7 @@ name: EF migration generator
 # green, read the EFGEN annotations from the "generate" job and commit the files.
 on:
   push:
-    branches: ["arena/**"]
+    branches-ignore: [main]
     paths:
       - "src/Becetti.Security.Api/Models/**"
       - "src/Becetti.Security.Api/Data/AppDbContext.cs"

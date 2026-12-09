@@ -11,7 +11,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "arena/**"]
+    branches: ["**"]
     paths-ignore:
       - "docs/**"
       - "**.md"
