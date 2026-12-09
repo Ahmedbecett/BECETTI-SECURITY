@@ -356,10 +356,12 @@ public sealed class PatchOrchestrationService
         if (attempts >= MaxAttempts)
             return IssueOutcome.AttemptLimit;
 
+        // The clock is read once, outside the query: DateTimeOffset.UtcNow cannot be translated to SQL.
+        var now = DateTimeOffset.UtcNow;
         var inFlight = await _db.RemoteCommands.AnyAsync(
             c => c.IdempotencyKey.StartsWith(prefix) &&
                  (c.Status == "Pending" || c.Status == "Delivered" || c.Status == "Acknowledged") &&
-                 c.ExpiresAt > DateTimeOffset.UtcNow, ct);
+                 c.ExpiresAt > now, ct);
         if (inFlight)
             return IssueOutcome.InFlight;
 
