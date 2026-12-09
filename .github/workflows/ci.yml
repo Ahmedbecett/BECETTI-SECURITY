@@ -168,8 +168,14 @@ jobs:
           set -e
           if [ "$migration_status" -ne 0 ]; then
             echo "::group::PostgreSQL migration failure details"
-            tail -50 migration.log | while IFS= read -r line; do
-              printf '::error title=PostgreSQL migration::%s\n' "$line"
+            # GitHub keeps only a handful of annotations per step, so spend them on
+            # the lines that actually explain the failure instead of the log tail.
+            grep -n -iE "fail|error|exception|npgsql|sqlstate|duplicate|does not exist|cannot|already exists|permission denied|timeout" migration.log \
+              | head -10 | while IFS= read -r line; do
+                printf '::error title=PostgreSQL migration error::%s\n' "$line"
+              done
+            tail -10 migration.log | while IFS= read -r line; do
+              printf '::warning title=PostgreSQL migration tail::%s\n' "$line"
             done
             echo "::endgroup::"
             exit "$migration_status"
