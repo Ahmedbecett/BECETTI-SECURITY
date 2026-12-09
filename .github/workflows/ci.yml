@@ -331,7 +331,8 @@ jobs:
     # Release so they have a stable, verifiable download URL. This is a TEST
     # package for sideloading, not a Store-ready submission.
     needs: build-and-test
-    if: github.event_name == 'push'
+    # Branch validation must not create public test releases or replace latest.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: windows-latest
     permissions:
       contents: write

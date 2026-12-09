@@ -392,11 +392,11 @@ public sealed class SamlService
         // identifier, so identifiers must be spelled the SAML way ("ID") and be unique: two
         // elements sharing one identifier would let a signed assertion hide behind an unsigned
         // one (signature wrapping).
-        var nonStandard = document.SelectNodes("//*[@Id or @id]", document.NameTable);
+        var nonStandard = document.SelectNodes("//*[@Id or @id]");
         if (nonStandard is not null && nonStandard.Count > 0)
             throw new SamlValidationException("The response uses a non-standard identifier attribute.");
 
-        var identified = document.SelectNodes("//*[@ID]", document.NameTable);
+        var identified = document.SelectNodes("//*[@ID]");
         if (identified is null || identified.Count == 0)
             throw new SamlValidationException("The response carries no identified assertion.");
         var identifiers = new HashSet<string>(StringComparer.Ordinal);

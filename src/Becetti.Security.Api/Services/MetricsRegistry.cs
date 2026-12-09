@@ -189,7 +189,7 @@ public sealed class MetricsRegistry
             "Alerts that have waited longer than their plan's response time.",
             overdue.GroupBy(sample => sample.Labels, StringComparer.Ordinal)
                 .Select(g => (Labels: g.Key, Value: (double)g.Count()))
-                .OrderBy(s => s.Key, StringComparer.Ordinal));
+                .OrderBy(s => s.Labels, StringComparer.Ordinal));
         Write(builder, "becetti_sla_oldest_unanswered_alert_seconds", "gauge",
             "Age of the oldest alert that nobody has answered yet.",
             oldest.OrderBy(s => s.Labels, StringComparer.Ordinal));

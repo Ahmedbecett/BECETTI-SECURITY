@@ -115,6 +115,8 @@ public sealed class ControlPlaneAgentTests
 
         public string GetCurrentVersion() => "1.3.0.0";
         public bool IsRunningPackaged() => false;
+        public Task<OperationResult<string>> DownloadAndVerifyMsixAsync(string msixUrl, string sha256Url, CancellationToken ct = default)
+            => throw new NotSupportedException("Downloading is not used by this test.");
 
         public Task<OperationResult<AppReleaseInfo>> CheckLatestGitHubReleaseAsync(CancellationToken ct = default)
         {
