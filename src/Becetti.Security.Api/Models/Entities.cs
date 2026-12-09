@@ -20,6 +20,50 @@ public sealed class User
 
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
     public ICollection<Device> Devices { get; set; } = new List<Device>();
+    public ICollection<OrganizationMembership> OrganizationMemberships { get; set; } = new List<OrganizationMembership>();
+}
+
+/// <summary>Tenant boundary for one customer organization or MSP-managed customer.</summary>
+public sealed class Organization
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    [Required, MaxLength(128)]
+    public string Name { get; set; } = string.Empty;
+
+    public Guid CreatedByUserId { get; set; }
+    public Guid? ParentOrganizationId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    // Branding values are tenant-scoped; asset URLs must be validated by the UI/API before use.
+    [MaxLength(128)] public string? BrandName { get; set; }
+    [MaxLength(512)] public string? LogoUrl { get; set; }
+    [MaxLength(16)] public string? PrimaryColor { get; set; }
+
+    public User CreatedBy { get; set; } = null!;
+    public Organization? ParentOrganization { get; set; }
+    public ICollection<OrganizationMembership> Memberships { get; set; } = new List<OrganizationMembership>();
+    public ICollection<Device> Devices { get; set; } = new List<Device>();
+    public ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
+}
+
+/// <summary>Membership and least-privilege role within one organization.</summary>
+public sealed class OrganizationMembership
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OrganizationId { get; set; }
+    public Guid UserId { get; set; }
+
+    /// <summary>Owner, Admin, Analyst, or Viewer.</summary>
+    [Required, MaxLength(16)]
+    public string Role { get; set; } = "Viewer";
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public Guid AddedByUserId { get; set; }
+
+    public Organization Organization { get; set; } = null!;
+    public User User { get; set; } = null!;
+    public User AddedBy { get; set; } = null!;
 }
 
 /// <summary>Hashed refresh token (the raw token is only ever shown once, at issuance).</summary>
@@ -94,6 +138,7 @@ public sealed class Device
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 
+    public Guid OrganizationId { get; set; }
     public Guid UserId { get; set; }
 
     [Required, MaxLength(128)]
@@ -112,6 +157,7 @@ public sealed class Device
     public DateTimeOffset LastSeenAt { get; set; } = DateTimeOffset.UtcNow;
 
     public User User { get; set; } = null!;
+    public Organization Organization { get; set; } = null!;
 }
 
 /// <summary>Server-side audit trail for security-relevant actions.</summary>
@@ -122,6 +168,7 @@ public sealed class AuditLog
     public DateTimeOffset Timestamp { get; set; } = DateTimeOffset.UtcNow;
 
     public Guid? UserId { get; set; }
+    public Guid? OrganizationId { get; set; }
 
     [Required, MaxLength(128)]
     public string Action { get; set; } = string.Empty;
@@ -131,4 +178,6 @@ public sealed class AuditLog
 
     [MaxLength(64)]
     public string? IpAddress { get; set; }
+
+    public Organization? Organization { get; set; }
 }

@@ -42,7 +42,21 @@ public sealed class AuthController : ControllerBase
             Email = email,
             PasswordHash = _passwords.Hash(request.Password)
         };
+        var organization = new Organization
+        {
+            Name = string.IsNullOrWhiteSpace(request.OrganizationName)
+                ? "My organization"
+                : request.OrganizationName.Trim(),
+            CreatedBy = user
+        };
+        organization.Memberships.Add(new OrganizationMembership
+        {
+            User = user,
+            AddedBy = user,
+            Role = "Owner"
+        });
         _db.Users.Add(user);
+        _db.Organizations.Add(organization);
         await _db.SaveChangesAsync(ct);
 
         await AuditAsync(user.Id, "auth.register", $"Registered {email}", ct);

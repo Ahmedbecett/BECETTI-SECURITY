@@ -17,6 +17,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<ReleaseVersion> ReleaseVersions => Set<ReleaseVersion>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Device> Devices => Set<Device>();
+    public DbSet<Organization> Organizations => Set<Organization>();
+    public DbSet<OrganizationMembership> OrganizationMemberships => Set<OrganizationMembership>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -47,14 +49,57 @@ public sealed class AppDbContext : DbContext
         modelBuilder.Entity<AuditLog>(entity =>
         {
             entity.HasIndex(e => e.Timestamp);
+            entity.HasIndex(e => new { e.OrganizationId, e.Timestamp });
+            entity.HasOne(e => e.Organization)
+                .WithMany(o => o.AuditLogs)
+                .HasForeignKey(e => e.OrganizationId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<Organization>(entity =>
+        {
+            entity.HasIndex(e => e.ParentOrganizationId);
+            entity.HasOne(e => e.CreatedBy)
+                .WithMany()
+                .HasForeignKey(e => e.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.ParentOrganization)
+                .WithMany()
+                .HasForeignKey(e => e.ParentOrganizationId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<OrganizationMembership>(entity =>
+        {
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_OrganizationMemberships_Role", "\"Role\" IN ('Owner', 'Admin', 'Analyst', 'Viewer')"));
+            entity.HasIndex(e => new { e.OrganizationId, e.UserId }).IsUnique();
+            entity.HasIndex(e => e.UserId);
+            entity.HasOne(e => e.Organization)
+                .WithMany(o => o.Memberships)
+                .HasForeignKey(e => e.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.OrganizationMemberships)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.AddedBy)
+                .WithMany()
+                .HasForeignKey(e => e.AddedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Device>(entity =>
         {
-            entity.HasIndex(e => new { e.UserId, e.DeviceId }).IsUnique();
+            entity.HasIndex(e => new { e.OrganizationId, e.DeviceId }).IsUnique();
+            entity.HasIndex(e => e.UserId);
             entity.HasOne(e => e.User)
                 .WithMany(u => u.Devices)
                 .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Organization)
+                .WithMany(o => o.Devices)
+                .HasForeignKey(e => e.OrganizationId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

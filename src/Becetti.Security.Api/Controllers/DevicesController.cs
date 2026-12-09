@@ -9,10 +9,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Becetti.Security.Api.Controllers;
 
 /// <summary>
-/// Multi-device dashboard: lets a signed-in user see every real device that
-/// has checked in under their account (name, platform, app version, last
-/// seen) and remove one that is lost or no longer in use. Every row here
-/// reflects an actual heartbeat the app itself sent — nothing is invented.
+/// Organization-scoped device inventory. Every query is constrained to a
+/// verified organization membership and role; clients in multiple tenants
+/// must select one with X-Organization-Id. Rows reflect real device heartbeats.
 /// </summary>
 [ApiController]
 [Route("api/v1/devices")]
@@ -42,14 +41,22 @@ public sealed class DevicesController : ControllerBase
         if (!userId.HasValue)
             return Unauthorized();
 
+        var access = await ResolveOrganizationAsync(userId.Value, minimumRole: "Analyst", ct);
+        if (access.OrganizationId is null)
+        {
+            if (access.Forbidden) return Forbid();
+            return access.Ambiguous ? BadRequest(new { error = access.Error }) : NotFound(new { error = access.Error });
+        }
+
         var now = DateTimeOffset.UtcNow;
         var device = await _db.Devices.FirstOrDefaultAsync(
-            d => d.UserId == userId.Value && d.DeviceId == request.DeviceId, ct);
+            d => d.OrganizationId == access.OrganizationId.Value && d.DeviceId == request.DeviceId, ct);
 
         if (device is null)
         {
             device = new Device
             {
+                OrganizationId = access.OrganizationId.Value,
                 UserId = userId.Value,
                 DeviceId = request.DeviceId,
                 DeviceName = request.DeviceName,
@@ -59,7 +66,7 @@ public sealed class DevicesController : ControllerBase
                 LastSeenAt = now
             };
             _db.Devices.Add(device);
-            await AuditAsync(userId.Value, "devices.register", $"{request.DeviceName} ({request.Platform})", ct);
+            await AuditAsync(userId.Value, access.OrganizationId.Value, "devices.register", $"{request.DeviceName} ({request.Platform})", ct);
         }
         else
         {
@@ -81,8 +88,15 @@ public sealed class DevicesController : ControllerBase
         if (!userId.HasValue)
             return Unauthorized();
 
+        var access = await ResolveOrganizationAsync(userId.Value, minimumRole: "Viewer", ct);
+        if (access.OrganizationId is null)
+        {
+            if (access.Forbidden) return Forbid();
+            return access.Ambiguous ? BadRequest(new { error = access.Error }) : NotFound(new { error = access.Error });
+        }
+
         var devices = await _db.Devices
-            .Where(d => d.UserId == userId.Value)
+            .Where(d => d.OrganizationId == access.OrganizationId.Value)
             .OrderByDescending(d => d.LastSeenAt)
             .ToListAsync(ct);
 
@@ -97,20 +111,28 @@ public sealed class DevicesController : ControllerBase
         if (!userId.HasValue)
             return Unauthorized();
 
+        var access = await ResolveOrganizationAsync(userId.Value, minimumRole: "Admin", ct);
+        if (access.OrganizationId is null)
+        {
+            if (access.Forbidden) return Forbid();
+            return access.Ambiguous ? BadRequest(new { error = access.Error }) : NotFound(new { error = access.Error });
+        }
+
         var device = await _db.Devices.FirstOrDefaultAsync(
-            d => d.UserId == userId.Value && d.DeviceId == deviceId, ct);
+            d => d.OrganizationId == access.OrganizationId.Value && d.DeviceId == deviceId, ct);
         if (device is null)
             return NotFound();
 
         _db.Devices.Remove(device);
         await _db.SaveChangesAsync(ct);
-        await AuditAsync(userId.Value, "devices.remove", $"{device.DeviceName} ({device.Platform})", ct);
+        await AuditAsync(userId.Value, access.OrganizationId.Value, "devices.remove", $"{device.DeviceName} ({device.Platform})", ct);
         return NoContent();
     }
 
     private static DeviceResponse ToResponse(Device device) => new()
     {
         DeviceId = device.DeviceId,
+        OrganizationId = device.OrganizationId,
         DeviceName = device.DeviceName,
         Platform = device.Platform,
         AppVersion = device.AppVersion,
@@ -124,11 +146,52 @@ public sealed class DevicesController : ControllerBase
         return Guid.TryParse(sub, out var id) ? id : null;
     }
 
-    private async Task AuditAsync(Guid userId, string action, string? detail, CancellationToken ct)
+    private async Task<(Guid? OrganizationId, string? Error, bool Ambiguous, bool Forbidden)> ResolveOrganizationAsync(
+        Guid userId, string minimumRole, CancellationToken ct)
+    {
+        var rawOrganizationId = Request.Headers["X-Organization-Id"].ToString();
+        OrganizationMembership? membership;
+        if (!string.IsNullOrWhiteSpace(rawOrganizationId))
+        {
+            if (!Guid.TryParse(rawOrganizationId, out var organizationId))
+                return (null, "X-Organization-Id must be a valid organization ID.", true, false);
+            membership = await _db.OrganizationMemberships.AsNoTracking().FirstOrDefaultAsync(
+                m => m.OrganizationId == organizationId && m.UserId == userId, ct);
+            if (membership is null)
+                return (null, "Organization not found.", false, false);
+        }
+        else
+        {
+            var memberships = await _db.OrganizationMemberships.AsNoTracking()
+                .Where(m => m.UserId == userId)
+                .OrderBy(m => m.CreatedAt)
+                .Take(2)
+                .ToListAsync(ct);
+            if (memberships.Count == 0) return (null, "Organization not found.", false, false);
+            if (memberships.Count > 1) return (null, "X-Organization-Id is required when the account belongs to multiple organizations.", true, false);
+            membership = memberships[0];
+        }
+
+        if (RoleRank(membership.Role) < RoleRank(minimumRole))
+            return (null, "The organization role does not permit this operation.", false, true);
+        return (membership.OrganizationId, null, false, false);
+    }
+
+    private static int RoleRank(string role) => role switch
+    {
+        "Owner" => 4,
+        "Admin" => 3,
+        "Analyst" => 2,
+        "Viewer" => 1,
+        _ => 0
+    };
+
+    private async Task AuditAsync(Guid userId, Guid organizationId, string action, string? detail, CancellationToken ct)
     {
         _db.AuditLogs.Add(new AuditLog
         {
             UserId = userId,
+            OrganizationId = organizationId,
             Action = action,
             Detail = detail,
             IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString()
