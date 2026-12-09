@@ -36,7 +36,7 @@ public sealed class OrganizationsController : ControllerBase
                 Role = m.Role,
                 CreatedAt = m.Organization.CreatedAt,
                 BrandName = m.Organization.BrandName,
-                LogoUrl = m.Organization.LogoUrl,
+                LogoUrl = m.Organization.LogoBytes != null ? "/api/v1/branding/logo" : null,
                 PrimaryColor = m.Organization.PrimaryColor
             })
             .OrderBy(o => o.Name)
@@ -61,7 +61,7 @@ public sealed class OrganizationsController : ControllerBase
                 Role = m.Role,
                 CreatedAt = m.Organization.CreatedAt,
                 BrandName = m.Organization.BrandName,
-                LogoUrl = m.Organization.LogoUrl,
+                LogoUrl = m.Organization.LogoBytes != null ? "/api/v1/branding/logo" : null,
                 PrimaryColor = m.Organization.PrimaryColor
             })
             .FirstOrDefaultAsync(ct);
@@ -77,6 +77,8 @@ public sealed class OrganizationsController : ControllerBase
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
         if (request.Name.Trim().Length < 2)
             return BadRequest(new { error = "Organization name must contain at least two non-space characters." });
+        if (!string.IsNullOrWhiteSpace(request.LogoUrl))
+            return BadRequest(new { error = "An external logo URL is not accepted; upload the logo with POST /api/v1/branding/logo." });
 
         if (request.ParentOrganizationId.HasValue)
         {
@@ -92,7 +94,7 @@ public sealed class OrganizationsController : ControllerBase
             CreatedByUserId = userId.Value,
             ParentOrganizationId = request.ParentOrganizationId,
             BrandName = NormalizeOptional(request.BrandName),
-            LogoUrl = NormalizeOptional(request.LogoUrl),
+            LogoUrl = null, // the logo is an asset stored by the server, never an external URL
             PrimaryColor = NormalizeColor(request.PrimaryColor)
         };
         organization.Memberships.Add(new OrganizationMembership

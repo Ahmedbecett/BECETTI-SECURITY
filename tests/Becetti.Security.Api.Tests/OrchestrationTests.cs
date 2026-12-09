@@ -60,6 +60,10 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
         return await client.SendAsync(request);
     }
 
+    private static string QueryValue(string url, string name) => url[(url.IndexOf('?') + 1)..].Split('&')
+        .Select(pair => pair.Split('=', 2))
+        .ToDictionary(p => Uri.UnescapeDataString(p[0]), p => Uri.UnescapeDataString(p[1]))[name];
+
     private static async Task<JsonElement> ReadAsync(HttpClient client, string url, string token)
     {
         using var response = await UserAsync(client, HttpMethod.Get, url, token);
@@ -163,9 +167,13 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
             new { name = "Bad", order = 0, kind = "Winget", packageIds = new[] { "Mozilla.Firefox; calc.exe" } });
         Assert.Equal(HttpStatusCode.BadRequest, badPackage.StatusCode);
 
-        // A window whose time zone this server cannot resolve is closed, never open.
-        using var windowResponse = await UserAsync(client, HttpMethod.Post, "/api/v1/maintenance-windows", tenant.Token,
+        // A time zone this server cannot resolve is refused when the window is created.
+        using var unknownZone = await UserAsync(client, HttpMethod.Post, "/api/v1/maintenance-windows", tenant.Token,
             new { name = "Unknown zone", daysMask = 127, startTime = "00:00:00", endTime = "23:59:59", timeZoneId = "Nowhere/Unknown", active = true });
+        Assert.Equal(HttpStatusCode.BadRequest, unknownZone.StatusCode);
+
+        using var windowResponse = await UserAsync(client, HttpMethod.Post, "/api/v1/maintenance-windows", tenant.Token,
+            new { name = "Always", daysMask = 127, startTime = "00:00:00", endTime = "23:59:59", timeZoneId = "UTC", active = true });
         Assert.Equal(HttpStatusCode.OK, windowResponse.StatusCode);
         var windowId = (await windowResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
 
@@ -181,6 +189,15 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
 
         using var activatedGated = await UserAsync(client, HttpMethod.Post, $"/api/v1/patch-rings/{gatedId}/activate", tenant.Token);
         Assert.Equal("Active", (await activatedGated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
+
+        // A window whose time zone this server can no longer resolve is closed, never open.
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var window = await db.MaintenanceWindows.SingleAsync(w => w.Id == windowId);
+            window.TimeZoneId = "Nowhere/Unknown";
+            await db.SaveChangesAsync();
+        }
 
         using var closed = await UserAsync(client, HttpMethod.Post, $"/api/v1/patch-rings/{gatedId}/dispatch", tenant.Token, new { confirm = true });
         Assert.Equal(HttpStatusCode.Conflict, closed.StatusCode);
@@ -653,6 +670,62 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
         Assert.Contains(_factory.CloudHandler.Requests, r => r.Headers["Authorization"].Contains("/us-east-1/iam/aws4_request"));
     }
 
+    [Fact]
+    public async Task M365Connection_ReadsGraphFindings_AndNamesWhatIsNotReadable()
+    {
+        using var client = _factory.CreateClient();
+        var tenant = await RegisterAsync(client);
+        var tenantId = Guid.NewGuid();
+
+        _factory.CloudHandler.Clear();
+        _factory.CloudHandler.Responder = request =>
+        {
+            if (request.Method == "POST" && request.Uri == $"https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token")
+                return Json(HttpStatusCode.OK, """{"token_type":"Bearer","expires_in":3599,"access_token":"graph-token"}""");
+            if (request.Uri == "https://graph.microsoft.com/v1.0/organization")
+                return Json(HttpStatusCode.OK, """{"value":[{"id":"11111111-1111-1111-1111-111111111111","verifiedDomains":[{"name":"contoso.test","isDefault":true},{"name":"contoso.example","isDefault":false}]}]}""");
+            if (request.Uri == "https://graph.microsoft.com/v1.0/policies/identitySecurityDefaultsEnforcementPolicy")
+                return Json(HttpStatusCode.OK, """{"id":"securityDefaults","isEnabled":false}""");
+            if (request.Uri.StartsWith("https://graph.microsoft.com/v1.0/reports/authenticationMethods/userRegistrationDetails"))
+                return Json(HttpStatusCode.OK, """{"value":[{"isMfaRegistered":true},{"isMfaRegistered":false},{"isMfaRegistered":true}]}""");
+            if (request.Uri.StartsWith("https://graph.microsoft.com/v1.0/auditLogs/signIns"))
+                return Json(HttpStatusCode.Forbidden, """{"error":{"code":"Authorization_RequestDenied","message":"Insufficient privileges."}}""");
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        };
+
+        using var created = await UserAsync(client, HttpMethod.Post, "/api/v1/cloud-connections", tenant.Token,
+            new
+            {
+                provider = "Microsoft365",
+                displayName = "Contoso",
+                scope = tenantId.ToString(),
+                secret = "client-id:client-secret",
+                secretKind = "Client secret",
+                enabled = true
+            });
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var connectionId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        using var checkedResponse = await UserAsync(client, HttpMethod.Post, $"/api/v1/cloud-connections/{connectionId}/check", tenant.Token);
+        Assert.Equal(HttpStatusCode.OK, checkedResponse.StatusCode);
+        var connection = await checkedResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var findings = connection.GetProperty("findings");
+        Assert.Equal("Partial", connection.GetProperty("lastStatus").GetString()); // the audit log is not readable
+        Assert.Equal("Pass", FindStatus(findings, "m365-verified-domains"));
+        Assert.Equal("Fail", FindStatus(findings, "m365-security-defaults"));
+        Assert.Equal("Fail", FindStatus(findings, "m365-mfa-registration"));
+        Assert.Equal("Unknown", FindStatus(findings, "m365-audit-log"));
+
+        // The token request carried the client credentials; every Graph call carried the token.
+        var tokenRequest = Assert.Single(_factory.CloudHandler.Requests.Where(r => r.Method == "POST"));
+        Assert.Contains("grant_type=client_credentials", tokenRequest.Body);
+        Assert.Contains("client_id=client-id", tokenRequest.Body);
+        Assert.Contains("client_secret=client-secret", tokenRequest.Body);
+        Assert.Contains("scope=https%3A%2F%2Fgraph.microsoft.com%2F.default", tokenRequest.Body);
+        Assert.All(_factory.CloudHandler.Requests.Where(r => r.Method == "GET"),
+            request => Assert.Equal("Bearer graph-token", request.Headers["Authorization"]));
+    }
+
     // ------------------------------- single sign-on -------------------------------
 
     [Fact]
@@ -771,6 +844,7 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
 
         var third = await client.GetFromJsonAsync<JsonElement>(
             $"/api/v1/auth/sso/start?organizationId={tenant.OrganizationId}&redirectUri={Uri.EscapeDataString(redirectUri)}");
+        expectedNonce = QueryValue(third.GetProperty("authorizeUrl").GetString()!, "nonce");
         tokenNonce = null;
         tokenEmail = "mallory@other.test";
         using var wrongDomain = await client.PostAsJsonAsync("/api/v1/auth/sso/callback",

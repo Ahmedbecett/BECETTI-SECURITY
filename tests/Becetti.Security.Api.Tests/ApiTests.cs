@@ -61,19 +61,28 @@ public sealed class ApiTests : IClassFixture<BecettiApiFactory>
         var updateBranding = await client.PutAsJsonAsync($"/api/v1/organizations/{parentId}/branding", new
         {
             brandName = "Northwind Security",
-            logoUrl = "https://assets.example.test/northwind.svg",
             primaryColor = "#12abEF"
         });
         Assert.Equal(HttpStatusCode.NoContent, updateBranding.StatusCode);
         var parent = await client.GetFromJsonAsync<JsonElement>($"/api/v1/organizations/{parentId}");
         Assert.Equal("Northwind Security", parent.GetProperty("brandName").GetString());
+        Assert.Equal("#12ABEF", parent.GetProperty("primaryColor").GetString());
+        Assert.Equal(JsonValueKind.Null, parent.GetProperty("logoUrl").ValueKind);
+
+        // The logo is an asset stored by the server; a tenant cannot point at a third party.
+        var externalLogo = await client.PutAsJsonAsync($"/api/v1/organizations/{parentId}/branding", new
+        {
+            brandName = "Northwind Security",
+            logoUrl = "https://assets.example.test/northwind.svg",
+            primaryColor = "#12abEF"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, externalLogo.StatusCode);
 
         var childResponse = await client.PostAsJsonAsync("/api/v1/organizations", new
         {
             name = "Customer One",
             parentOrganizationId = parentId,
             brandName = "Northwind Security",
-            logoUrl = "https://assets.example.test/logo.png",
             primaryColor = "#12abEF"
         });
         Assert.Equal(HttpStatusCode.Created, childResponse.StatusCode);

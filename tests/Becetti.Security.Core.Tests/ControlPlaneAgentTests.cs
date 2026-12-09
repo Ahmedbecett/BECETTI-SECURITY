@@ -785,7 +785,7 @@ public sealed class ControlPlaneAgentTests
     // ------------------------------- signed plugins and branding -------------------------------
 
     /// <summary>Stands in for the native YARA engine: records imports and removals, nothing else.</summary>
-    private sealed class YaraProxy : DispatchProxy
+    private class YaraProxy : DispatchProxy
     {
         public List<string> Imported { get; } = new();
         public List<string> Removed { get; } = new();

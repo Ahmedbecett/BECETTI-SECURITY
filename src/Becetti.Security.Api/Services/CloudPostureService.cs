@@ -383,8 +383,10 @@ public sealed class CloudPostureService
         var (s3Status, s3Body) = await AwsGetAsync(client, "s3.amazonaws.com", "s3", "publicAccessBlock=", accessKeyId, secretAccessKey, ct);
         if (s3Status == HttpStatusCode.OK)
         {
-            var configuration = Child(XDocument.Parse(s3Body).Root, "PublicAccessBlockConfiguration");
+            // The configuration is the document element itself.
+            var configuration = XDocument.Parse(s3Body).Root;
             var allBlocked = configuration is not null &&
+                             configuration.Name.LocalName == "PublicAccessBlockConfiguration" &&
                              configuration.Elements().Any() &&
                              configuration.Elements().All(e => e.Value == "true");
             findings.Add(allBlocked
@@ -414,7 +416,7 @@ public sealed class CloudPostureService
             var withoutMfa = 0;
             foreach (var user in users.Take(20))
             {
-                var name = user.Element("UserName")?.Value;
+                var name = Child(user, "UserName")?.Value; // namespaced like every IAM answer
                 if (string.IsNullOrEmpty(name)) continue;
                 var (mfaStatus, mfaBody) = await AwsGetAsync(client, "iam.amazonaws.com", "iam",
                     $"Action=ListMFADevices&UserName={Uri.EscapeDataString(name)}&Version=2010-05-08", accessKeyId, secretAccessKey, ct);
