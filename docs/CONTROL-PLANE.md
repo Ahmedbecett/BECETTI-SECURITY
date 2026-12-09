@@ -211,7 +211,7 @@ it as a startup script with the token supplied by a preference or environment va
   command line), an optional device group and an optional maintenance window. `Draft -> Active`
   needs a second administrator (or the owner); any edit returns the ring to `Draft`. Dispatch
   requires `confirm=true`, an `Active` ring and an open window (a window whose time zone the
-  server cannot resolve counts as closed). Each device/package gets at most three attempts.
+  server cannot resolve is refused when it is created, and counts as closed at dispatch). Each device/package gets at most three attempts.
   App-version rings (`Kind = Agent`) are refused: nothing on the endpoint can report an outcome
   across the restart an MSIX update causes.
 * **Endpoint**: `InstallPatch` upgrades one identifier through the local package manager with a
@@ -301,7 +301,7 @@ uploads and browser or AI-site destinations are not inspected or blocked.
   retention; then patch rings (validation, second-person activation, maintenance window,
   attempt limit, signed commands, results), scripts (scanner, approval per version, hash-pinned
   fetch, emergency stop), evidence (chain, signature, exports, tamper detection, schedules),
-  cloud posture for GitHub and AWS, the OIDC flow with PKCE and ID-token validation, TOTP,
+  cloud posture for Microsoft 365, AWS and GitHub, the OIDC flow with PKCE and ID-token validation, TOTP,
   recovery codes, lockout, password reset, e-mail verification, the DLP policy, the plugin
   catalog and branding. The only things replaced are the outbound HTTP transports (cloud
   providers, identity provider) and the account e-mail sender.
