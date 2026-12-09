@@ -22,19 +22,22 @@ public sealed class AuthController : ControllerBase
     private readonly PasswordService _passwords;
     private readonly IConfiguration _configuration;
     private readonly AccountSecurityService _security;
+    private readonly SamlService _saml;
 
     public AuthController(
         AppDbContext db,
         TokenService tokens,
         PasswordService passwords,
         IConfiguration configuration,
-        AccountSecurityService security)
+        AccountSecurityService security,
+        SamlService saml)
     {
         _db = db;
         _tokens = tokens;
         _passwords = passwords;
         _configuration = configuration;
         _security = security;
+        _saml = saml;
     }
 
     [HttpPost("register")]
@@ -113,9 +116,10 @@ public sealed class AuthController : ControllerBase
         }
 
         // An organization that requires single sign-on cannot be entered with a password - but only
-        // when the server actually has an identity provider configured.
-        var ssoConfigured = !string.IsNullOrWhiteSpace(_configuration["Sso:Authority"]) &&
-                            !string.IsNullOrWhiteSpace(_configuration["Sso:ClientId"]);
+        // when the server actually has an identity provider configured (OpenID Connect or SAML).
+        var ssoConfigured = (!string.IsNullOrWhiteSpace(_configuration["Sso:Authority"]) &&
+                             !string.IsNullOrWhiteSpace(_configuration["Sso:ClientId"])) ||
+                            _saml.IsConfigured;
         if (ssoConfigured && await _db.OrganizationMemberships.AnyAsync(m => m.UserId == user.Id && m.Organization.SsoRequired, ct))
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "This organization requires single sign-on." });
 

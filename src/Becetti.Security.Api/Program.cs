@@ -86,6 +86,7 @@ builder.Services.AddHttpClient("sso", client =>
 });
 builder.Services.AddSingleton<SsoDiscoveryCache>();
 builder.Services.AddScoped<SsoService>();
+builder.Services.AddScoped<SamlService>();
 builder.Services.AddScoped<AccountSecurityService>();
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 

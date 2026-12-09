@@ -8,8 +8,8 @@ namespace Becetti.Security.Api.Controllers;
 
 /// <summary>
 /// Prometheus scrape endpoint. It is disabled until a scrape key is configured
-/// (<c>Metrics:ApiKey</c>, sent as the X-Metrics-Key header), so a deployment never exposes
-/// operational data by accident.
+/// (<c>Metrics:ApiKey</c>, sent as the X-Metrics-Key header or as a bearer token), so a
+/// deployment never exposes operational data by accident.
 /// </summary>
 [ApiController]
 [Route("metrics")]
@@ -35,6 +35,13 @@ public sealed class MetricsController : ControllerBase
             return NotFound();
 
         var presented = Request.Headers["X-Metrics-Key"].ToString();
+        if (string.IsNullOrEmpty(presented))
+        {
+            // Prometheus sends its scrape credential as a bearer token (authorization.credentials).
+            var authorization = Request.Headers.Authorization.ToString();
+            if (authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                presented = authorization["Bearer ".Length..].Trim();
+        }
         var expectedBytes = Encoding.UTF8.GetBytes(expected);
         var presentedBytes = Encoding.UTF8.GetBytes(presented);
         if (presentedBytes.Length != expectedBytes.Length ||

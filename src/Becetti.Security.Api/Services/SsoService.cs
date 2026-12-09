@@ -298,6 +298,18 @@ public sealed class SsoService
         if (string.IsNullOrWhiteSpace(subject) || string.IsNullOrWhiteSpace(email))
             return new SsoLoginResult { StatusCode = StatusCodes.Status403Forbidden, Error = "The identity provider did not return a subject and an e-mail address." };
 
+        return await SignInExternalAsync(ProviderName, subject, email, organizationId,
+            string.Equals(_configuration["Sso:AutoProvision"], "true", StringComparison.OrdinalIgnoreCase), remoteIp, ct);
+    }
+
+    /// <summary>
+    /// Links a verified external identity (OpenID Connect or SAML) to a user in the organization
+    /// and issues this API's own tokens. The caller must have verified the provider's assertion
+    /// first: nothing here checks a signature, only the organization's own rules.
+    /// </summary>
+    public async Task<SsoLoginResult> SignInExternalAsync(
+        string provider, string subject, string email, Guid organizationId, bool autoProvision, string? remoteIp, CancellationToken ct)
+    {
         var organization = await _db.Organizations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == organizationId, ct);
         if (organization is null)
             return new SsoLoginResult { StatusCode = StatusCodes.Status404NotFound, Error = "Organization not found." };
@@ -310,7 +322,7 @@ public sealed class SsoService
             };
 
         var identity = await _db.ExternalIdentities
-            .FirstOrDefaultAsync(i => i.Provider == ProviderName && i.Subject == subject, ct);
+            .FirstOrDefaultAsync(i => i.Provider == provider && i.Subject == subject, ct);
         User? user = identity is null
             ? null
             : await _db.Users.FirstOrDefaultAsync(u => u.Id == identity.UserId, ct);
@@ -320,7 +332,7 @@ public sealed class SsoService
             user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
             if (user is null)
             {
-                if (!string.Equals(_configuration["Sso:AutoProvision"], "true", StringComparison.OrdinalIgnoreCase))
+                if (!autoProvision)
                     return new SsoLoginResult
                     {
                         StatusCode = StatusCodes.Status403Forbidden,
@@ -353,7 +365,7 @@ public sealed class SsoService
                 identity = new ExternalIdentity
                 {
                     UserId = user.Id,
-                    Provider = ProviderName,
+                    Provider = provider,
                     Subject = subject,
                     Email = email
                 };
@@ -391,7 +403,7 @@ public sealed class SsoService
             UserId = user.Id,
             OrganizationId = organizationId,
             Action = "auth.sso.login",
-            Detail = $"Signed in through {ProviderName} as {email}",
+            Detail = $"Signed in through {provider} as {email}",
             IpAddress = remoteIp
         });
         await _db.SaveChangesAsync(ct);

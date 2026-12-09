@@ -19,11 +19,53 @@ public sealed class SsoController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly SsoService _sso;
+    private readonly SamlService _saml;
 
-    public SsoController(AppDbContext db, SsoService sso)
+    public SsoController(AppDbContext db, SsoService sso, SamlService saml)
     {
         _db = db;
         _sso = sso;
+        _saml = saml;
+    }
+
+    /// <summary>
+    /// The organizations that require single sign-on for an e-mail address, so a sign-in page can
+    /// offer the right identity provider. Only names are returned - no members, no settings - and
+    /// only organizations that have switched single sign-on on.
+    /// </summary>
+    [HttpGet("discover")]
+    public async Task<ActionResult<SsoDiscoverResponse>> Discover([FromQuery] string? email, CancellationToken ct)
+    {
+        var address = (email ?? string.Empty).Trim().ToLowerInvariant();
+        var at = address.LastIndexOf('@');
+        if (address.Length is < 3 or > 256 || at <= 0 || at == address.Length - 1)
+            return BadRequest(new { error = "A valid e-mail address is required." });
+
+        var openIdConnect = _sso.IsConfigured;
+        var saml = _saml.IsConfigured;
+        if (!openIdConnect && !saml)
+            return new SsoDiscoverResponse();
+
+        var candidates = await _db.Organizations.AsNoTracking()
+            .Where(o => o.SsoRequired)
+            .OrderBy(o => o.Name)
+            .Take(100)
+            .ToListAsync(ct);
+
+        return new SsoDiscoverResponse
+        {
+            Organizations = candidates
+                .Where(o => SsoService.IsDomainAllowed(o.AllowedEmailDomains, address))
+                .Take(10)
+                .Select(o => new SsoDiscoverOrganization
+                {
+                    OrganizationId = o.Id,
+                    Name = o.Name,
+                    OpenIdConnect = openIdConnect,
+                    Saml = saml
+                })
+                .ToList()
+        };
     }
 
     /// <summary>Whether an organization uses single sign-on (no secrets are returned).</summary>

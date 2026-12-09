@@ -1,0 +1,98 @@
+# Alerting and recording rules for the BECETTI SECURITY control plane.
+#
+# Every expression uses only the metrics GET /metrics exports (see Services/MetricsRegistry.cs).
+# "Request success ratio" counts 5xx answers as failures; it is an operational indicator, not a
+# contractual uptime figure.
+groups:
+  - name: becetti-availability
+    interval: 30s
+    rules:
+      - record: becetti:api_request_success_ratio:5m
+        expr: 1 - (sum(rate(becetti_api_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(becetti_api_requests_total[5m])), 0.000001))
+      - record: becetti:api_request_success_ratio:30d
+        expr: 1 - (sum(rate(becetti_api_requests_total{status=~"5.."}[30d])) / clamp_min(sum(rate(becetti_api_requests_total[30d])), 0.000001))
+      - record: becetti:api_request_duration_seconds:mean5m
+        expr: sum by (route) (rate(becetti_api_request_duration_seconds_sum[5m])) / clamp_min(sum by (route) (rate(becetti_api_request_duration_seconds_count[5m])), 0.000001)
+
+      - alert: BecettiApiDown
+        expr: up{job="becetti-control-plane"} == 0 or absent(becetti_up)
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The control plane does not answer scrapes."
+          description: "No /metrics answer for 5 minutes. Check the API process and its reverse proxy."
+
+      - alert: BecettiApiErrorBudgetBurn
+        expr: becetti:api_request_success_ratio:5m < 0.995
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "More than 0.5% of API requests failed in the last 5 minutes."
+          description: "The 30-day request success ratio is {{ $value | humanizePercentage }}."
+
+      - alert: BecettiApiSlowRoute
+        expr: becetti:api_request_duration_seconds:mean5m > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "An API route averages more than one second."
+          description: "Route {{ $labels.route }} answers in {{ $value | printf \"%.2f\" }} s on average."
+
+  - name: becetti-fleet
+    interval: 30s
+    rules:
+      - alert: BecettiFleetMostlyOffline
+        expr: sum(becetti_devices{state="offline"}) / clamp_min(sum(becetti_devices), 1) > 0.2
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 20% of enrolled endpoints have not checked in for 15 minutes."
+
+      - alert: BecettiHeartbeatsStopped
+        expr: sum(becetti_devices) > 0 and sum(rate(becetti_agent_heartbeats_total[15m])) == 0
+        for: 30m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Endpoints are enrolled but no heartbeat has arrived for 30 minutes."
+
+      - alert: BecettiCriticalAlertsOpen
+        expr: sum(becetti_alerts_open{severity="Critical"}) > 0
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical alerts have stayed open for 15 minutes."
+
+      - alert: BecettiCommandsBacklog
+        expr: sum(becetti_commands_pending) > 25
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 25 signed commands are waiting for delivery."
+
+  - name: becetti-business
+    interval: 60s
+    rules:
+      - alert: BecettiSeatsNearlyExhausted
+        expr: becetti_subscription_seats > 0 and becetti_subscription_seats_used / becetti_subscription_seats > 0.95
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "An organization uses more than 95% of its seats."
+          description: "Organization {{ $labels.organization }}."
+
+      - alert: BecettiSubscriptionSuspended
+        expr: becetti_subscription_active == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A subscription is suspended (past due or cancelled); its endpoints cannot authenticate."
+          description: "Organization {{ $labels.organization }}, status {{ $labels.status }}."

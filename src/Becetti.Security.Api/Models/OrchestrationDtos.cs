@@ -358,6 +358,18 @@ public sealed class CloudConnectionResponse
 
 // ------------------------------- Single sign-on -------------------------------
 
+public sealed class SamlStartResponse
+{
+    public string RedirectUrl { get; set; } = string.Empty;
+    public string RelayState { get; set; } = string.Empty;
+}
+
+public sealed class SamlRedeemRequest
+{
+    [Required, MaxLength(128)]
+    public string Ticket { get; set; } = string.Empty;
+}
+
 public sealed class SsoStartResponse
 {
     public string AuthorizeUrl { get; set; } = string.Empty;
@@ -371,6 +383,19 @@ public sealed class SsoCallbackRequest
 
     [Required, MaxLength(128)]
     public string State { get; set; } = string.Empty;
+}
+
+public sealed class SsoDiscoverResponse
+{
+    public List<SsoDiscoverOrganization> Organizations { get; set; } = new();
+}
+
+public sealed class SsoDiscoverOrganization
+{
+    public Guid OrganizationId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public bool OpenIdConnect { get; set; }
+    public bool Saml { get; set; }
 }
 
 public sealed class SsoStatusResponse

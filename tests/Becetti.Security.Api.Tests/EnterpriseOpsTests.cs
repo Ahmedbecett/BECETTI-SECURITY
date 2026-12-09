@@ -486,6 +486,14 @@ public sealed class EnterpriseOpsTests : IClassFixture<BecettiApiFactoryWithBill
             return text;
         }
 
+        // A scrape with the key as a bearer token (what Prometheus sends) is accepted as well.
+        using (var bearer = new HttpRequestMessage(HttpMethod.Get, "/metrics"))
+        {
+            bearer.Headers.Authorization = new AuthenticationHeaderValue("Bearer", BecettiApiFactoryWithBilling.MetricsKey);
+            using var accepted = await client.SendAsync(bearer);
+            Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        }
+
         // The refused attempts are counted under the route template, never under the raw path.
         var text = await ScrapeUntilAsync("becetti_api_requests_total{method=\"GET\",route=\"metrics\",status=\"401\"} 2");
         Assert.Contains("# TYPE becetti_api_requests_total counter", text);

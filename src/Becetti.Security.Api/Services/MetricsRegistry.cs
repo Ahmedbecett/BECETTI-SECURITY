@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
@@ -23,6 +24,8 @@ public sealed class MetricsRegistry
     private static readonly string BuildVersion =
         typeof(MetricsRegistry).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?.Split('+')[0] ?? "unknown";
+
+    private static readonly double ProcessStartSeconds = ReadProcessStartSeconds();
 
     private readonly ConcurrentDictionary<(string Name, string Labels), long> _counters = new();
     private readonly ConcurrentDictionary<string, (double Sum, long Count)> _durations = new();
@@ -111,6 +114,16 @@ public sealed class MetricsRegistry
             commands.Select(c => ($"{{organization=\"{c.OrganizationId}\"}}", (double)c.Count))
                 .OrderBy(s => s.Item1, StringComparer.Ordinal));
 
+        var seatsUsed = await db.Devices.AsNoTracking()
+            .Where(d => d.Enrolled)
+            .GroupBy(d => d.OrganizationId)
+            .Select(g => new { OrganizationId = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+        Write(builder, "becetti_subscription_seats_used", "gauge",
+            "Enrolled endpoints per organization (the seats in use).",
+            seatsUsed.Select(u => ($"{{organization=\"{u.OrganizationId}\"}}", (double)u.Count))
+                .OrderBy(s => s.Item1, StringComparer.Ordinal));
+
         var subscriptions = await db.Subscriptions.AsNoTracking()
             .Select(s => new { s.OrganizationId, s.Status, s.Seats })
             .ToListAsync(ct);
@@ -125,6 +138,11 @@ public sealed class MetricsRegistry
 
         Write(builder, "becetti_build_info", "gauge", "Build information.",
             new[] { ($"{{version=\"{Escape(BuildVersion)}\"}}", 1d) });
+
+        // Process-level gauges for availability monitoring. No labels: one process, one sample.
+        Write(builder, "becetti_up", "gauge", "1 while the API process answers a scrape.", new[] { ("", 1d) });
+        Write(builder, "becetti_process_start_time_seconds", "gauge",
+            "Start time of the API process, in seconds since the Unix epoch.", new[] { ("", ProcessStartSeconds) });
 
         return builder.ToString();
     }
@@ -141,6 +159,22 @@ public sealed class MetricsRegistry
         builder.Append("# TYPE ").Append(name).Append(' ').Append(type).Append('\n');
         foreach (var (labels, value) in samples)
             builder.Append(name).Append(labels).Append(' ').Append(Number(value)).Append('\n');
+    }
+
+    /// <summary>
+    /// The process start time, read once. A host that refuses to report it answers with "now",
+    /// which is wrong by the process age but never stops the endpoint from serving metrics.
+    /// </summary>
+    private static double ReadProcessStartSeconds()
+    {
+        try
+        {
+            return new DateTimeOffset(Process.GetCurrentProcess().StartTime.ToUniversalTime()).ToUnixTimeSeconds();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception)
+        {
+            return DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        }
     }
 
     private static string Number(double value) =>

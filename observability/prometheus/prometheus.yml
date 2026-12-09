@@ -1,0 +1,22 @@
+# Prometheus scrape configuration for the BECETTI SECURITY control plane.
+#
+# The API exposes GET /metrics only when Metrics:ApiKey is set on the server. Prometheus sends
+# that key as a bearer token (authorization.credentials); the same key also works in the
+# X-Metrics-Key header. The key is read from a file, never from this repository.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: becetti-control-plane
+    metrics_path: /metrics
+    scheme: https
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/becetti-metrics-key
+    static_configs:
+      # Replace with the public address of the API (for a local run: host.docker.internal:5080).
+      - targets: ["api.example.test"]

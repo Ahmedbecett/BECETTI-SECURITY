@@ -1,0 +1,30 @@
+# Local Prometheus + Grafana for the control plane. Nothing here is part of the product.
+#
+#   1. Put the server's Metrics:ApiKey into observability/secrets/becetti-metrics-key (one line).
+#   2. Point prometheus/prometheus.yml at the API (targets).
+#   3. docker compose -f observability/docker-compose.yml up -d
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./secrets/becetti-metrics-key:/etc/prometheus/becetti-metrics-key:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
