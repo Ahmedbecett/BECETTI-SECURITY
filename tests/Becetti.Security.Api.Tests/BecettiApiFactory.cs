@@ -1,12 +1,56 @@
+using System.Net;
 using Becetti.Security.Api.Data;
+using Becetti.Security.Api.Services;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace Becetti.Security.Api.Tests;
+
+/// <summary>
+/// Captures every request the connector service sends and answers with a configurable status.
+/// Nothing in the test suite talks to a real SIEM, webhook site or syslog collector.
+/// </summary>
+public sealed class RecordingHandler : HttpMessageHandler
+{
+    private readonly List<CapturedRequest> _requests = new();
+
+    public Func<CapturedRequest, HttpResponseMessage> Responder { get; set; } =
+        _ => new HttpResponseMessage(HttpStatusCode.OK);
+
+    public IReadOnlyList<CapturedRequest> Requests
+    {
+        get
+        {
+            lock (_requests)
+                return _requests.ToList();
+        }
+    }
+
+    public void Clear()
+    {
+        lock (_requests)
+            _requests.Clear();
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+        var headers = request.Headers.ToDictionary(h => h.Key, h => string.Join(", ", h.Value), StringComparer.OrdinalIgnoreCase);
+        var captured = new CapturedRequest(request.Method.Method, request.RequestUri?.ToString() ?? string.Empty, headers, body);
+
+        lock (_requests)
+            _requests.Add(captured);
+
+        return Responder(captured);
+    }
+}
+
+public sealed record CapturedRequest(string Method, string Uri, IReadOnlyDictionary<string, string> Headers, string Body);
 
 /// <summary>
 /// Integration-test host: swaps PostgreSQL for a shared in-memory SQLite
@@ -19,6 +63,17 @@ public sealed class BecettiApiFactory : WebApplicationFactory<Program>, IDisposa
     // Test signing key, shared by every reader of Jwt:SigningKey below (env var,
     // ConfigureAppConfiguration and the assertion that both ended up in sync).
     private const string TestSigningKey = "test-signing-key-that-is-long-enough-1234567890";
+
+    // Throw-away ECDSA P-256 key pair generated for this test suite only. It signs remote
+    // commands inside the test host; it protects nothing and is not used anywhere else.
+    private const string TestCommandSigningKey =
+        "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg8KOuLWTozyUQoNwpU2hzSPctYxN+jLHbeqWNyyenmU+hRANCAAQJGLly9rLa1Qt+ddjk5nmVnEJKMk4hrxVDhkruN/8heGFUZkyBGidGXePZOlASl+iw9RacBMg9rN3CcPbc0BDI";
+
+    // 32 bytes ("test-master-key-32-bytes-long!!!") - encrypts connector secrets in the test host.
+    private const string TestMasterKey = "dGVzdC1tYXN0ZXIta2V5LTMyLWJ5dGVzLWxvbmchISE=";
+
+    /// <summary>Every HTTP request the connector service made during the test.</summary>
+    public RecordingHandler ConnectorHandler { get; } = new();
 
     public BecettiApiFactory()
     {
@@ -42,6 +97,14 @@ public sealed class BecettiApiFactory : WebApplicationFactory<Program>, IDisposa
         Environment.SetEnvironmentVariable("Jwt__Issuer", "becetti-security-api");
         Environment.SetEnvironmentVariable("Jwt__Audience", "becetti-security-app");
         Environment.SetEnvironmentVariable("VirusTotal__ApiKey", string.Empty);
+        Environment.SetEnvironmentVariable("CommandSigning__Pkcs8PrivateKeyBase64", TestCommandSigningKey);
+        Environment.SetEnvironmentVariable("MasterKey__Base64", TestMasterKey);
+        // The whole suite shares one client IP, so the production per-minute limits would
+        // otherwise reject the later tests with 429 for no reason other than test ordering.
+        Environment.SetEnvironmentVariable("RateLimits__AuthPerMinute", "1000000");
+        Environment.SetEnvironmentVariable("RateLimits__ApiPerMinute", "1000000");
+        Environment.SetEnvironmentVariable("RateLimits__AgentPerMinute", "1000000");
+        Environment.SetEnvironmentVariable("RateLimits__EnrollPerMinute", "1000000");
     }
 
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
@@ -56,7 +119,13 @@ public sealed class BecettiApiFactory : WebApplicationFactory<Program>, IDisposa
                 ["Jwt:SigningKey"] = TestSigningKey,
                 ["Jwt:Issuer"] = "becetti-security-api",
                 ["Jwt:Audience"] = "becetti-security-app",
-                ["VirusTotal:ApiKey"] = string.Empty
+                ["VirusTotal:ApiKey"] = string.Empty,
+                ["CommandSigning:Pkcs8PrivateKeyBase64"] = TestCommandSigningKey,
+                ["MasterKey:Base64"] = TestMasterKey,
+                ["RateLimits:AuthPerMinute"] = "1000000",
+                ["RateLimits:ApiPerMinute"] = "1000000",
+                ["RateLimits:AgentPerMinute"] = "1000000",
+                ["RateLimits:EnrollPerMinute"] = "1000000"
             });
         });
 
@@ -78,6 +147,15 @@ public sealed class BecettiApiFactory : WebApplicationFactory<Program>, IDisposa
             {
                 options.UseSqlite(_connection);
             });
+
+            // Background workers are driven explicitly by the tests (ProcessPendingAsync,
+            // RunOnceAsync) so that nothing happens on a timer while a test is asserting.
+            services.RemoveAll<IHostedService>();
+
+            // Outbound connectors deliver through this handler instead of the network.
+            services.AddSingleton(ConnectorHandler);
+            services.AddHttpClient<ConnectorService>()
+                .ConfigurePrimaryHttpMessageHandler(provider => provider.GetRequiredService<RecordingHandler>());
         });
     }
 
