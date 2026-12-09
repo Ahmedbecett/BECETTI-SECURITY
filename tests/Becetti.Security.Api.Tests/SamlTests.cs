@@ -13,6 +13,7 @@ using Becetti.Security.Api.Data;
 using Becetti.Security.Api.Models;
 using Becetti.Security.Api.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -349,7 +350,8 @@ public sealed class SamlTests : IClassFixture<BecettiApiFactoryWithSaml>
     [Fact]
     public async Task Acs_VerifiesTheAssertion_SignsTheUserIn_AndTheTicketIsSingleUse()
     {
-        using var client = _factory.CreateClient();
+        // Assert the ACS redirect itself; the default test client follows redirects.
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var tenant = await RegisterAsync(client);
         using var idp = new TestIdentityProvider();
 
@@ -457,7 +459,8 @@ public sealed class SamlTests : IClassFixture<BecettiApiFactoryWithSaml>
     [Fact]
     public async Task Redeem_AppliesTheOrganizationsOwnRules_AndNeedsATicket()
     {
-        using var client = _factory.CreateClient();
+        // Assert the ACS redirect itself; the default test client follows redirects.
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var tenant = await RegisterAsync(client);
         using var idp = new TestIdentityProvider();
 

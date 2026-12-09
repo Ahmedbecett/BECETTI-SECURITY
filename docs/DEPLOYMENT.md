@@ -9,11 +9,15 @@
 | `packaging/msi/Package.wxs`, `scripts/New-BecettiAgentMsi.ps1` | `BecettiAgent.msi`: a per-machine MSI that carries the MSIX, the script and the enrollment tool and runs the script as SYSTEM. |
 | `scripts/Deploy-BecettiAgent.ps1 -DetectionScript` | Intune detection: prints text when the agent is installed (and whether it is enrolled). |
 
-**None of this has been run.** There is no Windows machine, .NET SDK or WiX in the environment
-this was written in, and CI is blocked at the account level (see
-[CI-WITHOUT-GITHUB-BILLING.md](CI-WITHOUT-GITHUB-BILLING.md)). The PowerShell, the WiX file and
-the C# were read back and syntax-checked only; the MSI build and a real install are the first
-things to try on a Windows machine.
+**Deployment is not production-ready:** the enrollment utility has been compiled by CI, but
+neither the MSI build nor installation, upgrade or removal have been exercised on Windows.
+
+**Security blocker on shared Windows machines:** the current machine-scoped DPAPI store and the
+installer's `Users` Modify ACL allow local users to access or replace the device credential. A
+local user with access to the file can decrypt it using machine-scope DPAPI and impersonate the
+endpoint; the optional entropy is not a secret. Do not deploy this design to shared or untrusted
+machines. A privileged Windows agent service with a restricted credential ACL and authenticated
+IPC is needed before treating machine-wide enrollment as production-ready.
 
 ## Silent install
 
@@ -23,7 +27,7 @@ things to try on a Windows machine.
     -CertificatePath .\packaging\output\BecettiTestCert.cer
 
 # Install on a target machine (elevated)
-msiexec /i BecettiAgent.msi /qn BECETTI_SERVER_URL=https://api.example BECETTI_ENROLLMENT_TOKEN=bse_... /l*v install.log
+msiexec /i BecettiAgent.msi /qn BECETTI_SERVER_URL=https://api.example BECETTI_ENROLLMENT_TOKEN=bse_...
 ```
 
 What happens on the target machine:
@@ -55,7 +59,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Deploy-BecettiAgent.ps
   the rollout (the console's Enrollment view), and revoke it afterwards.
 * `msiexec /l*v` writes every property, including the token, into the log. Do not keep verbose
   logs; use `/l*e` only while diagnosing, and delete the log.
-* The token is never written to the deployment log, and it is not stored on the target machine.
+* The token is passed on the command line and may be visible to local process inspection and deployment tooling. Treat logs and process access as sensitive; verify your deployment platform does not record it.
 
 ## Certificate trust
 

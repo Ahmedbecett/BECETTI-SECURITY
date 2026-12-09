@@ -2,24 +2,15 @@
 
 ## What is blocked
 
-Every GitHub Actions job of this repository is refused before its first step with:
-
-> The job was not started because recent account payments have failed or your spending limit needs
-> to be increased. Please check the 'Billing & plans' section in your settings
-
-This is an account-level hold, not a build or test failure: no step ran, so there is no log to
-read. It is not something the repository's code can fix, and it cannot be lifted from here (the
-billing API answers `403` for this token).
-
-Because of it, **nothing after commit `409a175` has been compiled or tested by CI** - not
-`45c74cb`, not `afd40b1`, not the app-update heartbeat (`7a114e3`), not the SAML sign-in, the
-metrics and the Grafana stack (`4149c87`). The last commit with a green run is `409a175`.
+During the private-repository billing block, GitHub refused jobs before their first step with a
+payment/spending-limit message. After the repository was made public, Actions started again.
+Public visibility is not a guaranteed remedy for an account-wide billing lock. See the actual
+workflow runs for current results; a successful package build does not imply all tests passed.
 
 ## Ways to get a verified build without paying GitHub
 
 None of these needs a payment to GitHub. What each one needs from you is written in the last
-column; none of the pipeline files below has been run - they were written and syntax-checked
-only.
+column; the alternative pipeline files below have only been syntax-checked, not run.
 
 | Route | What runs | What it needs from you |
 | --- | --- | --- |
@@ -28,8 +19,10 @@ only.
 | **3. GitLab CI** (free tier) | Core + API tests and the PostgreSQL migrations (Linux only) | A free GitLab account and the repository imported/mirrored from GitHub |
 | **4. Make this repository public** | The existing GitHub Actions workflows | Your decision: the source code and its history become public. Whether the account hold is lifted for public repositories could not be checked from here |
 
-A GitHub *self-hosted* runner is not a way around this: its jobs are still scheduled by GitHub
-Actions, so the same account hold applies.
+A GitHub *self-hosted* runner has no GitHub-hosted compute charge, but requires a machine you
+manage and workflow changes. It may avoid a hosted-runner quota limit; an account-level billing
+lock could still prevent scheduling, so this is not a guaranteed bypass. Do not run untrusted
+pull requests on a personal or privileged machine.
 
 ### 1. On your own Windows machine (no account at all)
 
