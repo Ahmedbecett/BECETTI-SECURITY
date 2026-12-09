@@ -261,7 +261,7 @@ public sealed class ControlPlaneTests : IClassFixture<BecettiApiFactory>
         var history = await ReadAsync(client, "/api/v1/commands", tenant.Token);
         Assert.Equal(1, history.GetArrayLength());
         Assert.Equal("Completed", history[0].GetProperty("status").GetString());
-        Assert.Contains("interfaces", history[0].Property("resultJson").GetString());
+        Assert.Contains("interfaces", history[0].GetProperty("resultJson").GetString());
 
         using var isolatedBeat = await DeviceAsync(client, HttpMethod.Post, "/api/v1/agent/heartbeat", deviceToken, new { });
         Assert.True((await isolatedBeat.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("isolated").GetBoolean());

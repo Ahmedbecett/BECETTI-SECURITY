@@ -1,0 +1,536 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Becetti.Security.Core.Models;
+using Becetti.Security.Core.Services;
+
+namespace Becetti.Security.Core.Tests;
+
+/// <summary>
+/// Endpoint side of the control plane: signature verification, command execution, policy
+/// application, telemetry buffering, the HTTP client and the agent cycle.
+/// </summary>
+public sealed class ControlPlaneAgentTests
+{
+    // Throw-away ECDSA P-256 key pair generated for this test suite only.
+    private const string PublicKey =
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAECRi5cvay2tULfnXY5OZ5lZxCSjJOIa8VQ4ZK7jf/IXhhVGZMgRonRl3j2TpQEpfosPUWnATIPazdwnD23NAQyA==";
+    private const string PrivateKey =
+        "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg8KOuLWTozyUQoNwpU2hzSPctYxN+jLHbeqWNyyenmU+hRANCAAQJGLly9rLa1Qt+ddjk5nmVnEJKMk4hrxVDhkruN/8heGFUZkyBGidGXePZOlASl+iw9RacBMg9rN3CcPbc0BDI";
+    private const string KeyId = "4f48527adb6b97a9";
+
+    // Signature produced by an independent implementation (Node.js crypto) over the payload below.
+    private const string ReferenceSignature =
+        "SfWnIzb/Hvfhh7/Puchz17J1E9pYcbK9ezVKoj3g++te2ZYk5zimZrw5yPjzwtLDQXbjW+L6a6m47janN8u/+g==";
+
+    private static AgentCommand ReferenceCommand() => new()
+    {
+        Id = Guid.Parse("11111111-1111-1111-1111-111111111111"),
+        OrganizationId = Guid.Parse("22222222-2222-2222-2222-222222222222"),
+        DeviceRecordId = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+        Type = "Isolate",
+        ParametersJson = "{\"reason\":\"test\"}",
+        CreatedAt = DateTimeOffset.FromUnixTimeMilliseconds(1794220800000),
+        ExpiresAt = DateTimeOffset.FromUnixTimeMilliseconds(1794221700000),
+        KeyId = KeyId,
+        Signature = ReferenceSignature
+    };
+
+    /// <summary>Signs a command with the test private key, exactly as the server would.</summary>
+    private static AgentCommand Signed(AgentCommand command)
+    {
+        using var ecdsa = ECDsa.Create();
+        ecdsa.ImportPkcs8PrivateKey(Convert.FromBase64String(PrivateKey), out _);
+        command.Signature = Convert.ToBase64String(ecdsa.SignData(
+            Encoding.UTF8.GetBytes(CommandSignatureVerifier.CanonicalPayload(command)), HashAlgorithmName.SHA256));
+        return command;
+    }
+
+    private sealed class FakeSettings : ISettingsService
+    {
+        public AppSettings Current { get; } = new();
+        public string DataDirectory { get; } = Path.GetTempPath();
+        public int Saves { get; private set; }
+        public Task LoadAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task SaveAsync(CancellationToken ct = default)
+        {
+            Saves++;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class RecordingActions : IAgentCommandActions
+    {
+        public List<string> Calls { get; } = new();
+        public Func<string, AgentActionOutcome>? Responder { get; set; }
+
+        private Task<AgentActionOutcome> Record(string name, string? parametersJson)
+        {
+            Calls.Add(name);
+            return Task.FromResult(Responder?.Invoke(name) ?? AgentActionOutcome.Ok(new { name }));
+        }
+
+        public Task<AgentActionOutcome> IsolateAsync(string? parametersJson, CancellationToken ct) => Record("Isolate", parametersJson);
+        public Task<AgentActionOutcome> ReleaseAsync(string? parametersJson, CancellationToken ct) => Record("Release", parametersJson);
+        public Task<AgentActionOutcome> ScanAsync(string? parametersJson, CancellationToken ct) => Record("Scan", parametersJson);
+        public Task<AgentActionOutcome> CollectEvidenceAsync(string? parametersJson, CancellationToken ct) => Record("CollectEvidence", parametersJson);
+        public Task<AgentActionOutcome> QuarantineAsync(string? parametersJson, CancellationToken ct) => Record("Quarantine", parametersJson);
+        public Task<AgentActionOutcome> RefreshPolicyAsync(string? parametersJson, CancellationToken ct) => Record("RefreshPolicy", parametersJson);
+    }
+
+    private sealed class StubHandler : HttpMessageHandler
+    {
+        private readonly Func<HttpRequestMessage, string, HttpResponseMessage> _responder;
+        public List<(string Method, string Uri, string? Authorization, string Body)> Requests { get; } = new();
+
+        public StubHandler(Func<HttpRequestMessage, string, HttpResponseMessage> responder)
+        {
+            _responder = responder;
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+            Requests.Add((request.Method.Method, request.RequestUri?.ToString() ?? string.Empty, request.Headers.Authorization?.ToString(), body));
+            return _responder(request, body);
+        }
+    }
+
+    private static HttpResponseMessage Json(HttpStatusCode status, string body) =>
+        new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+
+    // ------------------------------- signature verification -------------------------------
+
+    [Fact]
+    public void Signature_AcceptsAnIndependentImplementation_AndRejectsEveryTampering()
+    {
+        var command = ReferenceCommand();
+        var now = command.CreatedAt.AddMinutes(1);
+
+        Assert.Equal("4f48527adb6b97a9", CommandSignatureVerifier.KeyIdFor(PublicKey));
+        Assert.True(CommandSignatureVerifier.Verify(command, PublicKey, now, out _));
+
+        var wrongType = ReferenceCommand();
+        wrongType.Type = "Release";
+        Assert.False(CommandSignatureVerifier.Verify(wrongType, PublicKey, now, out var reason));
+        Assert.Contains("signature", reason, StringComparison.OrdinalIgnoreCase);
+
+        var wrongParameters = ReferenceCommand();
+        wrongParameters.ParametersJson = "{\"reason\":\"attacker\"}";
+        Assert.False(CommandSignatureVerifier.Verify(wrongParameters, PublicKey, now, out _));
+
+        var wrongTarget = ReferenceCommand();
+        wrongTarget.DeviceRecordId = Guid.NewGuid();
+        Assert.False(CommandSignatureVerifier.Verify(wrongTarget, PublicKey, now, out _));
+
+        var extended = ReferenceCommand();
+        extended.ExpiresAt = extended.ExpiresAt.AddDays(30);
+        Assert.False(CommandSignatureVerifier.Verify(extended, PublicKey, now, out _));
+
+        var wrongKey = ReferenceCommand();
+        wrongKey.KeyId = "0000000000000000";
+        Assert.False(CommandSignatureVerifier.Verify(wrongKey, PublicKey, now, out var keyReason));
+        Assert.Contains("unknown key", keyReason, StringComparison.OrdinalIgnoreCase);
+
+        var unsigned = ReferenceCommand();
+        unsigned.Signature = string.Empty;
+        Assert.False(CommandSignatureVerifier.Verify(unsigned, PublicKey, now, out var unsignedReason));
+        Assert.Contains("not signed", unsignedReason, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Signature_RejectsExpiredAndFutureCommands()
+    {
+        var command = ReferenceCommand();
+        Assert.False(CommandSignatureVerifier.Verify(command, PublicKey, command.ExpiresAt.AddSeconds(1), out var expired));
+        Assert.Contains("expired", expired, StringComparison.OrdinalIgnoreCase);
+
+        Assert.False(CommandSignatureVerifier.Verify(command, PublicKey, command.CreatedAt.AddMinutes(-10), out var future));
+        Assert.Contains("future", future, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Signature_MatchesWhatTheServerSigns()
+    {
+        using var ecdsa = ECDsa.Create();
+        ecdsa.ImportPkcs8PrivateKey(Convert.FromBase64String(PrivateKey), out _);
+        var command = ReferenceCommand();
+        command.Signature = Convert.ToBase64String(ecdsa.SignData(
+            Encoding.UTF8.GetBytes(CommandSignatureVerifier.CanonicalPayload(command)), HashAlgorithmName.SHA256));
+
+        Assert.Equal(
+            "BECETTI-COMMAND-V1\n11111111-1111-1111-1111-111111111111\n22222222-2222-2222-2222-222222222222\n" +
+            "33333333-3333-3333-3333-333333333333\nIsolate\n{\"reason\":\"test\"}\n1794220800000\n1794221700000\n4f48527adb6b97a9",
+            CommandSignatureVerifier.CanonicalPayload(command));
+        Assert.True(CommandSignatureVerifier.Verify(command, PublicKey, command.CreatedAt.AddMinutes(1), out _));
+    }
+
+    // ------------------------------- command execution -------------------------------
+
+    [Fact]
+    public async Task Executor_RunsASignedCommandOnce_AndRefusesAnythingElse()
+    {
+        var actions = new RecordingActions();
+        var executor = new AgentCommandExecutor(actions);
+        var now = ReferenceCommand().CreatedAt.AddMinutes(1);
+
+        var first = await executor.ExecuteAsync(ReferenceCommand(), PublicKey, now);
+        Assert.True(first.Success);
+        Assert.Equal(new[] { "Isolate" }, actions.Calls);
+
+        // The same command is never executed twice, even if the server offers it again.
+        var again = await executor.ExecuteAsync(ReferenceCommand(), PublicKey, now);
+        Assert.False(again.Success);
+        Assert.Single(actions.Calls);
+
+        var tampered = ReferenceCommand();
+        tampered.Type = "Quarantine";
+        var rejected = await executor.ExecuteAsync(tampered, PublicKey, now);
+        Assert.False(rejected.Success);
+        Assert.Single(actions.Calls);
+
+        var unsupported = ReferenceCommand();
+        unsupported.Id = Guid.NewGuid();
+        unsupported.Type = "FormatDisk";
+        var unknown = await executor.ExecuteAsync(Signed(unsupported), PublicKey, now);
+        Assert.False(unknown.Success);
+        Assert.Contains("Unsupported", unknown.ErrorMessage);
+
+        actions.Responder = _ => AgentActionOutcome.Fail("The host is not isolated after the command.");
+        var failing = ReferenceCommand();
+        failing.Id = Guid.NewGuid();
+        var failed = await executor.ExecuteAsync(Signed(failing), PublicKey, now);
+        Assert.False(failed.Success);
+        Assert.Equal("The host is not isolated after the command.", failed.ErrorMessage);
+    }
+
+    // ------------------------------- policy application -------------------------------
+
+    [Fact]
+    public async Task Policy_AppliesOnlyManagedSettings_AndSkipsUnsafeOnes()
+    {
+        var settings = new FakeSettings();
+        settings.Current.UsbAutoScanEnabled = true;
+        settings.Current.HostsGuardEnabled = true;
+        var applier = new AgentPolicyApplier(settings);
+
+        var result = await applier.ApplyAsync(new AgentPolicySettings
+        {
+            RealTimeYaraGuard = true,
+            UsbAutoScan = true,            // already true: no change
+            HostsGuard = false,
+            ScheduledScanIntervalHours = 500, // clamped to 168
+            AppLock = true,                // no PIN: skipped
+            CriticalAlertWebhookUrl = "http://insecure.example.test/hook", // not HTTPS: skipped
+            HeartbeatSeconds = 60,
+            UploadTelemetry = false,
+            UploadPosture = true
+        });
+
+        Assert.True(settings.Current.RealTimeYaraGuardEnabled);
+        Assert.True(settings.Current.UsbAutoScanEnabled);
+        Assert.False(settings.Current.HostsGuardEnabled);
+        Assert.Equal(168, settings.Current.ScheduledScanIntervalHours);
+        Assert.False(settings.Current.AppLockEnabled);
+        Assert.Equal(string.Empty, settings.Current.CriticalAlertWebhookUrl);
+        Assert.Equal(1, settings.Saves);
+
+        Assert.Contains("RealTimeYaraGuard", result.Changed);
+        Assert.Contains("HostsGuard", result.Changed);
+        Assert.DoesNotContain("UsbAutoScan", result.Changed);
+        Assert.Equal(2, result.Skipped.Count);
+        Assert.Equal(60, result.HeartbeatSeconds);
+        Assert.False(result.UploadTelemetry);
+        Assert.True(result.UploadPosture);
+
+        // Nothing managed, nothing saved.
+        var before = settings.Saves;
+        var empty = await applier.ApplyAsync(new AgentPolicySettings());
+        Assert.Empty(empty.Changed);
+        Assert.Equal(before, settings.Saves);
+    }
+
+    // ------------------------------- telemetry buffer -------------------------------
+
+    [Fact]
+    public void TelemetryQueue_IsBoundedAndDrainsOldestFirst()
+    {
+        var queue = new AgentTelemetryQueue(capacity: 3);
+        for (var i = 1; i <= 5; i++)
+            queue.Enqueue(new AgentTelemetryEvent { EventType = "scan.completed", Title = $"event-{i}" });
+
+        Assert.Equal(3, queue.Count);
+        Assert.Equal(2, queue.Dropped);
+
+        var drained = queue.Drain(10);
+        Assert.Equal(new[] { "event-3", "event-4", "event-5" }, drained.Select(e => e.Title));
+        Assert.Equal(0, queue.Count);
+        Assert.Empty(queue.Drain(10));
+    }
+
+    // ------------------------------- HTTP client -------------------------------
+
+    [Fact]
+    public async Task Client_Enrolls_StoresTheCredential_AndForgetsItWhenTheServerRejectsIt()
+    {
+        var store = new InMemoryAgentSessionStore();
+        var handler = new StubHandler((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path == "/api/v1/agent/enroll")
+            {
+                return Json(HttpStatusCode.OK, """
+                    {"deviceRecordId":"33333333-3333-3333-3333-333333333333","organizationId":"22222222-2222-2222-2222-222222222222",
+                     "organizationName":"Northwind","deviceToken":"bcd_token","commandKeyId":"4f48527adb6b97a9",
+                     "commandPublicKey":"MFkw","heartbeatSeconds":120}
+                    """);
+            }
+
+            if (path == "/api/v1/agent/heartbeat")
+                return Json(HttpStatusCode.OK, """{"serverTime":"2026-12-09T08:00:00+00:00","isolated":false,"policyVersion":3,"pendingCommands":1}""");
+
+            if (path == "/api/v1/agent/commands")
+                return Json(HttpStatusCode.OK, """[{"id":"11111111-1111-1111-1111-111111111111","type":"Scan","keyId":"k","signature":"s"}]""");
+
+            return Json(HttpStatusCode.Unauthorized, """{"error":"The device credential is invalid or revoked."}""");
+        });
+
+        var client = new ControlPlaneClient(new HttpClient(handler), store);
+
+        var notEnrolled = await client.HeartbeatAsync("PC", "Windows", "1.3.0.0");
+        Assert.False(notEnrolled.Success);
+        Assert.Equal("NOT_ENROLLED", notEnrolled.ErrorCode);
+
+        var enrolled = await client.EnrollAsync(new AgentEnrollment
+        {
+            BaseUrl = "https://api.example.test/",
+            EnrollmentToken = "bse_token",
+            DeviceId = "WIN-001",
+            DeviceName = "WIN-001",
+            Platform = "Windows 11",
+            AppVersion = "1.3.0.0"
+        });
+        Assert.True(enrolled.Success);
+        Assert.Equal("bcd_token", enrolled.Value!.DeviceToken);
+        Assert.Equal(120, enrolled.Value.HeartbeatSeconds);
+        Assert.True(client.IsEnrolled);
+
+        // The credential is persisted so the endpoint stays enrolled across restarts.
+        var restored = new ControlPlaneClient(new HttpClient(handler), store);
+        await restored.LoadAsync();
+        Assert.True(restored.IsEnrolled);
+        Assert.Equal("Northwind", restored.Session!.OrganizationName);
+
+        var heartbeat = await client.HeartbeatAsync("PC", "Windows", "1.3.0.0");
+        Assert.True(heartbeat.Success);
+        Assert.Equal(3, heartbeat.Value!.PolicyVersion);
+        Assert.Equal("Device bcd_token", handler.Requests.Last().Authorization);
+
+        var commands = await client.PollCommandsAsync();
+        Assert.True(commands.Success);
+        Assert.Equal("Scan", commands.Value![0].Type);
+
+        // A revoked credential ends the session instead of retrying forever.
+        var rejected = await client.AcknowledgeCommandAsync(Guid.NewGuid());
+        Assert.False(rejected.Success);
+        Assert.Equal("UNAUTHORIZED", rejected.ErrorCode);
+        Assert.False(client.IsEnrolled);
+        Assert.Null(await store.LoadAsync());
+    }
+
+    // ------------------------------- agent cycle -------------------------------
+
+    private sealed class FakeClient : IControlPlaneClient
+    {
+        public FakeClient(AgentSession session)
+        {
+            Session = session;
+        }
+
+        public bool IsEnrolled => Session is not null;
+        public AgentSession? Session { get; private set; }
+        public int HeartbeatPolicyVersion { get; set; }
+        public AgentPolicy Policy { get; set; } = new() { Version = 0 };
+        public List<AgentCommand> Commands { get; } = new();
+        public List<(Guid Id, bool Success, object? Result, string? Error)> Completed { get; } = new();
+        public List<(Guid PolicyId, int Version)> AcknowledgedPolicies { get; } = new();
+        public int TelemetryUploads { get; private set; }
+        public int PostureUploads { get; private set; }
+        public bool FailTelemetry { get; set; }
+
+        public Task<OperationResult<AgentSession>> EnrollAsync(AgentEnrollment enrollment, CancellationToken ct = default) =>
+            Task.FromResult(OperationResult<AgentSession>.Ok(Session!));
+
+        public Task<OperationResult<AgentHeartbeatResponse>> HeartbeatAsync(string deviceName, string platform, string appVersion, CancellationToken ct = default) =>
+            Task.FromResult(OperationResult<AgentHeartbeatResponse>.Ok(new AgentHeartbeatResponse
+            {
+                ServerTime = DateTimeOffset.UtcNow,
+                PolicyVersion = HeartbeatPolicyVersion,
+                PendingCommands = Commands.Count
+            }));
+
+        public Task<OperationResult<AgentTelemetryBatchResponse>> UploadTelemetryAsync(IReadOnlyList<AgentTelemetryEvent> events, CancellationToken ct = default)
+        {
+            if (FailTelemetry)
+                return Task.FromResult(OperationResult<AgentTelemetryBatchResponse>.Fail("The server is unreachable.", "NETWORK"));
+
+            TelemetryUploads++;
+            return Task.FromResult(OperationResult<AgentTelemetryBatchResponse>.Ok(new AgentTelemetryBatchResponse { Accepted = events.Count }));
+        }
+
+        public Task<OperationResult> UploadPostureAsync(AgentPostureReport posture, CancellationToken ct = default)
+        {
+            PostureUploads++;
+            return Task.FromResult(OperationResult.Ok());
+        }
+
+        public Task<OperationResult<AgentPolicy>> GetPolicyAsync(CancellationToken ct = default) =>
+            Task.FromResult(OperationResult<AgentPolicy>.Ok(Policy));
+
+        public Task<OperationResult> AcknowledgePolicyAsync(Guid policyId, int version, CancellationToken ct = default)
+        {
+            AcknowledgedPolicies.Add((policyId, version));
+            return Task.FromResult(OperationResult.Ok());
+        }
+
+        public Task<OperationResult<IReadOnlyList<AgentCommand>>> PollCommandsAsync(CancellationToken ct = default)
+        {
+            var commands = Commands.ToList();
+            Commands.Clear();
+            return Task.FromResult(OperationResult<IReadOnlyList<AgentCommand>>.Ok(commands));
+        }
+
+        public Task<OperationResult> AcknowledgeCommandAsync(Guid commandId, CancellationToken ct = default) =>
+            Task.FromResult(OperationResult.Ok());
+
+        public Task<OperationResult> CompleteCommandAsync(Guid commandId, bool success, object? result, string? errorMessage, CancellationToken ct = default)
+        {
+            Completed.Add((commandId, success, result, errorMessage));
+            return Task.FromResult(OperationResult.Ok());
+        }
+
+        public Task<OperationResult<IReadOnlyList<ThreatIndicator>>> LookupThreatIntelAsync(IReadOnlyList<string> sha256, CancellationToken ct = default) =>
+            Task.FromResult(OperationResult<IReadOnlyList<ThreatIndicator>>.Ok(Array.Empty<ThreatIndicator>()));
+
+        public Task ClearSessionAsync(CancellationToken ct = default)
+        {
+            Session = null;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakePosture : IAgentPostureCollector
+    {
+        public int Collections { get; private set; }
+
+        public Task<AgentPostureReport> CollectAsync(CancellationToken ct = default)
+        {
+            Collections++;
+            return Task.FromResult(new AgentPostureReport { SecurityScore = 91, AntivirusEnabled = true });
+        }
+    }
+
+    [Fact]
+    public async Task AgentCycle_AppliesPolicy_ExecutesSignedCommand_UploadsTelemetryAndPosture()
+    {
+        var settings = new FakeSettings();
+        var actions = new RecordingActions();
+        var queue = new AgentTelemetryQueue();
+        var posture = new FakePosture();
+        var client = new FakeClient(new AgentSession
+        {
+            BaseUrl = "https://api.example.test",
+            DeviceToken = "bcd_token",
+            CommandKeyId = KeyId,
+            CommandPublicKey = PublicKey
+        })
+        {
+            HeartbeatPolicyVersion = 2,
+            Policy = new AgentPolicy
+            {
+                PolicyId = Guid.NewGuid(),
+                Name = "Standard",
+                Version = 2,
+                Settings = new AgentPolicySettings { RealTimeYaraGuard = true, HeartbeatSeconds = 60, UploadTelemetry = true, UploadPosture = true }
+            }
+        };
+
+        var command = ReferenceCommand();
+        command.Id = Guid.NewGuid();
+        command.CreatedAt = DateTimeOffset.UtcNow.AddSeconds(-30);
+        command.ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10);
+        using (var ecdsa = ECDsa.Create())
+        {
+            ecdsa.ImportPkcs8PrivateKey(Convert.FromBase64String(PrivateKey), out _);
+            command.Signature = Convert.ToBase64String(ecdsa.SignData(
+                Encoding.UTF8.GetBytes(CommandSignatureVerifier.CanonicalPayload(command)), HashAlgorithmName.SHA256));
+        }
+
+        client.Commands.Add(command);
+        queue.Enqueue(new AgentTelemetryEvent { EventType = "malware.detected", Severity = "Critical", Title = "Trojan" });
+
+        var agent = new ControlPlaneAgentService(client, new AgentCommandExecutor(actions), queue, new AgentPolicyApplier(settings), posture);
+        var report = await agent.RunCycleAsync();
+
+        Assert.True(report.Reachable);
+        Assert.Equal(2, report.PolicyVersion);
+        Assert.Equal(new[] { "RealTimeYaraGuard" }, report.PolicyChanges);
+        Assert.True(settings.Current.RealTimeYaraGuardEnabled);
+        Assert.Equal(60, agent.HeartbeatSeconds);
+        Assert.Equal(2, agent.AppliedPolicyVersion);
+        Assert.Single(client.AcknowledgedPolicies);
+        Assert.Equal(2, client.AcknowledgedPolicies[0].Version);
+
+        Assert.Equal(1, report.CommandsExecuted);
+        Assert.Equal(new[] { "Isolate" }, actions.Calls);
+        var completed = Assert.Single(client.Completed);
+        Assert.True(completed.Success);
+
+        Assert.Equal(1, report.TelemetryUploaded);
+        Assert.Equal(1, client.TelemetryUploads);
+        Assert.Equal(0, queue.Count);
+        Assert.True(report.PostureUploaded);
+        Assert.Equal(1, posture.Collections);
+
+        // A failed upload keeps the events for the next cycle.
+        client.FailTelemetry = true;
+        queue.Enqueue(new AgentTelemetryEvent { EventType = "scan.completed", Title = "Scan" });
+        var second = await agent.RunCycleAsync();
+        Assert.Equal(0, second.TelemetryUploaded);
+        Assert.Equal(1, queue.Count);
+        Assert.Contains(second.Notes, n => n.Contains("Telemetry was not accepted", StringComparison.Ordinal));
+
+        // The policy is not fetched again while the version is unchanged.
+        Assert.Single(client.AcknowledgedPolicies);
+    }
+
+    [Fact]
+    public async Task AgentCycle_ReportsAnUnsignedCommandAsFailed_WithoutRunningIt()
+    {
+        var client = new FakeClient(new AgentSession { CommandPublicKey = PublicKey, CommandKeyId = KeyId })
+        {
+            HeartbeatPolicyVersion = 0
+        };
+        var actions = new RecordingActions();
+        var agent = new ControlPlaneAgentService(
+            client, new AgentCommandExecutor(actions), new AgentTelemetryQueue(), new AgentPolicyApplier(new FakeSettings()), new FakePosture());
+
+        client.Commands.Add(new AgentCommand
+        {
+            Id = Guid.NewGuid(),
+            Type = "Isolate",
+            CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-1),
+            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(5),
+            KeyId = KeyId,
+            Signature = "not-a-signature"
+        });
+
+        var report = await agent.RunCycleAsync();
+        Assert.Equal(1, report.CommandsExecuted);
+        Assert.Empty(actions.Calls);
+        var completed = Assert.Single(client.Completed);
+        Assert.False(completed.Success);
+        Assert.Contains("signature", completed.Error!, StringComparison.OrdinalIgnoreCase);
+    }
+}

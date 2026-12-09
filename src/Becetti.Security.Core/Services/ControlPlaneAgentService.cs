@@ -1,0 +1,213 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+namespace Becetti.Security.Core.Services;
+
+/// <summary>What one agent cycle actually did.</summary>
+public sealed class AgentCycleReport
+{
+    public bool Reachable { get; init; }
+    public int PolicyVersion { get; init; }
+    public IReadOnlyList<string> PolicyChanges { get; init; } = Array.Empty<string>();
+    public int CommandsExecuted { get; init; }
+    public int TelemetryUploaded { get; init; }
+    public bool PostureUploaded { get; init; }
+    public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+}
+
+/// <summary>
+/// The endpoint agent loop: heartbeat, central policy, signed remote commands, telemetry and
+/// posture upload. Every step is a real call to the control plane; a failed call is reported,
+/// never replaced by a made-up success.
+/// </summary>
+public sealed class ControlPlaneAgentService
+{
+    private readonly IControlPlaneClient _client;
+    private readonly AgentCommandExecutor _executor;
+    private readonly AgentTelemetryQueue _telemetry;
+    private readonly AgentPolicyApplier _policies;
+    private readonly IAgentPostureCollector _posture;
+
+    private int _appliedPolicyVersion = -1;
+    private int _heartbeatSeconds = 300;
+    private bool _uploadTelemetry = true;
+    private bool _uploadPosture = true;
+    private int _cycles;
+
+    public ControlPlaneAgentService(
+        IControlPlaneClient client,
+        AgentCommandExecutor executor,
+        AgentTelemetryQueue telemetry,
+        AgentPolicyApplier policies,
+        IAgentPostureCollector posture)
+    {
+        _client = client;
+        _executor = executor;
+        _telemetry = telemetry;
+        _policies = policies;
+        _posture = posture;
+    }
+
+    /// <summary>Endpoint events waiting to be uploaded (producers call <see cref="AgentTelemetryQueue.Enqueue"/>).</summary>
+    public AgentTelemetryQueue Telemetry => _telemetry;
+
+    public int HeartbeatSeconds => _heartbeatSeconds;
+
+    public int AppliedPolicyVersion => _appliedPolicyVersion;
+
+    public async Task<AgentCycleReport> RunCycleAsync(CancellationToken ct = default)
+    {
+        var notes = new List<string>();
+        if (!_client.IsEnrolled || _client.Session is not { } session)
+            return new AgentCycleReport { Notes = new[] { "This endpoint is not enrolled." } };
+
+        var appVersion = typeof(ControlPlaneAgentService).Assembly.GetName().Version?.ToString(4) ?? "0.0.0.0";
+        var heartbeat = await _client.HeartbeatAsync(Environment.MachineName, RuntimeInformation.OSDescription, appVersion, ct).ConfigureAwait(false);
+        if (!heartbeat.Success || heartbeat.Value is null)
+            return new AgentCycleReport { Notes = new[] { heartbeat.Message } };
+
+        // ---- Central policy ----
+        var policyChanges = Array.Empty<string>();
+        var policyVersion = heartbeat.Value.PolicyVersion;
+        if (policyVersion != _appliedPolicyVersion)
+        {
+            var policy = await _client.GetPolicyAsync(ct).ConfigureAwait(false);
+            if (!policy.Success || policy.Value is null)
+            {
+                notes.Add("The policy could not be fetched: " + policy.Message);
+            }
+            else if (policy.Value is { PolicyId: { } policyId, Version: > 0 } effective)
+            {
+                var application = await _policies.ApplyAsync(effective.Settings ?? new AgentPolicySettings(), ct).ConfigureAwait(false);
+                policyChanges = application.Changed.ToArray();
+                if (application.HeartbeatSeconds is int seconds)
+                    _heartbeatSeconds = seconds;
+                if (application.UploadTelemetry is bool uploadTelemetry)
+                    _uploadTelemetry = uploadTelemetry;
+                if (application.UploadPosture is bool uploadPosture)
+                    _uploadPosture = uploadPosture;
+
+                var acknowledged = await _client.AcknowledgePolicyAsync(policyId, effective.Version, ct).ConfigureAwait(false);
+                if (acknowledged.Success)
+                {
+                    _appliedPolicyVersion = effective.Version;
+                }
+                else
+                {
+                    notes.Add("The policy was applied but the server did not accept the acknowledgement: " + acknowledged.Message);
+                }
+
+                foreach (var skipped in application.Skipped)
+                    notes.Add("Policy setting skipped: " + skipped);
+            }
+            else
+            {
+                // The tenant has no policy: remember that so it is not fetched on every cycle.
+                _appliedPolicyVersion = policyVersion;
+            }
+        }
+
+        // ---- Remote commands ----
+        var executed = 0;
+        var commands = await _client.PollCommandsAsync(ct).ConfigureAwait(false);
+        if (!commands.Success || commands.Value is null)
+        {
+            notes.Add("Commands could not be polled: " + commands.Message);
+        }
+        else
+        {
+            foreach (var command in commands.Value)
+            {
+                var acknowledged = await _client.AcknowledgeCommandAsync(command.Id, ct).ConfigureAwait(false);
+                if (!acknowledged.Success)
+                {
+                    notes.Add($"Command {command.Id} was not acknowledged: {acknowledged.Message}");
+                    continue;
+                }
+
+                var outcome = await _executor.ExecuteAsync(command, session.CommandPublicKey, DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
+                await _client.CompleteCommandAsync(command.Id, outcome.Success, outcome.Result, outcome.ErrorMessage, ct).ConfigureAwait(false);
+                executed++;
+
+                if (!outcome.Success)
+                    notes.Add($"Command {command.Type} failed: {outcome.ErrorMessage}");
+                if (command.Type == "RefreshPolicy")
+                    _appliedPolicyVersion = -1; // fetch the policy again on the next cycle
+            }
+        }
+
+        // ---- Telemetry ----
+        var uploaded = 0;
+        if (_uploadTelemetry && _telemetry.Count > 0)
+        {
+            var batch = _telemetry.Drain(100);
+            var result = await _client.UploadTelemetryAsync(batch, ct).ConfigureAwait(false);
+            if (result.Success && result.Value is not null)
+            {
+                uploaded = result.Value.Accepted;
+                foreach (var warning in result.Value.Warnings)
+                    notes.Add(warning);
+            }
+            else
+            {
+                // Keep the events for the next cycle instead of losing them.
+                foreach (var telemetryEvent in batch)
+                    _telemetry.Enqueue(telemetryEvent);
+                notes.Add("Telemetry was not accepted: " + result.Message);
+            }
+        }
+
+        // ---- Posture (first cycle, then every twelfth) ----
+        var postureUploaded = false;
+        _cycles++;
+        if (_uploadPosture && (_cycles - 1) % 12 == 0)
+        {
+            var report = await _posture.CollectAsync(ct).ConfigureAwait(false);
+            report.AppVersion ??= appVersion;
+            var result = await _client.UploadPostureAsync(report, ct).ConfigureAwait(false);
+            postureUploaded = result.Success;
+            if (!result.Success)
+                notes.Add("Posture was not accepted: " + result.Message);
+        }
+
+        return new AgentCycleReport
+        {
+            Reachable = true,
+            PolicyVersion = policyVersion,
+            PolicyChanges = policyChanges,
+            CommandsExecuted = executed,
+            TelemetryUploaded = uploaded,
+            PostureUploaded = postureUploaded,
+            Notes = notes
+        };
+    }
+
+    /// <summary>Runs cycles until cancelled, waiting the policy's heartbeat interval between them.</summary>
+    public async Task RunAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await RunCycleAsync(ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine("BECETTI SECURITY agent cycle failed: " + ex.Message);
+            }
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(_heartbeatSeconds), ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+}
