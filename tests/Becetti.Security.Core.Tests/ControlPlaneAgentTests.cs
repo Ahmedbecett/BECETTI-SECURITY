@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -435,6 +436,19 @@ public sealed class ControlPlaneAgentTests
             return Task.FromResult(OperationResult.Ok());
         }
 
+        public List<AgentPlugin> Plugins { get; } = new();
+        public AgentBranding Branding { get; set; } = new();
+        public int BrandingRequests { get; private set; }
+
+        public Task<OperationResult<IReadOnlyList<AgentPlugin>>> GetPluginsAsync(CancellationToken ct = default) =>
+            Task.FromResult(OperationResult<IReadOnlyList<AgentPlugin>>.Ok(Plugins.ToList()));
+
+        public Task<OperationResult<AgentBranding>> GetBrandingAsync(CancellationToken ct = default)
+        {
+            BrandingRequests++;
+            return Task.FromResult(OperationResult<AgentBranding>.Ok(Branding));
+        }
+
         public AgentScript? Script { get; set; }
 
         public Task<OperationResult<AgentScript>> GetScriptAsync(Guid scriptId, CancellationToken ct = default) =>
@@ -672,7 +686,6 @@ public sealed class ControlPlaneAgentTests
 
         state.Apply(new AgentPolicySettings { DlpClipboardAction = "Audit" });
         Assert.Equal("Audit", inspector.Inspect(card, "chrome.exe").Action);
-        Assert.Equal("Block", DlpClipboardDecision.None.Action is "Audit" ? "Block" : "Block"); // None stays inert
         Assert.False(DlpClipboardDecision.None.Sensitive);
     }
 
@@ -684,12 +697,13 @@ public sealed class ControlPlaneAgentTests
         var queue = new AgentTelemetryQueue();
         var posture = new FakePosture();
         var scriptId = Guid.NewGuid();
-        var body = "Get-Process -Name chrome";
-        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(body))).ToLowerInvariant();
+        const string body = "Get-Process -Name chrome";
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body))).ToLowerInvariant();
         var client = new FakeClient(new AgentSession
         {
             BaseUrl = "https://api.example.test",
             DeviceToken = "bcd_token",
+            CommandKeyId = KeyId,
             CommandPublicKey = PublicKey
         })
         {
@@ -700,33 +714,20 @@ public sealed class ControlPlaneAgentTests
                 Sha256 = hash,
                 Body = body,
                 AllowedCommands = new List<string> { "Get-Process" }
-            },
-            Commands =
-            {
-                new AgentCommand
-                {
-                    Id = Guid.NewGuid(),
-                    Type = "RunScript",
-                    ParametersJson = $"{{\"scriptId\":\"{scriptId}\",\"version\":2,\"sha256\":\"{hash}\"}}"
-                }
             }
         };
 
         var agent = new ControlPlaneAgentService(client, new AgentCommandExecutor(actions), queue, new AgentPolicyApplier(settings), posture);
+        client.Commands.Add(RunScriptCommand(scriptId, hash));
         await agent.RunCycleAsync();
+
         Assert.Equal(new[] { "RunScript" }, actions.Calls);
-        Assert.Single(client.Completed);
-        Assert.True(client.Completed[0].Success);
+        var completed = Assert.Single(client.Completed);
+        Assert.True(completed.Success);
 
         // The server now returns a body that does not match the signed hash: nothing may run.
         actions.Calls.Clear();
         client.Completed.Clear();
-        client.Commands.Add(new AgentCommand
-        {
-            Id = Guid.NewGuid(),
-            Type = "RunScript",
-            ParametersJson = $"{{\"scriptId\":\"{scriptId}\",\"version\":2,\"sha256\":\"{hash}\"}}"
-        });
         client.Script = new AgentScript
         {
             Id = scriptId,
@@ -735,13 +736,27 @@ public sealed class ControlPlaneAgentTests
             Body = "Remove-Item -Recurse C:\\",
             AllowedCommands = new List<string> { "Remove-Item" }
         };
-
+        client.Commands.Add(RunScriptCommand(scriptId, hash));
         await agent.RunCycleAsync();
+
         Assert.Empty(actions.Calls);
-        Assert.Single(client.Completed);
-        Assert.False(client.Completed[0].Success);
-        Assert.Contains("hash", client.Completed[0].Error!, StringComparison.OrdinalIgnoreCase);
+        completed = Assert.Single(client.Completed);
+        Assert.False(completed.Success);
+        Assert.Contains("hash", completed.Error!, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>A validly signed RunScript command naming the script and the hash it must match.</summary>
+    private static AgentCommand RunScriptCommand(Guid scriptId, string sha256) => Signed(new AgentCommand
+    {
+        Id = Guid.NewGuid(),
+        OrganizationId = Guid.NewGuid(),
+        DeviceRecordId = Guid.NewGuid(),
+        Type = "RunScript",
+        ParametersJson = JsonSerializer.Serialize(new { scriptId, version = 2, sha256 }),
+        CreatedAt = DateTimeOffset.UtcNow.AddSeconds(-30),
+        ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10),
+        KeyId = KeyId
+    });
 
     [Fact]
     public async Task AgentCycle_UploadsTheSoftwareInventory_OnTheFirstCycle()
@@ -765,5 +780,199 @@ public sealed class ControlPlaneAgentTests
 
         await agent.RunCycleAsync();
         Assert.Equal(1, client.InventoryUploads); // not again on the second cycle
+    }
+
+    // ------------------------------- signed plugins and branding -------------------------------
+
+    /// <summary>Stands in for the native YARA engine: records imports and removals, nothing else.</summary>
+    private sealed class YaraProxy : DispatchProxy
+    {
+        public List<string> Imported { get; } = new();
+        public List<string> Removed { get; } = new();
+        public bool AcceptImports { get; set; } = true;
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            switch (targetMethod?.Name)
+            {
+                case "ImportRuleFileAsync":
+                {
+                    var path = (string)args![0]!;
+                    if (!AcceptImports)
+                        return Task.FromResult(OperationResult<YaraRuleFileInfo>.Fail("yarac64.exe rejected the rules.", "INVALID_RULE"));
+                    Imported.Add(path);
+                    var info = new YaraRuleFileInfo { Id = "user:" + Path.GetFileName(path), FileName = Path.GetFileName(path) };
+                    return Task.FromResult(OperationResult<YaraRuleFileInfo>.Ok(info));
+                }
+                case "RemoveRuleFileAsync":
+                {
+                    var ruleId = (string)args![0]!;
+                    Removed.Add(ruleId);
+                    return Task.FromResult(OperationResult<YaraEngineInfo>.Ok(new YaraEngineInfo()));
+                }
+                default:
+                    throw new NotSupportedException(targetMethod?.Name ?? "unknown");
+            }
+        }
+    }
+
+    private sealed class PluginSettings : ISettingsService
+    {
+        public PluginSettings(string directory) => DataDirectory = directory;
+        public AppSettings Current { get; } = new();
+        public string DataDirectory { get; }
+        public Task LoadAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task SaveAsync(CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private static AgentPlugin SignedPlugin(Guid pluginId, int version, string content)
+    {
+        var plugin = new AgentPlugin
+        {
+            PluginId = pluginId,
+            Name = "Test pack",
+            Category = "Yara",
+            Version = version,
+            Content = content,
+            Sha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content))).ToLowerInvariant(),
+            SizeBytes = Encoding.UTF8.GetByteCount(content)
+        };
+        using var ecdsa = ECDsa.Create();
+        ecdsa.ImportPkcs8PrivateKey(Convert.FromBase64String(PrivateKey), out _);
+        plugin.Signature = Convert.ToBase64String(ecdsa.SignData(
+            Encoding.UTF8.GetBytes(AgentPluginService.CanonicalPayload(plugin)), HashAlgorithmName.SHA256));
+        plugin.KeyId = KeyId;
+        return plugin;
+    }
+
+    [Fact]
+    public async Task PluginService_ImportsOnlySignedContent_AndRemovesWhatIsNoLongerEnabled()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "becetti-plugin-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var proxy = DispatchProxy.Create<IYaraEngineService, YaraProxy>();
+            var recorder = (YaraProxy)(object)proxy;
+            var service = new AgentPluginService(proxy, new PluginSettings(directory));
+            var pluginId = Guid.NewGuid();
+            const string content = "rule becetti_test { strings: $a = \"test\" condition: $a }";
+
+            // Tampered content: the hash no longer matches the signature.
+            var tampered = SignedPlugin(pluginId, 1, content);
+            tampered.Content = content.Replace("test", "tset");
+            var refused = await service.ApplyAsync(new[] { tampered }, PublicKey);
+            Assert.Equal(0, refused.Imported);
+            Assert.Empty(recorder.Imported);
+            Assert.Contains(refused.Notes, note => note.Contains("hash"));
+
+            // A signature made by another key is refused.
+            var foreign = SignedPlugin(pluginId, 1, content);
+            using (var other = ECDsa.Create())
+            {
+                foreign.Signature = Convert.ToBase64String(other.SignData(
+                    Encoding.UTF8.GetBytes(AgentPluginService.CanonicalPayload(foreign)), HashAlgorithmName.SHA256));
+            }
+
+            var foreignResult = await service.ApplyAsync(new[] { foreign }, PublicKey);
+            Assert.Equal(0, foreignResult.Imported);
+            Assert.Empty(recorder.Imported);
+
+            // The authentic version is imported once.
+            var authentic = SignedPlugin(pluginId, 1, content);
+            var applied = await service.ApplyAsync(new[] { authentic }, PublicKey);
+            Assert.Equal(1, applied.Imported);
+            Assert.Single(recorder.Imported);
+            var ruleId = "user:becetti-plugin-" + pluginId.ToString("N") + "-v1.yar";
+            Assert.Contains(ruleId, recorder.Imported[0]);
+
+            var again = await service.ApplyAsync(new[] { authentic }, PublicKey);
+            Assert.Equal(0, again.Imported);
+            Assert.Single(recorder.Imported); // not imported twice
+
+            // A new version replaces the old rule file.
+            var v2 = SignedPlugin(pluginId, 2, content + "\nrule becetti_test2 { condition: true }");
+            var upgraded = await service.ApplyAsync(new[] { v2 }, PublicKey);
+            Assert.Equal(1, upgraded.Imported);
+            Assert.Equal(new[] { ruleId }, recorder.Removed);
+
+            // Disabling removes it again.
+            var disabled = await service.ApplyAsync(Array.Empty<AgentPlugin>(), PublicKey);
+            Assert.Equal(1, disabled.Removed);
+            Assert.Equal(2, recorder.Removed.Count);
+
+            // Content the native compiler rejects is reported and not recorded as applied.
+            recorder.AcceptImports = false;
+            var rejected = await service.ApplyAsync(new[] { SignedPlugin(pluginId, 3, content) }, PublicKey);
+            Assert.Equal(0, rejected.Imported);
+            Assert.Contains(rejected.Notes, note => note.Contains("YARA compiler"));
+            var afterRejection = await service.ApplyAsync(new[] { SignedPlugin(pluginId, 3, content) }, PublicKey);
+            Assert.Equal(0, afterRejection.Imported); // tried again, because nothing was recorded
+        }
+        finally
+        {
+            try { Directory.Delete(directory, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void BrandingState_AcceptsOnlyPrintableNamesAndHexColors()
+    {
+        var state = new AgentBrandingState();
+        var changes = 0;
+        state.Changed += _ => changes++;
+
+        state.Update(new AgentBranding { BrandName = "Acme Managed Security", PrimaryColor = "#0a84ff" });
+        Assert.Equal("Acme Managed Security", state.Current!.BrandName);
+        Assert.Equal("#0A84FF", state.Current.PrimaryColor);
+        Assert.Equal(1, changes);
+
+        state.Update(new AgentBranding { BrandName = "Acme Managed Security", PrimaryColor = "#0A84FF" });
+        Assert.Equal(1, changes); // nothing changed
+
+        state.Update(new AgentBranding { BrandName = "Evil\u0007Name", PrimaryColor = "red; background:url(x)" });
+        Assert.Null(state.Current!.BrandName);
+        Assert.Null(state.Current.PrimaryColor);
+        Assert.Equal(2, changes);
+
+        state.Update(null);
+        Assert.Null(state.Current);
+        Assert.Equal(2, changes); // clearing does not raise a change
+    }
+
+    [Fact]
+    public async Task AgentCycle_AppliesPluginsAndBranding_OnTheFirstCycle()
+    {
+        var client = new FakeClient(new AgentSession
+        {
+            BaseUrl = "https://api.example.test",
+            DeviceToken = "bcd_token",
+            CommandKeyId = KeyId,
+            CommandPublicKey = PublicKey
+        })
+        {
+            Branding = new AgentBranding { BrandName = "Acme", PrimaryColor = "#123456" }
+        };
+        client.Plugins.Add(new AgentPlugin { PluginId = Guid.NewGuid(), Name = "Pack", Version = 1 });
+        var branding = new AgentBrandingState();
+        var agent = new ControlPlaneAgentService(
+            client, new AgentCommandExecutor(new RecordingActions()), new AgentTelemetryQueue(),
+            new AgentPolicyApplier(new FakeSettings()), new FakePosture(), null, new NoopPluginService(), branding);
+
+        var first = await agent.RunCycleAsync();
+        Assert.Equal(1, first.PluginsApplied);
+        Assert.Equal("Acme", branding.Current!.BrandName);
+        Assert.Equal("#123456", branding.Current.PrimaryColor);
+        Assert.Equal(1, client.BrandingRequests);
+
+        await agent.RunCycleAsync();
+        Assert.Equal(1, client.BrandingRequests); // not on every cycle
+    }
+
+    private sealed class NoopPluginService : IAgentPluginService
+    {
+        public Task<AgentPluginApplication> ApplyAsync(
+            IReadOnlyList<AgentPlugin> plugins, string publicKeySpkiBase64, CancellationToken ct = default) =>
+            Task.FromResult(new AgentPluginApplication { Imported = plugins.Count });
     }
 }

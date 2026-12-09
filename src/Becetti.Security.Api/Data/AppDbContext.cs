@@ -52,6 +52,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<DeviceInventory> DeviceInventories => Set<DeviceInventory>();
     public DbSet<ManagedScript> ManagedScripts => Set<ManagedScript>();
     public DbSet<CloudConnection> CloudConnections => Set<CloudConnection>();
+    public DbSet<Plugin> Plugins => Set<Plugin>();
+    public DbSet<PluginVersion> PluginVersions => Set<PluginVersion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -361,6 +363,31 @@ public sealed class AppDbContext : DbContext
             entity.HasIndex(e => new { e.OrganizationId, e.Provider });
             entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<Plugin>(entity =>
+        {
+            entity.HasIndex(e => new { e.OrganizationId, e.Name }).IsUnique();
+            entity.HasOne(e => e.Organization)
+                .WithMany()
+                .HasForeignKey(e => e.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.EnabledVersion)
+                .WithMany()
+                .HasForeignKey(e => e.EnabledVersionId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.EnabledByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PluginVersion>(entity =>
+        {
+            entity.HasIndex(e => new { e.PluginId, e.Version }).IsUnique();
+            entity.HasOne(e => e.Plugin)
+                .WithMany(p => p.Versions)
+                .HasForeignKey(e => e.PluginId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.PublishedByUserId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<PatchRing>(entity =>

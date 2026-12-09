@@ -983,4 +983,183 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
         Assert.DoesNotContain("4111", timeline[0].GetProperty("detail").GetString());
         Assert.Equal(deviceRecordId, timeline[0].GetProperty("deviceRecordId").GetGuid());
     }
+
+    // ------------------------------- signed plugin catalog -------------------------------
+
+    [Fact]
+    public async Task Plugin_IsSignedWhenPublished_PinnedForTheEndpoint_AndStoppedInAnEmergency()
+    {
+        using var client = _factory.CreateClient();
+        var tenant = await RegisterAsync(client);
+        var (deviceToken, _) = await EnrollDeviceAsync(client, tenant, "WIN-PLUGIN-001");
+        var publicKey = (await client.GetFromJsonAsync<JsonElement>("/api/v1/agent/keys")).GetProperty("publicKey").GetString()!;
+        const string rules = "rule becetti_test_marker {\n    strings:\n        $a = \"BECETTI-PLUGIN-TEST\"\n    condition:\n        $a\n}\n";
+
+        using var created = await UserAsync(client, HttpMethod.Post, "/api/v1/plugins", tenant.Token,
+            new { name = "Test pack", description = "Test rules." });
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var pluginId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        // Content that is not a self-contained rule set is refused.
+        foreach (var content in new[]
+                 {
+                     "include \"other.yar\"\nrule x { condition: true }",
+                     "hello world",
+                     "import \"ctypes\"\nrule x { condition: true }"
+                 })
+        {
+            using var refused = await UserAsync(client, HttpMethod.Post, $"/api/v1/plugins/{pluginId}/versions", tenant.Token, new { content });
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        }
+
+        // An API key can read the catalog but can never publish or enable.
+        using var keyResponse = await UserAsync(client, HttpMethod.Post, "/api/v1/api-keys", tenant.Token, new { name = "automation", scopes = "admin" });
+        var apiKey = (await keyResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("key").GetString()!;
+        using var keyPublish = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/plugins/{pluginId}/versions")
+        {
+            Content = JsonContent.Create(new { content = rules })
+        };
+        keyPublish.Headers.Add("X-Api-Key", apiKey);
+        using var keyPublishResponse = await client.SendAsync(keyPublish);
+        Assert.Equal(HttpStatusCode.Forbidden, keyPublishResponse.StatusCode);
+
+        using var published = await UserAsync(client, HttpMethod.Post, $"/api/v1/plugins/{pluginId}/versions", tenant.Token,
+            new { content = rules, notes = "first" });
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        var plugin = await published.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, plugin.GetProperty("versions").GetArrayLength());
+        Assert.Equal(PluginCatalogService.Hash(rules), plugin.GetProperty("versions")[0].GetProperty("sha256").GetString());
+        Assert.Equal(16, plugin.GetProperty("versions")[0].GetProperty("keyId").GetString()!.Length);
+        Assert.Equal(JsonValueKind.Null, plugin.GetProperty("enabledVersion").ValueKind);
+
+        // Nothing reaches the endpoint until a version is enabled.
+        using var before = await DeviceAsync(client, HttpMethod.Get, "/api/v1/agent/plugins", deviceToken);
+        Assert.Equal(0, (await before.Content.ReadFromJsonAsync<JsonElement>()).GetArrayLength());
+
+        using var enabled = await UserAsync(client, HttpMethod.Post, $"/api/v1/plugins/{pluginId}/enable", tenant.Token, new { version = 1 });
+        Assert.Equal(HttpStatusCode.OK, enabled.StatusCode);
+        Assert.Equal(1, (await enabled.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("enabledVersion").GetInt32());
+
+        // The endpoint receives the content with a signature it can verify with its enrolled key.
+        using var delivered = await DeviceAsync(client, HttpMethod.Get, "/api/v1/agent/plugins", deviceToken);
+        var deliveredPlugin = Assert.Single((await delivered.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().ToList());
+        Assert.Equal(rules, deliveredPlugin.GetProperty("content").GetString());
+        Assert.Equal(PluginCatalogService.Hash(rules), deliveredPlugin.GetProperty("sha256").GetString());
+        var payload = PluginCatalogService.CanonicalPayload(
+            deliveredPlugin.GetProperty("pluginId").GetGuid(),
+            deliveredPlugin.GetProperty("version").GetInt32(),
+            deliveredPlugin.GetProperty("sha256").GetString()!,
+            deliveredPlugin.GetProperty("sizeBytes").GetInt32());
+        var signature = deliveredPlugin.GetProperty("signature").GetString()!;
+        Assert.True(CommandSigner.Verify(payload, signature, publicKey));
+        Assert.False(CommandSigner.Verify(payload.Replace("BECETTI-PLUGIN-V1", "BECETTI-PLUGIN-V2"), signature, publicKey));
+        Assert.False(CommandSigner.Verify(payload, signature.Replace('A', 'B'), publicKey));
+
+        // A newer version is not delivered until it is the one that is enabled.
+        using var second = await UserAsync(client, HttpMethod.Post, $"/api/v1/plugins/{pluginId}/versions", tenant.Token,
+            new { content = rules + "rule becetti_second { condition: true }\n" });
+        Assert.Equal(2, (await second.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("versions").GetArrayLength());
+        using var stillV1 = await DeviceAsync(client, HttpMethod.Get, "/api/v1/agent/plugins", deviceToken);
+        Assert.Equal(1, (await stillV1.Content.ReadFromJsonAsync<JsonElement>())[0].GetProperty("version").GetInt32());
+
+        using var enableV2 = await UserAsync(client, HttpMethod.Post, $"/api/v1/plugins/{pluginId}/enable", tenant.Token, new { version = 2 });
+        Assert.Equal(2, (await enableV2.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("enabledVersion").GetInt32());
+        using var nowV2 = await DeviceAsync(client, HttpMethod.Get, "/api/v1/agent/plugins", deviceToken);
+        Assert.Equal(2, (await nowV2.Content.ReadFromJsonAsync<JsonElement>())[0].GetProperty("version").GetInt32());
+
+        // Another tenant can neither see nor enable this plugin.
+        var other = await RegisterAsync(client, "Other tenant");
+        Assert.Equal(0, (await ReadAsync(client, "/api/v1/plugins", other.Token)).GetArrayLength());
+        using var crossTenant = await UserAsync(client, HttpMethod.Post, $"/api/v1/plugins/{pluginId}/enable", other.Token, new { version = 1 });
+        Assert.Equal(HttpStatusCode.NotFound, crossTenant.StatusCode);
+
+        // The emergency switch stops delivery for the whole tenant.
+        using var emergency = await UserAsync(client, HttpMethod.Post, "/api/v1/plugins/emergency-disable", tenant.Token);
+        Assert.Equal(1, (await emergency.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("pluginsDisabled").GetInt32());
+        using var afterEmergency = await DeviceAsync(client, HttpMethod.Get, "/api/v1/agent/plugins", deviceToken);
+        Assert.Equal(0, (await afterEmergency.Content.ReadFromJsonAsync<JsonElement>()).GetArrayLength());
+    }
+
+    // ------------------------------- branding -------------------------------
+
+    [Fact]
+    public async Task Branding_StoresAValidatedLogo_RefusesExternalUrls_AndIsolatesTenants()
+    {
+        using var client = _factory.CreateClient();
+        var tenant = await RegisterAsync(client);
+
+        // An external logo URL is refused: a tenant must not make the console or an endpoint load a third party.
+        using var external = await UserAsync(client, HttpMethod.Put, $"/api/v1/organizations/{tenant.OrganizationId}/branding", tenant.Token,
+            new { brandName = "Acme", logoUrl = "https://cdn.example.com/logo.png", primaryColor = "#0A84FF" });
+        Assert.Equal(HttpStatusCode.BadRequest, external.StatusCode);
+
+        using var named = await UserAsync(client, HttpMethod.Put, $"/api/v1/organizations/{tenant.OrganizationId}/branding", tenant.Token,
+            new { brandName = "Acme Managed Security", primaryColor = "#0a84ff" });
+        Assert.Equal(HttpStatusCode.NoContent, named.StatusCode);
+
+        var branding = await ReadAsync(client, "/api/v1/branding", tenant.Token);
+        Assert.Equal("Acme Managed Security", branding.GetProperty("brandName").GetString());
+        Assert.Equal("#0A84FF", branding.GetProperty("primaryColor").GetString());
+        Assert.False(branding.GetProperty("hasLogo").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, branding.GetProperty("logoUrl").ValueKind);
+
+        async Task<HttpResponseMessage> UploadAsync(byte[] bytes, string contentType)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/branding/logo");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tenant.Token);
+            request.Content = new ByteArrayContent(bytes);
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+            return await client.SendAsync(request);
+        }
+
+        using var wrongType = await UploadAsync(new byte[] { 1, 2, 3 }, "application/pdf");
+        Assert.Equal(HttpStatusCode.BadRequest, wrongType.StatusCode);
+        using var fakeImage = await UploadAsync(Encoding.UTF8.GetBytes("this is not a PNG"), "image/png");
+        Assert.Equal(HttpStatusCode.BadRequest, fakeImage.StatusCode);
+
+        var png = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+        using var uploaded = await UploadAsync(png, "image/png");
+        Assert.Equal(HttpStatusCode.NoContent, uploaded.StatusCode);
+
+        branding = await ReadAsync(client, "/api/v1/branding", tenant.Token);
+        Assert.True(branding.GetProperty("hasLogo").GetBoolean());
+        Assert.Equal("/api/v1/branding/logo", branding.GetProperty("logoUrl").GetString());
+
+        using var logo = await UserAsync(client, HttpMethod.Get, "/api/v1/branding/logo", tenant.Token);
+        Assert.Equal(HttpStatusCode.OK, logo.StatusCode);
+        Assert.Equal("image/png", logo.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("nosniff", logo.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal(png, await logo.Content.ReadAsByteArrayAsync());
+
+        // The endpoint receives its own organization's branding.
+        var (deviceToken, _) = await EnrollDeviceAsync(client, tenant, "WIN-BRAND-001");
+        using var agentBranding = await DeviceAsync(client, HttpMethod.Get, "/api/v1/agent/branding", deviceToken);
+        Assert.Equal(HttpStatusCode.OK, agentBranding.StatusCode);
+        var agentBrandingBody = await agentBranding.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Acme Managed Security", agentBrandingBody.GetProperty("brandName").GetString());
+        Assert.Equal("#0A84FF", agentBrandingBody.GetProperty("primaryColor").GetString());
+        Assert.Equal("/api/v1/agent/branding/logo", agentBrandingBody.GetProperty("logoUrl").GetString());
+        using var agentLogo = await DeviceAsync(client, HttpMethod.Get, "/api/v1/agent/branding/logo", deviceToken);
+        Assert.Equal(png, await agentLogo.Content.ReadAsByteArrayAsync());
+
+        // Another tenant sees none of it.
+        var other = await RegisterAsync(client, "Other tenant");
+        var otherBranding = await ReadAsync(client, "/api/v1/branding", other.Token);
+        Assert.Equal(JsonValueKind.Null, otherBranding.GetProperty("brandName").ValueKind);
+        Assert.False(otherBranding.GetProperty("hasLogo").GetBoolean());
+        using var otherLogo = await UserAsync(client, HttpMethod.Get, "/api/v1/branding/logo", other.Token);
+        Assert.Equal(HttpStatusCode.NotFound, otherLogo.StatusCode);
+
+        var (otherDeviceToken, _) = await EnrollDeviceAsync(client, other, "WIN-BRAND-002");
+        using var otherAgentBranding = await DeviceAsync(client, HttpMethod.Get, "/api/v1/agent/branding", otherDeviceToken);
+        Assert.Equal(JsonValueKind.Null, (await otherAgentBranding.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("brandName").ValueKind);
+        using var otherAgentLogo = await DeviceAsync(client, HttpMethod.Get, "/api/v1/agent/branding/logo", otherDeviceToken);
+        Assert.Equal(HttpStatusCode.NotFound, otherAgentLogo.StatusCode);
+
+        using var deleted = await UserAsync(client, HttpMethod.Delete, "/api/v1/branding/logo", tenant.Token);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        using var gone = await UserAsync(client, HttpMethod.Get, "/api/v1/branding/logo", tenant.Token);
+        Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+    }
 }

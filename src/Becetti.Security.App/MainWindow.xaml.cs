@@ -154,6 +154,44 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) { App.LogSwallowed("TitleBar.Configure", ex); }
     }
 
+    /// <summary>
+    /// Applies the organization's branding to the window chrome: the title and the title bar
+    /// color. The color must be a six-digit hex value; anything else leaves the default in place.
+    /// The rest of the application palette is not themed in this release.
+    /// </summary>
+    public void ApplyTenantBranding(string? brandName, string? primaryColorHex)
+    {
+        try
+        {
+            Title = string.IsNullOrWhiteSpace(brandName) ? "BECETTI SECURITY" : $"{brandName} \u00B7 BECETTI SECURITY";
+
+            if (primaryColorHex is not { Length: 7 } hex || hex[0] != '#' ||
+                !int.TryParse(hex[1..], System.Globalization.NumberStyles.HexNumber,
+                    System.Globalization.CultureInfo.InvariantCulture, out var rgb) ||
+                !AppWindowTitleBar.IsCustomizationSupported())
+                return;
+
+            var background = Color.FromArgb(0xFF, (byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF));
+
+            // Relative luminance decides whether the caption text is dark or light.
+            var luminance = (0.2126 * background.R + 0.7152 * background.G + 0.0722 * background.B) / 255.0;
+            var foreground = luminance > 0.55
+                ? Color.FromArgb(0xFF, 0x0D, 0x11, 0x19)
+                : Color.FromArgb(0xFF, 0xF1, 0xF5, 0xF9);
+
+            var titleBar = AppWindow.TitleBar;
+            titleBar.BackgroundColor = background;
+            titleBar.ForegroundColor = foreground;
+            titleBar.ButtonBackgroundColor = background;
+            titleBar.ButtonForegroundColor = foreground;
+            titleBar.ButtonHoverBackgroundColor = background;
+            titleBar.ButtonHoverForegroundColor = foreground;
+            titleBar.ButtonPressedBackgroundColor = background;
+            titleBar.ButtonPressedForegroundColor = foreground;
+        }
+        catch (Exception ex) { App.LogSwallowed("TitleBar.TenantBranding", ex); }
+    }
+
     private void ConfigureSystemTray()
     {
         try

@@ -133,8 +133,16 @@ public sealed class OrganizationsController : ControllerBase
 
         var organization = await _db.Organizations.FirstOrDefaultAsync(o => o.Id == organizationId, ct);
         if (organization is null) return NotFound();
+
+        // The logo is an asset stored by the server (POST /api/v1/branding/logo), never an
+        // external URL: a tenant must not be able to make a console or endpoint load a third party.
+        if (!string.IsNullOrWhiteSpace(request.LogoUrl))
+            return BadRequest(new { error = "An external logo URL is not accepted; upload the logo with POST /api/v1/branding/logo." });
+        if (request.BrandName is { Length: > 0 } brandName && brandName.Any(char.IsControl))
+            return BadRequest(new { error = "The brand name must not contain control characters." });
+
         organization.BrandName = NormalizeOptional(request.BrandName);
-        organization.LogoUrl = NormalizeOptional(request.LogoUrl);
+        organization.LogoUrl = null;
         organization.PrimaryColor = NormalizeColor(request.PrimaryColor);
         await _db.SaveChangesAsync(ct);
         await AuditAsync(userId.Value, organizationId, "organization.branding.update", "Tenant branding updated", ct);

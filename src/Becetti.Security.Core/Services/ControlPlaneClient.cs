@@ -21,6 +21,8 @@ public interface IControlPlaneClient
     Task<OperationResult> UploadPostureAsync(AgentPostureReport posture, CancellationToken ct = default);
     Task<OperationResult> UploadInventoryAsync(AgentInventoryReport inventory, CancellationToken ct = default);
     Task<OperationResult<AgentScript>> GetScriptAsync(Guid scriptId, CancellationToken ct = default);
+    Task<OperationResult<IReadOnlyList<AgentPlugin>>> GetPluginsAsync(CancellationToken ct = default);
+    Task<OperationResult<AgentBranding>> GetBrandingAsync(CancellationToken ct = default);
     Task<OperationResult<AgentPolicy>> GetPolicyAsync(CancellationToken ct = default);
     Task<OperationResult> AcknowledgePolicyAsync(Guid policyId, int version, CancellationToken ct = default);
     Task<OperationResult<IReadOnlyList<AgentCommand>>> PollCommandsAsync(CancellationToken ct = default);
@@ -136,6 +138,12 @@ public sealed class ControlPlaneClient : IControlPlaneClient
 
     public Task<OperationResult<AgentScript>> GetScriptAsync(Guid scriptId, CancellationToken ct = default) =>
         SendAsync<AgentScript>(HttpMethod.Get, $"/api/v1/agent/scripts/{scriptId}", null, ct);
+
+    public Task<OperationResult<IReadOnlyList<AgentPlugin>>> GetPluginsAsync(CancellationToken ct = default) =>
+        SendAsync<IReadOnlyList<AgentPlugin>>(HttpMethod.Get, "/api/v1/agent/plugins", null, ct);
+
+    public Task<OperationResult<AgentBranding>> GetBrandingAsync(CancellationToken ct = default) =>
+        SendAsync<AgentBranding>(HttpMethod.Get, "/api/v1/agent/branding", null, ct);
 
     public Task<OperationResult<AgentPolicy>> GetPolicyAsync(CancellationToken ct = default) =>
         SendAsync<AgentPolicy>(HttpMethod.Get, "/api/v1/agent/policy", null, ct);

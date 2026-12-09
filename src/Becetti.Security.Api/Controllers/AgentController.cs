@@ -405,6 +405,37 @@ public sealed class AgentController : ControllerBase
         return indicators.Select(ThreatIntelController.ToResponse).ToList();
     }
 
+    /// <summary>
+    /// The plugin versions this endpoint's organization has enabled. Each one carries the server's
+    /// signature; the endpoint verifies it and the content hash before the YARA compiler sees it.
+    /// </summary>
+    [HttpGet("plugins")]
+    [Authorize(AuthenticationSchemes = DeviceAuthenticationHandler.SchemeName)]
+    public async Task<ActionResult<List<AgentPluginDto>>> Plugins(CancellationToken ct)
+    {
+        var device = await GetCurrentDeviceAsync(ct);
+        if (device is null)
+            return Unauthorized();
+
+        var plugins = await _db.Plugins.AsNoTracking()
+            .Where(p => p.OrganizationId == device.OrganizationId && p.EnabledVersionId != null)
+            .OrderBy(p => p.Name)
+            .ToListAsync(ct);
+        var versionIds = plugins.Select(p => p.EnabledVersionId!.Value).ToList();
+        var versions = await _db.PluginVersions.AsNoTracking()
+            .Where(v => versionIds.Contains(v.Id))
+            .ToDictionaryAsync(v => v.Id, ct);
+
+        var result = new List<AgentPluginDto>(plugins.Count);
+        foreach (var plugin in plugins)
+        {
+            if (versions.TryGetValue(plugin.EnabledVersionId!.Value, out var version))
+                result.Add(PluginCatalogService.ToAgentDto(plugin, version));
+        }
+
+        return Ok(result);
+    }
+
     private static InventoryResponse ToInventoryResponse(DeviceInventory inventory, string deviceName) => new()
     {
         DeviceRecordId = inventory.DeviceRecordId,

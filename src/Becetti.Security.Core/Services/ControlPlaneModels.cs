@@ -156,6 +156,31 @@ public sealed class AgentInventoryReport
     public List<AgentInventoryPackage> Packages { get; set; } = new();
 }
 
+/// <summary>One enabled plugin version the endpoint receives from the control plane.</summary>
+public sealed class AgentPlugin
+{
+    public Guid PluginId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Category { get; set; } = "Yara";
+    public int Version { get; set; }
+    public string Sha256 { get; set; } = string.Empty;
+    public string Signature { get; set; } = string.Empty;
+    public string KeyId { get; set; } = string.Empty;
+    public int SizeBytes { get; set; }
+    public string Content { get; set; } = string.Empty;
+}
+
+/// <summary>The branding of the endpoint's own organization.</summary>
+public sealed class AgentBranding
+{
+    public string? BrandName { get; set; }
+    public string? PrimaryColor { get; set; }
+    public bool HasLogo { get; set; }
+    public string? LogoUrl { get; set; }
+    public string? SupportEmail { get; set; }
+    public string? SupportUrl { get; set; }
+}
+
 /// <summary>An approved script fetched for a signed RunScript command.</summary>
 public sealed class AgentScript
 {

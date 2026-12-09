@@ -995,3 +995,73 @@ public sealed class AiAnalysis
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
+
+// ------------------------------- Signed plugin catalog (phase 8) -------------------------------
+
+/// <summary>
+/// A tenant's catalog entry for a detection-content pack (YARA rules). Versions are immutable and
+/// signed by the server; an administrator pins one version for the tenant's endpoints.
+/// </summary>
+public sealed class Plugin
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    [Required, MaxLength(128)]
+    public string Name { get; set; } = string.Empty;
+
+    [MaxLength(1000)]
+    public string? Description { get; set; }
+
+    /// <summary>Yara.</summary>
+    [Required, MaxLength(32)]
+    public string Category { get; set; } = "Yara";
+
+    /// <summary>The version the tenant's endpoints receive; null when the plugin is not enabled.</summary>
+    public Guid? EnabledVersionId { get; set; }
+
+    public Guid? EnabledByUserId { get; set; }
+    public DateTimeOffset? EnabledAt { get; set; }
+
+    public Guid? CreatedByUserId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public Organization Organization { get; set; } = null!;
+    public PluginVersion? EnabledVersion { get; set; }
+    public ICollection<PluginVersion> Versions { get; set; } = new List<PluginVersion>();
+}
+
+/// <summary>One immutable, signed version of a plugin's content.</summary>
+public sealed class PluginVersion
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid PluginId { get; set; }
+
+    public int Version { get; set; }
+
+    [Required, MaxLength(64)]
+    public string Sha256 { get; set; } = string.Empty;
+
+    /// <summary>ECDSA signature over the plugin payload; never null for a published version.</summary>
+    [Required]
+    public string Signature { get; set; } = string.Empty;
+
+    [Required, MaxLength(32)]
+    public string KeyId { get; set; } = string.Empty;
+
+    [Required]
+    public string Content { get; set; } = string.Empty;
+
+    public int SizeBytes { get; set; }
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+
+    public Guid? PublishedByUserId { get; set; }
+    public DateTimeOffset PublishedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public Plugin Plugin { get; set; } = null!;
+}

@@ -71,6 +71,7 @@ builder.Services.AddHostedService<TelemetryRetentionService>();
 // account security.
 builder.Services.AddScoped<PatchOrchestrationService>();
 builder.Services.AddScoped<ScriptCatalogService>();
+builder.Services.AddScoped<PluginCatalogService>();
 builder.Services.AddScoped<ComplianceEvidenceService>();
 builder.Services.AddSingleton<EvidenceSchedulerService>();
 builder.Services.AddHostedService<EvidenceSchedulerHostedService>();

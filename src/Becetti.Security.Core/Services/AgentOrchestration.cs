@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Becetti.Security.Core.Models;
 
@@ -556,5 +558,264 @@ public sealed class DlpClipboardInspector
             Action = _policy.ClipboardAction,
             Notice = _policy.NoticeText
         };
+    }
+}
+
+// ------------------------------- Signed plugins -------------------------------
+
+/// <summary>What applying the tenant's plugin list changed on this endpoint.</summary>
+public sealed class AgentPluginApplication
+{
+    public int Imported { get; init; }
+    public int Removed { get; init; }
+    public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+}
+
+/// <summary>
+/// Imports the plugin versions the tenant enabled. Nothing reaches the YARA engine unless its
+/// content hash and the server's signature over the plugin payload both verify against the key
+/// the endpoint enrolled with; the native compiler then validates the rules before they are
+/// activated. A version that is no longer enabled is removed again.
+/// </summary>
+public interface IAgentPluginService
+{
+    Task<AgentPluginApplication> ApplyAsync(
+        IReadOnlyList<AgentPlugin> plugins, string publicKeySpkiBase64, CancellationToken ct = default);
+}
+
+public sealed class AgentPluginService : IAgentPluginService
+{
+    public const string PayloadVersion = "BECETTI-PLUGIN-V1";
+
+    private sealed record AppliedPlugin(int Version, string Sha256, string RuleId);
+
+    private readonly IYaraEngineService _yara;
+    private readonly ISettingsService _settings;
+
+    public AgentPluginService(IYaraEngineService yara, ISettingsService settings)
+    {
+        _yara = yara;
+        _settings = settings;
+    }
+
+    /// <summary>The exact string the server signed; rebuilt from what the endpoint received.</summary>
+    public static string CanonicalPayload(AgentPlugin plugin) => string.Join(
+        "\n",
+        PayloadVersion,
+        plugin.PluginId.ToString("D"),
+        plugin.Version.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        plugin.Sha256,
+        plugin.SizeBytes.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    public static bool IsAuthentic(AgentPlugin plugin, string publicKeySpkiBase64, out string reason)
+    {
+        reason = string.Empty;
+        if (!string.Equals(plugin.Category, "Yara", StringComparison.OrdinalIgnoreCase))
+        {
+            reason = "the category is not supported on this endpoint";
+            return false;
+        }
+
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(plugin.Content ?? string.Empty))).ToLowerInvariant();
+        if (!string.Equals(hash, plugin.Sha256, StringComparison.OrdinalIgnoreCase) ||
+            Encoding.UTF8.GetByteCount(plugin.Content ?? string.Empty) != plugin.SizeBytes)
+        {
+            reason = "the content does not match the signed hash";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(plugin.Signature) || string.IsNullOrWhiteSpace(publicKeySpkiBase64))
+        {
+            reason = "the plugin is not signed";
+            return false;
+        }
+
+        try
+        {
+            using var ecdsa = ECDsa.Create();
+            ecdsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKeySpkiBase64), out _);
+            if (!string.Equals(plugin.KeyId, CommandSignatureVerifier.KeyIdFor(publicKeySpkiBase64), StringComparison.OrdinalIgnoreCase))
+            {
+                reason = "the plugin was signed with an unknown key";
+                return false;
+            }
+
+            var valid = ecdsa.VerifyData(
+                Encoding.UTF8.GetBytes(CanonicalPayload(plugin)),
+                Convert.FromBase64String(plugin.Signature),
+                HashAlgorithmName.SHA256);
+            if (!valid)
+                reason = "the signature is not valid";
+            return valid;
+        }
+        catch (Exception ex) when (ex is FormatException or CryptographicException or ArgumentException)
+        {
+            reason = "the signature could not be checked: " + ex.Message;
+            return false;
+        }
+    }
+
+    public async Task<AgentPluginApplication> ApplyAsync(
+        IReadOnlyList<AgentPlugin> plugins, string publicKeySpkiBase64, CancellationToken ct = default)
+    {
+        var state = await LoadStateAsync(ct).ConfigureAwait(false);
+        var notes = new List<string>();
+        var imported = 0;
+        var removed = 0;
+        var seen = new HashSet<Guid>();
+
+        foreach (var plugin in plugins)
+        {
+            seen.Add(plugin.PluginId);
+            if (!IsAuthentic(plugin, publicKeySpkiBase64, out var reason))
+            {
+                notes.Add($"{plugin.Name} v{plugin.Version} was refused: {reason}.");
+                continue;
+            }
+
+            state.TryGetValue(plugin.PluginId, out var applied);
+            if (applied is not null && applied.Version == plugin.Version && applied.Sha256 == plugin.Sha256)
+                continue; // already loaded
+
+            // A newer version replaces the rule file of the older one.
+            if (applied is not null)
+            {
+                await _yara.RemoveRuleFileAsync(applied.RuleId, ct).ConfigureAwait(false);
+                state.Remove(plugin.PluginId);
+            }
+
+            var path = Path.Combine(Path.GetTempPath(), $"becetti-plugin-{plugin.PluginId:N}-v{plugin.Version}.yar");
+            try
+            {
+                await File.WriteAllTextAsync(path, plugin.Content, new UTF8Encoding(false), ct).ConfigureAwait(false);
+                var result = await _yara.ImportRuleFileAsync(path, ct).ConfigureAwait(false);
+                if (!result.Success || result.Value is null)
+                {
+                    notes.Add($"{plugin.Name} v{plugin.Version} was rejected by the YARA compiler: {result.Message}");
+                    continue;
+                }
+
+                state[plugin.PluginId] = new AppliedPlugin(plugin.Version, plugin.Sha256, result.Value.Id);
+                imported++;
+            }
+            finally
+            {
+                try { File.Delete(path); } catch { /* the temp file is best-effort */ }
+            }
+        }
+
+        // Versions that are no longer enabled are removed from the engine.
+        foreach (var pluginId in state.Keys.ToList())
+        {
+            if (seen.Contains(pluginId))
+                continue;
+
+            var applied = state[pluginId];
+            var removal = await _yara.RemoveRuleFileAsync(applied.RuleId, ct).ConfigureAwait(false);
+            state.Remove(pluginId);
+            if (removal.Success)
+                removed++;
+            else
+                notes.Add($"A plugin that is no longer enabled could not be removed: {removal.Message}");
+        }
+
+        await SaveStateAsync(state, ct).ConfigureAwait(false);
+        return new AgentPluginApplication { Imported = imported, Removed = removed, Notes = notes };
+    }
+
+    private string StatePath => Path.Combine(_settings.DataDirectory, "agent-plugins.json");
+
+    private async Task<Dictionary<Guid, AppliedPlugin>> LoadStateAsync(CancellationToken ct)
+    {
+        try
+        {
+            if (!File.Exists(StatePath))
+                return new Dictionary<Guid, AppliedPlugin>();
+
+            var json = await File.ReadAllTextAsync(StatePath, ct).ConfigureAwait(false);
+            var stored = JsonSerializer.Deserialize<Dictionary<string, AppliedPlugin>>(json);
+            return stored is null
+                ? new Dictionary<Guid, AppliedPlugin>()
+                : stored.Where(pair => Guid.TryParse(pair.Key, out _))
+                    .ToDictionary(pair => Guid.Parse(pair.Key), pair => pair.Value);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return new Dictionary<Guid, AppliedPlugin>();
+        }
+    }
+
+    private async Task SaveStateAsync(Dictionary<Guid, AppliedPlugin> state, CancellationToken ct)
+    {
+        try
+        {
+            Directory.CreateDirectory(_settings.DataDirectory);
+            var stored = state.ToDictionary(pair => pair.Key.ToString("D"), pair => pair.Value);
+            await File.WriteAllTextAsync(StatePath, JsonSerializer.Serialize(stored), ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Without the state file the next cycle simply imports again; nothing is lost.
+        }
+    }
+}
+
+// ------------------------------- Branding -------------------------------
+
+/// <summary>
+/// The branding of the endpoint's organization as last received. Values are validated here, so
+/// the UI only ever sees a printable brand name and a six-digit hex color.
+/// </summary>
+public sealed class AgentBrandingState
+{
+    private static readonly Regex ColorPattern = new("^#[0-9A-Fa-f]{6}$", RegexOptions.Compiled);
+    private readonly object _gate = new();
+    private AgentBranding? _current;
+
+    public AgentBranding? Current
+    {
+        get { lock (_gate) return _current; }
+    }
+
+    public event Action<AgentBranding>? Changed;
+
+    public void Update(AgentBranding? branding)
+    {
+        AgentBranding? next = null;
+        if (branding is not null)
+        {
+            var name = branding.BrandName?.Trim();
+            if (name is { Length: > 128 })
+                name = name[..128];
+            if (name is not null && name.Any(char.IsControl))
+                name = null;
+
+            next = new AgentBranding
+            {
+                BrandName = string.IsNullOrWhiteSpace(name) ? null : name,
+                PrimaryColor = branding.PrimaryColor is { } color && ColorPattern.IsMatch(color) ? color.ToUpperInvariant() : null,
+                HasLogo = branding.HasLogo,
+                LogoUrl = branding.LogoUrl,
+                SupportEmail = branding.SupportEmail,
+                SupportUrl = branding.SupportUrl
+            };
+        }
+
+        lock (_gate)
+        {
+            var previous = _current;
+            if (previous is null && next is null)
+                return;
+            if (previous is not null && next is not null &&
+                previous.BrandName == next.BrandName && previous.PrimaryColor == next.PrimaryColor &&
+                previous.HasLogo == next.HasLogo && previous.SupportEmail == next.SupportEmail &&
+                previous.SupportUrl == next.SupportUrl)
+                return;
+
+            _current = next;
+        }
+
+        if (next is not null)
+            Changed?.Invoke(next);
     }
 }

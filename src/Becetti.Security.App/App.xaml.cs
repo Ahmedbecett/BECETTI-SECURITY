@@ -171,6 +171,8 @@ public partial class App : Application
         services.AddSingleton<ControlPlaneAgentService>();
         services.AddSingleton<DlpPolicyState>();
         services.AddSingleton<DlpClipboardInspector>();
+        services.AddSingleton<IAgentPluginService, AgentPluginService>();
+        services.AddSingleton<AgentBrandingState>();
 
         services.AddHttpClient<ICloudService, CloudService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IBecettiAiService, BecettiAiService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
@@ -267,6 +269,14 @@ public partial class App : Application
         _window = mainWindow;
         MainWindow = mainWindow;
         mainWindow.Activate();
+
+        // The organization's branding (title and title bar color) is applied when the agent
+        // receives it; nothing is fetched when the endpoint is not enrolled.
+        var brandingState = Services.GetRequiredService<AgentBrandingState>();
+        brandingState.Changed += branding => mainWindow.DispatcherQueue.TryEnqueue(
+            () => mainWindow.ApplyTenantBranding(branding.BrandName, branding.PrimaryColor));
+        if (brandingState.Current is { } currentBranding)
+            mainWindow.ApplyTenantBranding(currentBranding.BrandName, currentBranding.PrimaryColor);
 
         WireAdvancedSecurityGuards(settings, notifications, mainWindow.DispatcherQueue);
 

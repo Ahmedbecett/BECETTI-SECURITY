@@ -17,6 +17,9 @@ public sealed class AgentCycleReport
     public bool PostureUploaded { get; init; }
 
     public bool InventoryUploaded { get; init; }
+
+    /// <summary>Plugin versions imported or removed during this cycle.</summary>
+    public int PluginsApplied { get; init; }
     public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
 }
 
@@ -33,6 +36,8 @@ public sealed class ControlPlaneAgentService
     private readonly AgentPolicyApplier _policies;
     private readonly IAgentPostureCollector _posture;
     private readonly IAgentInventoryCollector? _inventory;
+    private readonly IAgentPluginService? _plugins;
+    private readonly AgentBrandingState? _branding;
 
     private int _appliedPolicyVersion = -1;
     private int _heartbeatSeconds = 300;
@@ -46,7 +51,9 @@ public sealed class ControlPlaneAgentService
         AgentTelemetryQueue telemetry,
         AgentPolicyApplier policies,
         IAgentPostureCollector posture,
-        IAgentInventoryCollector? inventory = null)
+        IAgentInventoryCollector? inventory = null,
+        IAgentPluginService? plugins = null,
+        AgentBrandingState? branding = null)
     {
         _client = client;
         _executor = executor;
@@ -54,6 +61,8 @@ public sealed class ControlPlaneAgentService
         _policies = policies;
         _posture = posture;
         _inventory = inventory;
+        _plugins = plugins;
+        _branding = branding;
     }
 
     /// <summary>Endpoint events waiting to be uploaded (producers call <see cref="AgentTelemetryQueue.Enqueue"/>).</summary>
@@ -196,6 +205,31 @@ public sealed class ControlPlaneAgentService
                 notes.Add("The software inventory was not accepted: " + result.Message);
         }
 
+        // ---- Signed plugins (first cycle, then every fourth) ----
+        var pluginsApplied = 0;
+        if (_plugins is not null && (_cycles - 1) % 4 == 0)
+        {
+            var fetched = await _client.GetPluginsAsync(ct).ConfigureAwait(false);
+            if (!fetched.Success || fetched.Value is null)
+            {
+                notes.Add("Plugins could not be fetched: " + fetched.Message);
+            }
+            else
+            {
+                var application = await _plugins.ApplyAsync(fetched.Value, session.CommandPublicKey, ct).ConfigureAwait(false);
+                pluginsApplied = application.Imported + application.Removed;
+                foreach (var note in application.Notes)
+                    notes.Add("Plugin: " + note);
+            }
+        }
+
+        // ---- Branding of the endpoint's organization (first cycle, then every twelfth) ----
+        if (_branding is not null && (_cycles - 1) % 12 == 0)
+        {
+            var branding = await _client.GetBrandingAsync(ct).ConfigureAwait(false);
+            _branding.Update(branding.Success ? branding.Value : null);
+        }
+
         return new AgentCycleReport
         {
             Reachable = true,
@@ -205,6 +239,7 @@ public sealed class ControlPlaneAgentService
             TelemetryUploaded = uploaded,
             PostureUploaded = postureUploaded,
             InventoryUploaded = inventoryUploaded,
+            PluginsApplied = pluginsApplied,
             Notes = notes
         };
     }

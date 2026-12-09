@@ -64,6 +64,14 @@ public sealed class Organization
     [MaxLength(512)] public string? LogoUrl { get; set; }
     [MaxLength(16)] public string? PrimaryColor { get; set; }
 
+    /// <summary>
+    /// Logo asset stored by the server (validated PNG/JPEG/WebP, at most 256 KiB). An external
+    /// logo URL is never accepted; <see cref="LogoUrl"/> is derived from this asset.
+    /// </summary>
+    [MaxLength(64)] public string? LogoContentType { get; set; }
+    [MaxLength(64)] public string? LogoSha256 { get; set; }
+    public byte[]? LogoBytes { get; set; }
+
     /// <summary>White-label support contact shown in the console and the agent.</summary>
     [MaxLength(256)] public string? SupportEmail { get; set; }
     [MaxLength(512)] public string? SupportUrl { get; set; }

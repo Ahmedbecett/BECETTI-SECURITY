@@ -380,3 +380,87 @@ public sealed class SsoStatusResponse
     public string? Authority { get; set; }
     public List<string> AllowedEmailDomains { get; set; } = new();
 }
+
+// ------------------------------- Signed plugin catalog -------------------------------
+
+public sealed class CreatePluginRequest
+{
+    [Required, MinLength(2), MaxLength(128)]
+    public string Name { get; set; } = string.Empty;
+
+    [MaxLength(1000)]
+    public string? Description { get; set; }
+}
+
+public sealed class PublishPluginVersionRequest
+{
+    /// <summary>YARA rule text. Validated and signed by the server before it is stored.</summary>
+    [Required, MinLength(1), MaxLength(524288)]
+    public string Content { get; set; } = string.Empty;
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+}
+
+public sealed class EnablePluginRequest
+{
+    [Range(1, 100000)]
+    public int Version { get; set; }
+}
+
+public sealed class PluginVersionResponse
+{
+    public Guid Id { get; set; }
+    public int Version { get; set; }
+    public string Sha256 { get; set; } = string.Empty;
+    public string KeyId { get; set; } = string.Empty;
+    public int SizeBytes { get; set; }
+    public string? Notes { get; set; }
+    public Guid? PublishedByUserId { get; set; }
+    public DateTimeOffset PublishedAt { get; set; }
+}
+
+public sealed class PluginResponse
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string Category { get; set; } = string.Empty;
+    public Guid? EnabledVersionId { get; set; }
+    public int? EnabledVersion { get; set; }
+    public Guid? EnabledByUserId { get; set; }
+    public DateTimeOffset? EnabledAt { get; set; }
+    public Guid? CreatedByUserId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public List<PluginVersionResponse> Versions { get; set; } = new();
+}
+
+/// <summary>One enabled plugin version as the endpoint receives it (content included).</summary>
+public sealed class AgentPluginDto
+{
+    public Guid PluginId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public int Version { get; set; }
+    public string Sha256 { get; set; } = string.Empty;
+    public string Signature { get; set; } = string.Empty;
+    public string KeyId { get; set; } = string.Empty;
+    public int SizeBytes { get; set; }
+    public string Content { get; set; } = string.Empty;
+}
+
+// ------------------------------- Branding -------------------------------
+
+public sealed class BrandingResponse
+{
+    public string? BrandName { get; set; }
+    public string? PrimaryColor { get; set; }
+    public bool HasLogo { get; set; }
+
+    /// <summary>Relative path of this tenant's logo (null when none is stored). Never an external URL.</summary>
+    public string? LogoUrl { get; set; }
+
+    public string? SupportEmail { get; set; }
+    public string? SupportUrl { get; set; }
+}
