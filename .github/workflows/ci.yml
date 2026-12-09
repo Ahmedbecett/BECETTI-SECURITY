@@ -243,6 +243,7 @@ jobs:
           for db in becetti_from_migrations becetti_from_model; do
             pg_dump --schema-only --no-owner --no-privileges -h localhost -U becetti "$db" 2>> /tmp/schema-check.log \
               | grep -v '^--' | grep -v '^[[:space:]]*$' \
+              | grep -v '^\\\(un\)\?restrict ' \
               | awk '
                   /CREATE TABLE .*__EFMigrationsHistory/ { inblock = 1; next }
                   inblock { if (/^\);/) inblock = 0; next }
@@ -259,6 +260,10 @@ jobs:
           fi
           echo "The migration chain produces exactly the schema the EF model expects ($(wc -l < /tmp/becetti_from_model.norm) normalized schema lines)."
 
+      # pg_dump (PostgreSQL 16.10+) wraps its output in "\restrict <random key>" /
+      # "\unrestrict <key>" meta-commands. The key is random per invocation, so those lines
+      # are dropped before the two dumps are compared.
+      #
       # The step above spends its annotation budget on the first lines of the diff; this
       # step continues it so a long diff is not cut off after eight lines. The history
       # table (__EFMigrationsHistory) exists only in the migration database, so the whole

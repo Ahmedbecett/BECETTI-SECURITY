@@ -50,7 +50,12 @@ public sealed partial class AddOrganizations : Migration
                 Id = table.Column<Guid>(type: "uuid", nullable: false),
                 OrganizationId = table.Column<Guid>(type: "uuid", nullable: false),
                 UserId = table.Column<Guid>(type: "uuid", nullable: false),
-                Role = table.Column<string>(type: "text", nullable: false),
+                // character varying(16) from the start, exactly as the model declares it. The
+                // column used to be created as "text" and narrowed later, which left the
+                // CK_OrganizationMemberships_Role expression parsed against text (its literals
+                // stay typed text after the ALTER), so the schema produced by the migrations
+                // differed from the schema the model produces.
+                Role = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
                 CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 AddedByUserId = table.Column<Guid>(type: "uuid", nullable: false)
             },
