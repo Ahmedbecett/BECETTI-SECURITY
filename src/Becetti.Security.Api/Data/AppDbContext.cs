@@ -49,6 +49,9 @@ public sealed class AppDbContext : DbContext
     public DbSet<LicenseKey> LicenseKeys => Set<LicenseKey>();
     public DbSet<ThreatIndicator> ThreatIndicators => Set<ThreatIndicator>();
     public DbSet<AiAnalysis> AiAnalyses => Set<AiAnalysis>();
+    public DbSet<DeviceInventory> DeviceInventories => Set<DeviceInventory>();
+    public DbSet<ManagedScript> ManagedScripts => Set<ManagedScript>();
+    public DbSet<CloudConnection> CloudConnections => Set<CloudConnection>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -334,6 +337,30 @@ public sealed class AppDbContext : DbContext
             entity.HasIndex(e => e.DeviceRecordId);
             entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<Device>().WithMany().HasForeignKey(e => e.DeviceRecordId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<DeviceInventory>(entity =>
+        {
+            entity.HasIndex(e => e.DeviceRecordId).IsUnique();
+            entity.HasIndex(e => e.OrganizationId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Device>().WithMany().HasForeignKey(e => e.DeviceRecordId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ManagedScript>(entity =>
+        {
+            entity.HasIndex(e => new { e.OrganizationId, e.Name }).IsUnique();
+            entity.HasIndex(e => new { e.OrganizationId, e.Status });
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.ApprovedByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<CloudConnection>(entity =>
+        {
+            entity.HasIndex(e => new { e.OrganizationId, e.Provider });
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<PatchRing>(entity =>

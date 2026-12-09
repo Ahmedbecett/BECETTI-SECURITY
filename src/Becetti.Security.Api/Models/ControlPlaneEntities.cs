@@ -843,6 +843,133 @@ public sealed class ThreatIndicator
 }
 
 /// <summary>Audit record of an AI analyst interaction (what was asked, what was answered, by whom).</summary>
+/// <summary>
+/// Software inventory reported by an endpoint from the local package manager (winget metadata
+/// only: package id, name, installed version, available version). One row per device, replaced
+/// on every upload, so the console always shows the latest inventory.
+/// </summary>
+public sealed class DeviceInventory
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    public Guid DeviceRecordId { get; set; }
+
+    public DateTimeOffset CollectedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public int PackageCount { get; set; }
+
+    public int OutdatedCount { get; set; }
+
+    public bool PackageManagerAvailable { get; set; } = true;
+
+    /// <summary>JSON array of {id, name, installedVersion, availableVersion} (bounded).</summary>
+    [Required, MaxLength(200000)]
+    public string PackagesJson { get; set; } = "[]";
+}
+
+/// <summary>
+/// A reviewed PowerShell script that may be sent to endpoints. A script is never executed
+/// unsigned: it must be approved by a second administrator, and the command that delivers it is
+/// signed and pins the SHA-256 of this exact body.
+/// </summary>
+public sealed class ManagedScript
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    [Required, MaxLength(128)]
+    public string Name { get; set; } = string.Empty;
+
+    [MaxLength(1000)]
+    public string? Description { get; set; }
+
+    /// <summary>Incremented on every body edit; an approval applies to one version only.</summary>
+    public int Version { get; set; } = 1;
+
+    [Required, MaxLength(16000)]
+    public string Body { get; set; } = string.Empty;
+
+    /// <summary>SHA-256 (hex) of the UTF-8 body; the value pinned in every signed command.</summary>
+    [Required, MaxLength(64)]
+    public string Sha256 { get; set; } = string.Empty;
+
+    /// <summary>Draft | Approved | Disabled.</summary>
+    [Required, MaxLength(16)]
+    public string Status { get; set; } = "Draft";
+
+    public int TimeoutSeconds { get; set; } = 120;
+
+    public int MaxOutputChars { get; set; } = 8000;
+
+    /// <summary>JSON array of the commands/executables this script is allowed to call.</summary>
+    [Required, MaxLength(4000)]
+    public string AllowedCommandsJson { get; set; } = "[]";
+
+    public Guid? CreatedByUserId { get; set; }
+
+    public Guid? ApprovedByUserId { get; set; }
+
+    public DateTimeOffset? ApprovedAt { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// A read-only cloud posture connection (Microsoft 365, AWS or GitHub). The credential is stored
+/// AES-256-GCM encrypted with the server master key and is never returned by the API.
+/// </summary>
+public sealed class CloudConnection
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    /// <summary>Microsoft365 | Aws | Github.</summary>
+    [Required, MaxLength(32)]
+    public string Provider { get; set; } = string.Empty;
+
+    [Required, MaxLength(128)]
+    public string DisplayName { get; set; } = string.Empty;
+
+    /// <summary>Entra tenant id, AWS account id or GitHub organization login.</summary>
+    [Required, MaxLength(128)]
+    public string Scope { get; set; } = string.Empty;
+
+    /// <summary>Encrypted credential (v1:nonce:tag:cipher); never returned.</summary>
+    [Required, MaxLength(4000)]
+    public string SecretCipher { get; set; } = string.Empty;
+
+    /// <summary>What kind of credential it is (PAT, app secret, access key) - not the value.</summary>
+    [MaxLength(64)]
+    public string? SecretKind { get; set; }
+
+    public bool Enabled { get; set; } = true;
+
+    public DateTimeOffset? LastCheckedAt { get; set; }
+
+    /// <summary>Ok | Partial | Error.</summary>
+    [MaxLength(16)]
+    public string? LastStatus { get; set; }
+
+    [MaxLength(1000)]
+    public string? LastError { get; set; }
+
+    /// <summary>JSON array of the findings of the last check (bounded).</summary>
+    [Required, MaxLength(16000)]
+    public string FindingsJson { get; set; } = "[]";
+
+    public Guid? CreatedByUserId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 public sealed class AiAnalysis
 {
     public Guid Id { get; set; } = Guid.NewGuid();

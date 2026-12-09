@@ -24,7 +24,7 @@ jobs:
   generate:
     runs-on: ubuntu-latest
     env:
-      MIGRATION_NAME: AddControlPlaneIndexes
+      MIGRATION_NAME: AddOrchestrationTables
       CHUNK: 4000
       # Program.cs validates these before the host is built, and `dotnet ef`
       # builds and starts the host to create the DbContext.
