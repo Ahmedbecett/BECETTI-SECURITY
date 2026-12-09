@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       MIGRATION_NAME: AddControlPlane
-      CHUNK: 16000
+      CHUNK: 4000
       # Program.cs validates these before the host is built, and `dotnet ef`
       # builds and starts the host to create the DbContext.
       ConnectionStrings__Postgres: "Host=localhost;Port=5432;Database=becetti_security;Username=becetti;Password=becetti_ci_password"
@@ -74,12 +74,14 @@ jobs:
             exit "$status"
           fi
 
-          # One tab-separated line per base64 chunk: file, index/total, byte size, sha256, payload.
+          # One tab-separated line per chunk: file, index/total, byte size, sha256, payload.
+          # The payload is gzip+base64 because a check-run annotation message is cut off at
+          # 4096 characters and the generated C# files are large but very compressible.
           : > chunks.txt
           chunks=0
           while IFS= read -r f; do
             [ -f "$f" ] || continue
-            b64=$(base64 -w0 "$f")
+            b64=$(gzip -9 -n -c "$f" | base64 -w0)
             len=${#b64}
             sha=$(sha256sum "$f" | cut -d' ' -f1)
             size=$(stat -c %s "$f")
@@ -110,41 +112,35 @@ jobs:
         if: steps.prep.outputs.chunks != '0'
         run: |
           sed -n '1,8p' chunks.txt | while IFS=$'\t' read -r f idx size sha part; do
-            echo "::error title=EFGEN|$f|$idx|size=$size|sha256=$sha::$part"
+            echo "::error title=EFGEN|$f|$idx|size=$size|sha256=$sha|gzip::$part"
           done
       - name: Emit chunks 9-16
         if: steps.prep.outputs.chunks != '0'
         run: |
           sed -n '9,16p' chunks.txt | while IFS=$'\t' read -r f idx size sha part; do
-            echo "::error title=EFGEN|$f|$idx|size=$size|sha256=$sha::$part"
+            echo "::error title=EFGEN|$f|$idx|size=$size|sha256=$sha|gzip::$part"
           done
       - name: Emit chunks 17-24
         if: steps.prep.outputs.chunks != '0'
         run: |
           sed -n '17,24p' chunks.txt | while IFS=$'\t' read -r f idx size sha part; do
-            echo "::error title=EFGEN|$f|$idx|size=$size|sha256=$sha::$part"
+            echo "::error title=EFGEN|$f|$idx|size=$size|sha256=$sha|gzip::$part"
           done
       - name: Emit chunks 25-32
         if: steps.prep.outputs.chunks != '0'
         run: |
           sed -n '25,32p' chunks.txt | while IFS=$'\t' read -r f idx size sha part; do
-            echo "::error title=EFGEN|$f|$idx|size=$size|sha256=$sha::$part"
+            echo "::error title=EFGEN|$f|$idx|size=$size|sha256=$sha|gzip::$part"
           done
       - name: Emit chunks 33-40
         if: steps.prep.outputs.chunks != '0'
         run: |
           sed -n '33,40p' chunks.txt | while IFS=$'\t' read -r f idx size sha part; do
-            echo "::error title=EFGEN|$f|$idx|size=$size|sha256=$sha::$part"
+            echo "::error title=EFGEN|$f|$idx|size=$size|sha256=$sha|gzip::$part"
           done
       - name: Emit chunks 41-48
         if: steps.prep.outputs.chunks != '0'
         run: |
           sed -n '41,48p' chunks.txt | while IFS=$'\t' read -r f idx size sha part; do
-            echo "::error title=EFGEN|$f|$idx|size=$size|sha256=$sha::$part"
-          done
-      - name: Emit chunks 49-64
-        if: steps.prep.outputs.chunks != '0'
-        run: |
-          sed -n '49,64p' chunks.txt | while IFS=$'\t' read -r f idx size sha part; do
-            echo "::error title=EFGEN|$f|$idx|size=$size|sha256=$sha::$part"
+            echo "::error title=EFGEN|$f|$idx|size=$size|sha256=$sha|gzip::$part"
           done
