@@ -269,6 +269,28 @@ public sealed class ControlPlaneAgentTests
         Assert.Empty(queue.Drain(10));
     }
 
+    [Fact]
+    public void TelemetryQueue_NormalizesEventsToTheServerLimits()
+    {
+        var queue = new AgentTelemetryQueue();
+        queue.Enqueue(new AgentTelemetryEvent
+        {
+            EventType = new string('a', 100),
+            Severity = "Critical",
+            Title = new string('b', 400),
+            Detail = new string('c', 5000),
+            Sha256 = "not-a-hash",
+            OccurredAt = default
+        });
+
+        var queued = Assert.Single(queue.Drain(1));
+        Assert.Equal(64, queued.EventType.Length);
+        Assert.Equal(256, queued.Title.Length);
+        Assert.Equal(4000, queued.Detail!.Length);
+        Assert.Null(queued.Sha256);
+        Assert.True(queued.OccurredAt > DateTimeOffset.UtcNow.AddMinutes(-1));
+    }
+
     // ------------------------------- HTTP client -------------------------------
 
     [Fact]

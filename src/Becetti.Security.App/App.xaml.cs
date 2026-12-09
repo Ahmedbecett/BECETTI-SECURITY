@@ -158,6 +158,17 @@ public partial class App : Application
             PooledConnectionLifetime = TimeSpan.FromMinutes(5)
         };
 
+        // Control-plane agent (enterprise / MSP edition): enrollment, central policy,
+        // signed remote commands, telemetry and posture upload.
+        services.AddSingleton<IAgentSessionStore, DpapiAgentSessionStore>();
+        services.AddHttpClient<IControlPlaneClient, ControlPlaneClient>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
+        services.AddSingleton<AgentTelemetryQueue>();
+        services.AddSingleton<AgentPolicyApplier>();
+        services.AddSingleton<IAgentPostureCollector, WindowsAgentPostureCollector>();
+        services.AddSingleton<IAgentCommandActions, WindowsAgentCommandActions>();
+        services.AddSingleton<AgentCommandExecutor>();
+        services.AddSingleton<ControlPlaneAgentService>();
+
         services.AddHttpClient<ICloudService, CloudService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IBecettiAiService, BecettiAiService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<ISupportTicketService, SupportTicketService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
@@ -234,6 +245,18 @@ public partial class App : Application
         if (cloud is CloudService concreteCloud)
             await concreteCloud.RestoreSessionAsync();
 
+        // "--enroll <server-url> <tenant-token>": machine enrollment driven by a deployment
+        // script (Intune / GPO). The process exits with 0 on success and a non-zero code on
+        // failure, and writes the outcome to enroll.log next to the settings.
+        var commandLine = Environment.GetCommandLineArgs();
+        var enrollIndex = Array.FindIndex(commandLine, a => string.Equals(a, "--enroll", StringComparison.OrdinalIgnoreCase));
+        if (enrollIndex >= 0 && enrollIndex + 2 < commandLine.Length)
+        {
+            var exitCode = await EnrollFromCommandLineAsync(commandLine[enrollIndex + 1], commandLine[enrollIndex + 2]);
+            Environment.Exit(exitCode);
+            return;
+        }
+
         var notifications = Services.GetRequiredService<Services.NotificationService>();
         notifications.Initialize();
 
@@ -248,6 +271,139 @@ public partial class App : Application
         var yaraScanArg = ExtractYaraScanArgument(Environment.GetCommandLineArgs());
         if (!string.IsNullOrWhiteSpace(yaraScanArg))
             mainWindow.NavigateTo("Yara", "AUTO:" + yaraScanArg);
+
+        await StartControlPlaneAgentAsync();
+    }
+
+    private static CancellationTokenSource? _agentCancellation;
+
+    /// <summary>
+    /// Starts the control-plane agent when this endpoint is enrolled: one background loop that
+    /// heartbeats, applies the central policy, executes signed commands and uploads telemetry
+    /// and posture. Nothing runs - and nothing is uploaded - when the endpoint is not enrolled.
+    /// </summary>
+    private static async Task StartControlPlaneAgentAsync()
+    {
+        var client = Services.GetRequiredService<IControlPlaneClient>();
+        if (client is ControlPlaneClient concrete)
+            await concrete.LoadAsync();
+
+        if (!client.IsEnrolled)
+            return;
+
+        var agent = Services.GetRequiredService<ControlPlaneAgentService>();
+        WireAgentTelemetry(agent);
+        _agentCancellation = new CancellationTokenSource();
+        _ = agent.RunAsync(_agentCancellation.Token);
+    }
+
+    /// <summary>Feeds the agent with the detections the local guards already raise.</summary>
+    private static void WireAgentTelemetry(ControlPlaneAgentService agent)
+    {
+        var folderGuard = Services.GetRequiredService<IRealTimeYaraGuardService>();
+        folderGuard.ThreatDetected += (_, ev) => agent.Telemetry.Enqueue(new AgentTelemetryEvent
+        {
+            EventType = "yara.detection",
+            Severity = "Critical",
+            Title = "YARA detection: " + ev.MatchedRulesSummary,
+            Detail = ev.FilePath + (ev.AutoQuarantined ? " (quarantined)" : string.Empty),
+            OccurredAt = ev.Timestamp
+        });
+
+        var canary = Services.GetRequiredService<IRansomwareCanaryService>();
+        canary.CanaryTripped += (_, alert) => agent.Telemetry.Enqueue(new AgentTelemetryEvent
+        {
+            EventType = "ransomware.canary",
+            Severity = "Critical",
+            Title = "Ransomware canary " + alert.ChangeType,
+            Detail = alert.FilePath + " - " + alert.Details,
+            OccurredAt = alert.DetectedAt
+        });
+
+        var clipboardGuard = Services.GetRequiredService<IClipboardGuardService>();
+        clipboardGuard.HijackDetected += (_, alert) => agent.Telemetry.Enqueue(new AgentTelemetryEvent
+        {
+            EventType = "clipboard.hijack",
+            Severity = "High",
+            Title = "Clipboard hijack (" + alert.AssetType + ")",
+            Detail = alert.Message,
+            OccurredAt = alert.DetectedAt
+        });
+
+        var usbAutoScan = Services.GetRequiredService<IUsbAutoScanService>();
+        usbAutoScan.UsbThreatDetected += (_, ev) => agent.Telemetry.Enqueue(new AgentTelemetryEvent
+        {
+            EventType = "usb.threat",
+            Severity = "High",
+            Title = "USB threat on " + ev.DriveRoot,
+            Detail = ev.Summary,
+            OccurredAt = ev.Timestamp
+        });
+
+        var hostsGuard = Services.GetRequiredService<IHostsDnsGuardService>();
+        hostsGuard.HostsTampered += (_, alert) => agent.Telemetry.Enqueue(new AgentTelemetryEvent
+        {
+            EventType = "hosts.tampered",
+            Severity = "High",
+            Title = "Hosts file modified",
+            Detail = alert.Message,
+            Sha256 = alert.NewSha256,
+            OccurredAt = alert.Timestamp
+        });
+    }
+
+    /// <summary>Enrolls this machine with a tenant enrollment token and returns a process exit code.</summary>
+    private static async Task<int> EnrollFromCommandLineAsync(string serverUrl, string enrollmentToken)
+    {
+        string outcome;
+        try
+        {
+            var settings = Services.GetRequiredService<ISettingsService>();
+            if (string.IsNullOrWhiteSpace(settings.Current.DeviceId))
+            {
+                settings.Current.DeviceId = Guid.NewGuid().ToString("N");
+                await settings.SaveAsync();
+            }
+
+            var client = Services.GetRequiredService<IControlPlaneClient>();
+            var result = await client.EnrollAsync(new AgentEnrollment
+            {
+                BaseUrl = serverUrl,
+                EnrollmentToken = enrollmentToken,
+                DeviceId = settings.Current.DeviceId,
+                DeviceName = Environment.MachineName,
+                Platform = System.Runtime.InteropServices.RuntimeInformation.OSDescription,
+                AppVersion = typeof(App).Assembly.GetName().Version?.ToString(4) ?? "1.3.0.0"
+            });
+
+            outcome = result.Success
+                ? $"ENROLLED organization={result.Value!.OrganizationName} device={result.Value.DeviceRecordId}"
+                : $"FAILED {result.ErrorCode}: {result.Message}";
+            await WriteEnrollmentLogAsync(settings.DataDirectory, outcome);
+            Console.WriteLine(outcome);
+            return result.Success ? 0 : 1;
+        }
+        catch (Exception ex)
+        {
+            outcome = "FAILED " + ex.Message;
+            Console.WriteLine(outcome);
+            return 2;
+        }
+    }
+
+    private static async Task WriteEnrollmentLogAsync(string directory, string line)
+    {
+        try
+        {
+            Directory.CreateDirectory(directory);
+            await File.AppendAllTextAsync(
+                Path.Combine(directory, "enroll.log"),
+                $"{DateTimeOffset.UtcNow:yyyy-MM-ddTHH:mm:ssZ} {line}{Environment.NewLine}");
+        }
+        catch
+        {
+            // The exit code already tells the deployment script what happened.
+        }
     }
 
     private static Services.BehavioralMouseProbe? _mouseProbe;
