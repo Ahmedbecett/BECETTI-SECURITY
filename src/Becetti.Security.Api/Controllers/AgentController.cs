@@ -328,9 +328,9 @@ public sealed class AgentController : ControllerBase
             .Select(p => new InventoryPackageInput
             {
                 Id = p.Id.Trim(),
-                Name = p.Name.Trim(),
-                InstalledVersion = p.InstalledVersion.Trim(),
-                AvailableVersion = p.AvailableVersion.Trim()
+                Name = p.Name?.Trim() ?? string.Empty,
+                InstalledVersion = p.InstalledVersion?.Trim() ?? string.Empty,
+                AvailableVersion = p.AvailableVersion?.Trim() ?? string.Empty
             })
             .ToList();
         var json = System.Text.Json.JsonSerializer.Serialize(packages, new System.Text.Json.JsonSerializerOptions(JsonSerializerDefaults.Web));

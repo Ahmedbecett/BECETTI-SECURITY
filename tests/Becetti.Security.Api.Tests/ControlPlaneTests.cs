@@ -245,7 +245,8 @@ public sealed class ControlPlaneTests : IClassFixture<BecettiApiFactory>
         var signature = command.GetProperty("signature").GetString()!;
         Assert.True(CommandSigner.Verify(payload, signature, publicKey));
         Assert.False(CommandSigner.Verify(payload.Replace("Isolate", "Release"), signature, publicKey));
-        Assert.False(CommandSigner.Verify(payload, signature.Replace('A', 'B'), publicKey));
+        var tampered = signature[0] == 'A' ? 'B' + signature[1..] : 'A' + signature[1..];
+        Assert.False(CommandSigner.Verify(payload, tampered, publicKey));
 
         // --- Acknowledge, execute, complete ---
         using var ack = await DeviceAsync(client, HttpMethod.Post, $"/api/v1/agent/commands/{commandId}/ack", deviceToken);

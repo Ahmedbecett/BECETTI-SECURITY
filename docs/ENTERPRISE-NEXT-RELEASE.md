@@ -4,12 +4,26 @@
 
 This document tracks the requested enterprise capabilities against the code that exists today. A feature is not considered complete merely because a page, setting, or local-only prototype exists: it must have an end-to-end implementation, tenant authorization where relevant, error handling, tests, and a successful Windows build/test run. Compliance reports must describe measured controls and must never claim certification or that a company is "fully protected".
 
-## Current baseline (confirmed in repository)
+## Status of this branch (release 1.3)
 
-**Implementation status for the current branch:** Phase 1 has now begun. The API contains tenant, membership, role, tenant-branding, hierarchical-parent, device-scope, and tenant-audit models/endpoints plus a PostgreSQL migration that backfills existing users and devices into individual owner tenants. Integration tests cover tenant creation, cross-tenant denial, viewer permissions, and branding validation. This is not yet declared complete until a .NET CI build, database migration job, and integration test run pass; invitations, remote commands/isolation, and a cloud MSP console remain unimplemented.
+All eight phases below are implemented on this branch, with API and endpoint tests. What the CI
+run proves, and what it cannot prove, is listed under "Verification status".
+
+| Phase | Where | Notes |
+| --- | --- | --- |
+| 1. MSP control plane foundation | `src/Becetti.Security.Api` (tenants, memberships, roles, invitations, enrollment, audit), `docs/CONTROL-PLANE.md` | cross-tenant reads and writes are denied in tests |
+| 2. Fleet command channel and deployment | `Services/CommandSigner.cs`, `Services/RemoteCommandService.cs`, `src/Becetti.Security.Core/Services/ControlPlane*.cs`, `scripts/Deploy-BecettiAgent.ps1` | signed, expiring, idempotent commands; destructive actions need `confirm` |
+| 3. SIEM connectors and alerts | `Services/ConnectorService.cs`, `Services/ConnectorDispatcher.cs` | CEF / JSON / Syslog, HTTPS webhook with SSRF restrictions, retries and dead-letter |
+| 4. Patch orchestration | `Controllers/PatchRingsController.cs`, `Services/PatchOrchestrationService.cs` | Winget identifiers only; no automatic rollback |
+| 5. Identity and cloud posture | `Controllers/SsoController.cs`, `Controllers/AccountSecurityController.cs`, `Controllers/CloudConnectionsController.cs` | OIDC with PKCE; read-only posture checks for Microsoft 365, AWS and GitHub |
+| 6. DLP and insider-risk controls | `Services/PolicyService.cs` (DLP policy), `src/Becetti.Security.Core/Services/AgentOrchestration.cs` | clipboard channel only; no USB encryption |
+| 7. Compliance evidence | `Controllers/ComplianceController.cs`, `Services/ComplianceEvidenceService.cs`, `Services/SimplePdfWriter.cs` | measured controls, signed and chained bundles; not a certification |
+| 8. Branding and extensibility | `Controllers/BrandingController.cs`, `Controllers/PluginsController.cs`, `Controllers/ScriptsController.cs`, `Services/PluginCatalogService.cs`, `Services/ScriptCatalogService.cs` | logo stored as a validated asset; signed plugin versions; reviewed scripts |
+
+## Baseline this work started from (release 1.2)
 
 | Capability | Current implementation | Enterprise gap |
-|---|---|---|
+| --- | --- | --- |
 | Devices / fleet | Authenticated per-user device heartbeat, list, and remove API | No organizations, MSP parent/customer hierarchy, tenant RBAC, organization-wide fleet, enrollment policy, or remote command channel |
 | Host isolation | Local Windows network kill switch exists | No server-authorized remote isolation/recovery workflow or auditable fleet command queue |
 | Branding | Desktop UI branding is static | No tenant-managed logo/name/color themes or cloud-console branding |
@@ -40,3 +54,16 @@ This document tracks the requested enterprise capabilities against the code that
 - For device control, patching, DLP, and scripts, test both authorized and unauthorized requests, timeout/retry paths, auditing, tenant isolation, and recovery.
 - Report local and CI checks separately. A successful build is not proof that an external identity/cloud/SIEM integration is configured or operational.
 - Preserve the current product version unless explicitly instructed otherwise.
+
+## Verification status
+
+- **CI (GitHub Actions):** `build-and-test` compiles the whole solution on Windows and runs every
+  test; `postgres-migrations` applies the migrations to PostgreSQL 16 and checks the schema the
+  migrations produce against the schema the model produces; `package-msix` builds the Store package.
+- **Not verified, because the build environment has no Windows desktop and no external accounts:**
+  the `--enroll` command line and the background agent loop inside the WinUI app, the branded
+  window chrome, the PowerShell deployment script, isolation and recovery on managed VMs, patch
+  installation on disposable VMs, and the Microsoft 365 / AWS / GitHub / Entra ID / SIEM / SMTP
+  integrations against real services (the tests use stubs for the outbound transports).
+- DLP is enforced on the clipboard only. Removable media, cloud uploads and browser or AI-site
+  destinations are not inspected or blocked in this release.

@@ -64,10 +64,19 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
         .Select(pair => pair.Split('=', 2))
         .ToDictionary(p => Uri.UnescapeDataString(p[0]), p => Uri.UnescapeDataString(p[1]))[name];
 
+    /// <summary>Fails with the response body when the status is not 200, so a server error explains itself.</summary>
+    private static async Task AssertOkAsync(HttpResponseMessage response)
+    {
+        if (response.StatusCode == HttpStatusCode.OK)
+            return;
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Fail($"Expected OK, got {response.StatusCode}: {body[..Math.Min(3000, body.Length)]}");
+    }
+
     private static async Task<JsonElement> ReadAsync(HttpClient client, string url, string token)
     {
         using var response = await UserAsync(client, HttpMethod.Get, url, token);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await AssertOkAsync(response);
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
@@ -104,7 +113,7 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
     private static async Task<List<JsonElement>> PollAsync(HttpClient client, string deviceToken)
     {
         using var polled = await DeviceAsync(client, HttpMethod.Get, "/api/v1/agent/commands", deviceToken);
-        Assert.Equal(HttpStatusCode.OK, polled.StatusCode);
+        await AssertOkAsync(polled);
         var commands = await polled.Content.ReadFromJsonAsync<JsonElement>();
         return commands.EnumerateArray().ToList();
     }
@@ -174,12 +183,12 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
 
         using var windowResponse = await UserAsync(client, HttpMethod.Post, "/api/v1/maintenance-windows", tenant.Token,
             new { name = "Always", daysMask = 127, startTime = "00:00:00", endTime = "23:59:59", timeZoneId = "UTC", active = true });
-        Assert.Equal(HttpStatusCode.OK, windowResponse.StatusCode);
+        await AssertOkAsync(windowResponse);
         var windowId = (await windowResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
 
         using var gated = await UserAsync(client, HttpMethod.Post, "/api/v1/patch-rings", tenant.Token,
             new { name = "Gated", order = 0, kind = "Winget", packageIds = new[] { "Mozilla.Firefox" }, maintenanceWindowId = windowId });
-        Assert.Equal(HttpStatusCode.OK, gated.StatusCode);
+        await AssertOkAsync(gated);
         var gatedRing = await gated.Content.ReadFromJsonAsync<JsonElement>();
         var gatedId = gatedRing.GetProperty("id").GetGuid();
         Assert.Equal("Draft", gatedRing.GetProperty("status").GetString());
@@ -206,7 +215,7 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
         // An open ring.
         using var created = await UserAsync(client, HttpMethod.Post, "/api/v1/patch-rings", tenant.Token,
             new { name = "Browsers", order = 1, kind = "Winget", packageIds = new[] { "Mozilla.Firefox", "7zip.7zip" } });
-        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        await AssertOkAsync(created);
         var ring = await created.Content.ReadFromJsonAsync<JsonElement>();
         var ringId = ring.GetProperty("id").GetGuid();
         Assert.Equal(new[] { "Mozilla.Firefox", "7zip.7zip" }, ring.GetProperty("packageIds").EnumerateArray().Select(p => p.GetString()));
@@ -218,7 +227,7 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
         Assert.Equal("Active", (await activated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
 
         using var dispatched = await UserAsync(client, HttpMethod.Post, $"/api/v1/patch-rings/{ringId}/dispatch", tenant.Token, new { confirm = true });
-        Assert.Equal(HttpStatusCode.OK, dispatched.StatusCode);
+        await AssertOkAsync(dispatched);
         var dispatch = await dispatched.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(2, dispatch.GetProperty("commandsIssued").GetInt32());
 
@@ -263,7 +272,7 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
         for (var attempt = 2; attempt <= PatchOrchestrationService.MaxAttempts; attempt++)
         {
             using var retry = await UserAsync(client, HttpMethod.Post, $"/api/v1/patch-rings/{ringId}/retry", tenant.Token);
-            Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+            await AssertOkAsync(retry);
             Assert.Equal(1, (await retry.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("commandsIssued").GetInt32());
 
             var retried = Assert.Single(await PollAsync(client, deviceToken));
@@ -287,7 +296,7 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
                 new { id = "7zip.7zip", name = "7-Zip", installedVersion = "23.01", availableVersion = "" }
             }
         });
-        Assert.Equal(HttpStatusCode.OK, inventory.StatusCode);
+        await AssertOkAsync(inventory);
 
         var fleet = await ReadAsync(client, "/api/v1/inventory", tenant.Token);
         Assert.Equal(1, fleet.GetArrayLength());

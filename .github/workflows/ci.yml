@@ -125,13 +125,19 @@ jobs:
               }
               $text = ($lines -join ' | ').Trim()
               if ($text.Length -gt 3000) { $text = $text.Substring(0, 3000) }
-              $failed += [pscustomobject]@{ Name = $result.testName; Text = $text }
+              $frame = ''
+              $trace = $result.SelectSingleNode('t:Output/t:ErrorInfo/t:StackTrace', $ns)
+              if ($trace) {
+                $frame = ($trace.InnerText -split "`r?`n" | Where-Object { $_ -match '\.cs:line \d+' } | Select-Object -First 1)
+                if ($frame) { $frame = $frame.Trim() }
+              }
+              $failed += [pscustomobject]@{ Name = $result.testName; Text = $text; Frame = $frame }
             }
           }
           Write-Host "::warning::Test run: $total tests, $($failed.Count) failed."
           $index = 0
           foreach ($failure in $failed) {
-            $line = "FAIL $($failure.Name): $($failure.Text)"
+            $line = "FAIL $($failure.Name) @ $($failure.Frame): $($failure.Text)"
             if ($index -lt 10) { Write-Host "::error::$line" } else { Write-Host "::warning::$line" }
             $index++
           }
