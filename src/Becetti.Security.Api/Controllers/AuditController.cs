@@ -235,7 +235,7 @@ public sealed class AuditController : TenantControllerBase
         return "\"" + text.Replace("\"", "\"\"") + "\"";
     }
 
-    private static byte[] ToPdf(
+    private byte[] ToPdf(
         string organization,
         IReadOnlyList<AuditLogResponse> items,
         DateTimeOffset? from,
