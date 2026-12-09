@@ -209,14 +209,11 @@ namespace Becetti.Security.Api.Migrations
                 nullable: false,
                 defaultValue: false);
 
-            migrationBuilder.AlterColumn<string>(
-                name: "Role",
-                table: "OrganizationMemberships",
-                type: "character varying(16)",
-                maxLength: 16,
-                nullable: false,
-                oldClrType: typeof(string),
-                oldType: "text");
+            // OrganizationMemberships.Role is created with its final type by
+            // 20261208000000_AddOrganizations. Re-running ALTER COLUMN ... TYPE here - even to
+            // the same type - makes PostgreSQL drop and rebuild CK_OrganizationMemberships_Role
+            // in a different (equivalent) form, which the schema comparison against the model
+            // then reports as a difference.
 
             migrationBuilder.AlterColumn<string>(
                 name: "Platform",
