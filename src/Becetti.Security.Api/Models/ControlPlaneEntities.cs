@@ -25,6 +25,9 @@ public sealed class EnrollmentToken
 
     public Guid OrganizationId { get; set; }
 
+    /// <summary>Devices that enroll with this token are added to this group (optional).</summary>
+    public Guid? GroupId { get; set; }
+
     [Required, MaxLength(64)]
     public string TokenHash { get; set; } = string.Empty;
 
@@ -712,6 +715,9 @@ public sealed class PatchRing
     [MaxLength(32)]
     public string? RollbackVersion { get; set; }
 
+    /// <summary>Devices in this group receive the ring (null = every device of the tenant).</summary>
+    public Guid? GroupId { get; set; }
+
     public Guid? MaintenanceWindowId { get; set; }
 
     /// <summary>Draft | Active | Paused | Completed.</summary>
@@ -740,6 +746,10 @@ public sealed class PatchResult
     /// <summary>Pending | Installed | Failed | Skipped | RolledBack.</summary>
     [Required, MaxLength(16)]
     public string Status { get; set; } = "Pending";
+
+    /// <summary>Version reported by the device after the attempt (Agent rings).</summary>
+    [MaxLength(32)]
+    public string? Version { get; set; }
 
     [MaxLength(1000)]
     public string? Detail { get; set; }

@@ -31,6 +31,10 @@ public sealed class User
     [MaxLength(1024)]
     public string? MfaSecretCipher { get; set; }
 
+    /// <summary>Single-use MFA recovery codes, encrypted at rest. Never returned by the API.</summary>
+    [MaxLength(2048)]
+    public string? MfaRecoveryCodesCipher { get; set; }
+
     public int FailedLoginAttempts { get; set; }
 
     /// <summary>Set after repeated failed logins; sign-in is refused until this moment passes.</summary>

@@ -155,8 +155,10 @@ public sealed class AppDbContext : DbContext
         {
             entity.HasIndex(e => e.TokenHash).IsUnique();
             entity.HasIndex(e => e.OrganizationId);
+            entity.HasIndex(e => e.GroupId);
             entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<DeviceGroup>().WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<DeviceCredential>(entity =>
@@ -181,6 +183,8 @@ public sealed class AppDbContext : DbContext
             entity.HasIndex(e => new { e.OrganizationId, e.DeviceRecordId, e.DedupeKey }).IsUnique();
             entity.HasIndex(e => new { e.OrganizationId, e.OccurredAt });
             entity.HasIndex(e => e.DeviceRecordId);
+            // Threat Cloud counts the distinct tenants that reported a hash.
+            entity.HasIndex(e => e.Sha256);
             entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<Device>().WithMany().HasForeignKey(e => e.DeviceRecordId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -335,14 +339,17 @@ public sealed class AppDbContext : DbContext
         modelBuilder.Entity<PatchRing>(entity =>
         {
             entity.HasIndex(e => e.OrganizationId);
+            entity.HasIndex(e => e.GroupId);
             entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<MaintenanceWindow>().WithMany().HasForeignKey(e => e.MaintenanceWindowId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<DeviceGroup>().WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<PatchResult>(entity =>
         {
-            entity.HasIndex(e => new { e.RingId, e.DeviceRecordId });
+            // One result per device per package per ring; re-reports update the same row.
+            entity.HasIndex(e => new { e.RingId, e.DeviceRecordId, e.PackageId }).IsUnique();
             entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<PatchRing>().WithMany().HasForeignKey(e => e.RingId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<Device>().WithMany().HasForeignKey(e => e.DeviceRecordId).OnDelete(DeleteBehavior.Cascade);
