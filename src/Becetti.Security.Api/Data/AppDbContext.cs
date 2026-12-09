@@ -55,6 +55,14 @@ public sealed class AppDbContext : DbContext
         modelBuilder.Entity<User>(entity =>
         {
             entity.HasIndex(e => e.Email).IsUnique();
+            // Columns that were added to the pre-existing Users table carry a database
+            // default so the migration can backfill existing rows. The model declares the
+            // same defaults, which keeps `dotnet ef dbcontext script` (model) and
+            // `dotnet ef migrations script` (migrations) producing one identical schema —
+            // the postgres-migrations CI job diffs the two and fails on any drift.
+            entity.Property(e => e.EmailVerified).HasDefaultValue(false);
+            entity.Property(e => e.MfaEnabled).HasDefaultValue(false);
+            entity.Property(e => e.FailedLoginAttempts).HasDefaultValue(0);
         });
 
         modelBuilder.Entity<RefreshToken>(entity =>
@@ -89,6 +97,9 @@ public sealed class AppDbContext : DbContext
         modelBuilder.Entity<Organization>(entity =>
         {
             entity.HasIndex(e => e.ParentOrganizationId);
+            entity.Property(e => e.RetentionDays).HasDefaultValue(90);
+            entity.Property(e => e.ThreatSharingOptIn).HasDefaultValue(false);
+            entity.Property(e => e.SsoRequired).HasDefaultValue(false);
             entity.HasOne(e => e.CreatedBy)
                 .WithMany()
                 .HasForeignKey(e => e.CreatedByUserId)
@@ -123,6 +134,8 @@ public sealed class AppDbContext : DbContext
         {
             entity.HasIndex(e => new { e.OrganizationId, e.DeviceId }).IsUnique();
             entity.HasIndex(e => e.UserId);
+            entity.Property(e => e.Enrolled).HasDefaultValue(false);
+            entity.Property(e => e.Isolated).HasDefaultValue(false);
             entity.HasOne(e => e.User)
                 .WithMany(u => u.Devices)
                 .HasForeignKey(e => e.UserId)

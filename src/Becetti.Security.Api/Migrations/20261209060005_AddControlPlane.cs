@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -186,7 +186,7 @@ namespace Becetti.Security.Api.Migrations
                 table: "Organizations",
                 type: "integer",
                 nullable: false,
-                defaultValue: 0);
+                defaultValue: 90);
 
             migrationBuilder.AddColumn<string>(
                 name: "SupportEmail",
