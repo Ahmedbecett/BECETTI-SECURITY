@@ -20,10 +20,12 @@ public sealed class AgentPolicyApplication
 public sealed class AgentPolicyApplier
 {
     private readonly ISettingsService _settings;
+    private readonly DlpPolicyState? _dlp;
 
-    public AgentPolicyApplier(ISettingsService settings)
+    public AgentPolicyApplier(ISettingsService settings, DlpPolicyState? dlp = null)
     {
         _settings = settings;
+        _dlp = dlp;
     }
 
     public async Task<AgentPolicyApplication> ApplyAsync(AgentPolicySettings policy, CancellationToken ct = default)
@@ -95,6 +97,17 @@ public sealed class AgentPolicyApplier
 
         if (changed.Count > 0)
             await _settings.SaveAsync(ct).ConfigureAwait(false);
+
+        // The DLP part of the policy is not a persisted app setting: it lives in the state the
+        // clipboard inspector reads, and only the fields the policy manages are replaced.
+        if (_dlp is not null &&
+            (policy.DlpClipboardInspection is not null || policy.DlpClipboardAction is not null ||
+             policy.DlpDetectors is not null || policy.DlpNoticeText is not null ||
+             policy.DlpExceptionProcesses is not null))
+        {
+            _dlp.Apply(policy);
+            changed.Add("DlpPolicy");
+        }
 
         return new AgentPolicyApplication
         {

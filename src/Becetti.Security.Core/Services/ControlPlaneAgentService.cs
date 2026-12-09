@@ -15,6 +15,8 @@ public sealed class AgentCycleReport
     public int CommandsExecuted { get; init; }
     public int TelemetryUploaded { get; init; }
     public bool PostureUploaded { get; init; }
+
+    public bool InventoryUploaded { get; init; }
     public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
 }
 
@@ -30,6 +32,7 @@ public sealed class ControlPlaneAgentService
     private readonly AgentTelemetryQueue _telemetry;
     private readonly AgentPolicyApplier _policies;
     private readonly IAgentPostureCollector _posture;
+    private readonly IAgentInventoryCollector? _inventory;
 
     private int _appliedPolicyVersion = -1;
     private int _heartbeatSeconds = 300;
@@ -42,13 +45,15 @@ public sealed class ControlPlaneAgentService
         AgentCommandExecutor executor,
         AgentTelemetryQueue telemetry,
         AgentPolicyApplier policies,
-        IAgentPostureCollector posture)
+        IAgentPostureCollector posture,
+        IAgentInventoryCollector? inventory = null)
     {
         _client = client;
         _executor = executor;
         _telemetry = telemetry;
         _policies = policies;
         _posture = posture;
+        _inventory = inventory;
     }
 
     /// <summary>Endpoint events waiting to be uploaded (producers call <see cref="AgentTelemetryQueue.Enqueue"/>).</summary>
@@ -128,7 +133,14 @@ public sealed class ControlPlaneAgentService
                     continue;
                 }
 
-                var outcome = await _executor.ExecuteAsync(command, session.CommandPublicKey, DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
+                AgentScript? script = null;
+                string? scriptError = null;
+                if (command.Type == "RunScript")
+                    (script, scriptError) = await FetchScriptAsync(command, ct).ConfigureAwait(false);
+
+                var outcome = scriptError is not null
+                    ? AgentActionOutcome.Fail(scriptError)
+                    : await _executor.ExecuteAsync(command, session.CommandPublicKey, DateTimeOffset.UtcNow, ct, script).ConfigureAwait(false);
                 await _client.CompleteCommandAsync(command.Id, outcome.Success, outcome.Result, outcome.ErrorMessage, ct).ConfigureAwait(false);
                 executed++;
 
@@ -173,6 +185,17 @@ public sealed class ControlPlaneAgentService
                 notes.Add("Posture was not accepted: " + result.Message);
         }
 
+        // ---- Software inventory (first cycle, then every 24th) ----
+        var inventoryUploaded = false;
+        if (_inventory is not null && (_cycles - 1) % 24 == 0)
+        {
+            var report = await _inventory.CollectAsync(ct).ConfigureAwait(false);
+            var result = await _client.UploadInventoryAsync(report, ct).ConfigureAwait(false);
+            inventoryUploaded = result.Success;
+            if (!result.Success)
+                notes.Add("The software inventory was not accepted: " + result.Message);
+        }
+
         return new AgentCycleReport
         {
             Reachable = true,
@@ -181,8 +204,48 @@ public sealed class ControlPlaneAgentService
             CommandsExecuted = executed,
             TelemetryUploaded = uploaded,
             PostureUploaded = postureUploaded,
+            InventoryUploaded = inventoryUploaded,
             Notes = notes
         };
+    }
+
+    /// <summary>
+    /// Fetches the body of a script named by a signed RunScript command and checks it against the
+    /// hash and version the signature pinned. A mismatch is reported, never executed.
+    /// </summary>
+    private async Task<(AgentScript? Script, string? Error)> FetchScriptAsync(AgentCommand command, CancellationToken ct)
+    {
+        string? scriptIdRaw = null, sha256 = null;
+        int? version = null;
+        try
+        {
+            using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(command.ParametersJson) ? "{}" : command.ParametersJson);
+            var root = document.RootElement;
+            if (root.TryGetProperty("scriptId", out var id)) scriptIdRaw = id.GetString();
+            if (root.TryGetProperty("sha256", out var hash)) sha256 = hash.GetString();
+            if (root.TryGetProperty("version", out var ver) && ver.TryGetInt32(out var parsed)) version = parsed;
+        }
+        catch (JsonException)
+        {
+            return (null, "The command parameters are not valid JSON.");
+        }
+
+        if (!Guid.TryParse(scriptIdRaw, out var scriptId) || string.IsNullOrWhiteSpace(sha256))
+            return (null, "The command does not name a script and the hash it must match.");
+
+        var fetched = await _client.GetScriptAsync(scriptId, ct).ConfigureAwait(false);
+        if (!fetched.Success || fetched.Value is null)
+            return (null, "The script could not be fetched: " + fetched.Message);
+
+        var script = fetched.Value;
+        var bodyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(script.Body))).ToLowerInvariant();
+        if (!string.Equals(script.Sha256, sha256, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(bodyHash, sha256, StringComparison.OrdinalIgnoreCase))
+            return (null, "The fetched script does not match the hash in the signed command.");
+        if (version is int expected && expected != script.Version)
+            return (null, "The fetched script version does not match the signed command.");
+
+        return (script, null);
     }
 
     /// <summary>Runs cycles until cancelled, waiting the policy's heartbeat interval between them.</summary>

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Becetti.Security.Api.Auth;
 using Becetti.Security.Api.Data;
 using Becetti.Security.Api.Models;

@@ -352,7 +352,7 @@ public sealed class SsoService
             {
                 identity = new ExternalIdentity
                 {
-                    User = user,
+                    UserId = user.Id,
                     Provider = ProviderName,
                     Subject = subject,
                     Email = email

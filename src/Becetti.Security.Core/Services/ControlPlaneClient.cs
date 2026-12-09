@@ -19,6 +19,8 @@ public interface IControlPlaneClient
     Task<OperationResult<AgentHeartbeatResponse>> HeartbeatAsync(string deviceName, string platform, string appVersion, CancellationToken ct = default);
     Task<OperationResult<AgentTelemetryBatchResponse>> UploadTelemetryAsync(IReadOnlyList<AgentTelemetryEvent> events, CancellationToken ct = default);
     Task<OperationResult> UploadPostureAsync(AgentPostureReport posture, CancellationToken ct = default);
+    Task<OperationResult> UploadInventoryAsync(AgentInventoryReport inventory, CancellationToken ct = default);
+    Task<OperationResult<AgentScript>> GetScriptAsync(Guid scriptId, CancellationToken ct = default);
     Task<OperationResult<AgentPolicy>> GetPolicyAsync(CancellationToken ct = default);
     Task<OperationResult> AcknowledgePolicyAsync(Guid policyId, int version, CancellationToken ct = default);
     Task<OperationResult<IReadOnlyList<AgentCommand>>> PollCommandsAsync(CancellationToken ct = default);
@@ -128,6 +130,12 @@ public sealed class ControlPlaneClient : IControlPlaneClient
 
     public Task<OperationResult> UploadPostureAsync(AgentPostureReport posture, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, "/api/v1/agent/posture", posture, ct);
+
+    public Task<OperationResult> UploadInventoryAsync(AgentInventoryReport inventory, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "/api/v1/agent/inventory", inventory, ct);
+
+    public Task<OperationResult<AgentScript>> GetScriptAsync(Guid scriptId, CancellationToken ct = default) =>
+        SendAsync<AgentScript>(HttpMethod.Get, $"/api/v1/agent/scripts/{scriptId}", null, ct);
 
     public Task<OperationResult<AgentPolicy>> GetPolicyAsync(CancellationToken ct = default) =>
         SendAsync<AgentPolicy>(HttpMethod.Get, "/api/v1/agent/policy", null, ct);
