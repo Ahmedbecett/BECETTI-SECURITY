@@ -157,6 +157,29 @@ public sealed class EnterpriseOpsTests : IClassFixture<BecettiApiFactoryWithBill
         return await client.SendAsync(request);
     }
 
+    // ------------------------------- web console -------------------------------
+
+    [Fact]
+    public async Task Console_IsServedAsStaticFiles_WithoutAuthentication()
+    {
+        using var client = _factory.CreateClient();
+
+        using var page = await client.GetAsync("/");
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.Equal("text/html", page.Content.Headers.ContentType!.MediaType);
+        var html = await page.Content.ReadAsStringAsync();
+        Assert.Contains("BECETTI SECURITY console", html);
+        Assert.Contains("app.js", html);
+
+        using var script = await client.GetAsync("/app.js");
+        Assert.Equal(HttpStatusCode.OK, script.StatusCode);
+        Assert.Contains("javascript", script.Content.Headers.ContentType!.MediaType);
+
+        using var styles = await client.GetAsync("/styles.css");
+        Assert.Equal(HttpStatusCode.OK, styles.StatusCode);
+        Assert.Equal("text/css", styles.Content.Headers.ContentType!.MediaType);
+    }
+
     // ------------------------------- policy documents -------------------------------
 
     private const string PolicyYaml = """
@@ -442,18 +465,33 @@ public sealed class EnterpriseOpsTests : IClassFixture<BecettiApiFactoryWithBill
             Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/metrics");
-        request.Headers.Add("X-Metrics-Key", BecettiApiFactoryWithBilling.MetricsKey);
-        using var scrape = await client.SendAsync(request);
-        Assert.Equal(HttpStatusCode.OK, scrape.StatusCode);
-        Assert.StartsWith("text/plain", scrape.Content.Headers.ContentType!.MediaType);
-        var text = await scrape.Content.ReadAsStringAsync();
+        // A request is counted once its response has been sent, so a scrape issued the instant a
+        // response arrives can still be a moment ahead of the counter. Scrape until the expected
+        // sample is there (or a short deadline passes) instead of racing the middleware.
+        async Task<string> ScrapeUntilAsync(string expected)
+        {
+            var text = string.Empty;
+            for (var attempt = 0; attempt < 40; attempt++)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, "/metrics");
+                request.Headers.Add("X-Metrics-Key", BecettiApiFactoryWithBilling.MetricsKey);
+                using var scrape = await client.SendAsync(request);
+                Assert.Equal(HttpStatusCode.OK, scrape.StatusCode);
+                Assert.StartsWith("text/plain", scrape.Content.Headers.ContentType!.MediaType);
+                text = await scrape.Content.ReadAsStringAsync();
+                if (text.Contains(expected, StringComparison.Ordinal))
+                    break;
+                await Task.Delay(50);
+            }
+            return text;
+        }
+
+        // The refused attempts are counted under the route template, never under the raw path.
+        var text = await ScrapeUntilAsync("becetti_api_requests_total{method=\"GET\",route=\"metrics\",status=\"401\"} 2");
         Assert.Contains("# TYPE becetti_api_requests_total counter", text);
         Assert.Contains("# TYPE becetti_api_request_duration_seconds summary", text);
         Assert.Contains("# TYPE becetti_build_info gauge", text);
         Assert.Contains("becetti_build_info{version=\"1.3.0.0\"} 1", text);
-
-        // The refused attempts are counted under the route template, never under the raw path.
         Assert.Contains("becetti_api_requests_total{method=\"GET\",route=\"metrics\",status=\"401\"} 2", text);
         Assert.DoesNotContain("not-the-key", text);
 
@@ -472,16 +510,21 @@ public sealed class EnterpriseOpsTests : IClassFixture<BecettiApiFactoryWithBill
             Assert.Equal(HttpStatusCode.OK, heartbeat.StatusCode);
         }
 
-        using var second = new HttpRequestMessage(HttpMethod.Get, "/metrics");
-        second.Headers.Add("X-Metrics-Key", BecettiApiFactoryWithBilling.MetricsKey);
-        using var afterScrape = await client.SendAsync(second);
-        var after = await afterScrape.Content.ReadAsStringAsync();
+        const string heartbeatSample = "becetti_api_requests_total{method=\"POST\",route=\"api/v1/agent/heartbeat\",status=\"200\"} 2";
+        var after = await ScrapeUntilAsync(heartbeatSample);
         var organization = tenant.OrganizationId.ToString();
         Assert.Contains($"becetti_agent_heartbeats_total{{organization=\"{organization}\"}} 2", after);
         Assert.Contains($"becetti_agent_enrollments_total{{organization=\"{organization}\"}} 1", after);
         Assert.Contains($"becetti_devices{{organization=\"{organization}\",state=\"online\"}} 1", after);
         Assert.Contains($"becetti_alerts_open{{organization=\"{organization}\",severity=\"Critical\"}} 1", after);
-        Assert.Contains("becetti_api_requests_total{method=\"POST\",route=\"api/v1/agent/heartbeat\",status=\"200\"} 2", after);
+
+        // Both heartbeats are counted under the route template, never under the raw path.
+        var postedSamples = after.Split('\n')
+            .Where(line => line.StartsWith("becetti_api_requests_total{method=\"POST\"", StringComparison.Ordinal))
+            .Select(line => line.Trim())
+            .ToArray();
+        Assert.True(postedSamples.Contains(heartbeatSample),
+            "POST request samples: " + string.Join(" | ", postedSamples));
     }
 
     // ------------------------------- billing -------------------------------

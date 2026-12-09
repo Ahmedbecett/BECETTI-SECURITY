@@ -41,7 +41,8 @@
     mfaPrompt: false,
     enrollmentSecret: null,
     alertStatus: '',
-    alertSeverity: ''
+    alertSeverity: '',
+    notice: null
   };
 
   // ------------------------------- DOM helpers -------------------------------
@@ -213,6 +214,7 @@
     state.organizations = [];
     state.me = null;
     state.enrollmentSecret = null;
+    state.notice = null;
     sessionStorage.removeItem(STORAGE.access);
     sessionStorage.removeItem(STORAGE.refresh);
     sessionStorage.removeItem(STORAGE.organization);
@@ -242,12 +244,17 @@
 
   // ------------------------------- notices -------------------------------
 
+  /** Shows a message above the view. It stays until the operator moves to another view. */
   function notify(kind, text) {
+    state.notice = text ? { kind, text } : null;
+    drawNotice();
+  }
+
+  function drawNotice() {
     const box = document.getElementById('notice');
     if (!box) return;
     clear(box);
-    if (!text) return;
-    box.appendChild(h('div', { class: 'notice ' + kind, text }));
+    if (state.notice) box.appendChild(h('div', { class: 'notice ' + state.notice.kind, text: state.notice.text }));
   }
 
   function fail(error) {
@@ -305,10 +312,18 @@
     const organization = currentOrganization();
     state.role = organization ? organization.role : 'Viewer';
 
-    const select = h('select', { class: 'org-select', 'aria-label': 'Organization', onchange: event => {
+    const select = h('select', { class: 'org-select', 'aria-label': 'Organization', onchange: async event => {
       state.organizationId = event.target.value;
       sessionStorage.setItem(STORAGE.organization, state.organizationId);
       state.enrollmentSecret = null;
+      state.notice = null;
+      try {
+        // Roles can change while a session is open: read them again instead of trusting the list
+        // that was loaded at sign-in.
+        state.organizations = await api('/api/v1/organizations');
+      } catch {
+        // Keep the list that is already shown; the API decides what the role may do anyway.
+      }
       render();
     } }, state.organizations.map(o => h('option', { value: o.id, selected: o.id === state.organizationId, text: o.name })));
 
@@ -365,10 +380,11 @@
     settings: settingsView
   };
 
-  async function loadView() {
+  async function loadView(keepNotice) {
     const container = document.getElementById('view');
     if (!container) return;
-    notify(null);
+    if (!keepNotice) state.notice = null;
+    drawNotice();
     clear(container);
     container.appendChild(h('div', { class: 'loading', text: 'Loading…' }));
     try {
@@ -400,6 +416,7 @@
       ]);
       state.me = me;
       state.organizations = organizations;
+      state.notice = null;
       if (!organizations.some(o => o.id === state.organizationId)) {
         state.organizationId = organizations.length ? organizations[0].id : null;
         if (state.organizationId) sessionStorage.setItem(STORAGE.organization, state.organizationId);
@@ -443,7 +460,7 @@
         body: { type, confirm: Boolean(confirm), idempotencyKey: newIdempotencyKey(), ttlSeconds: 900 }
       });
       notify('ok', `${type} was queued for the endpoint.`);
-      loadView();
+      loadView(true);
     } catch (error) {
       fail(error);
     }
@@ -529,7 +546,7 @@
       try {
         await api(`/api/v1/alerts/${id}/${action}`, { method: 'POST', body: body || {} });
         notify('ok', `Alert ${action === 'ack' ? 'acknowledged' : 'resolved'}.`);
-        loadView();
+        loadView(true);
       } catch (error) {
         fail(error);
       }
@@ -565,7 +582,7 @@
       try {
         await api(`/api/v1/commands/${id}/cancel`, { method: 'POST' });
         notify('ok', 'Command canceled.');
-        loadView();
+        loadView(true);
       } catch (error) {
         fail(error);
       }
@@ -606,11 +623,23 @@ spec:
     - Secret
 `;
 
+  function policyTable(policies, actions) {
+    return table(['Name', 'Version', 'Assignments', 'Updated', 'Actions'],
+      policies.map(p => [
+        h('div', null, h('strong', { text: p.name }), p.isDefault ? badge('default', 'info') : null),
+        'v' + p.version,
+        String(p.assignmentCount),
+        fmtDate(p.updatedAt),
+        actions(p)
+      ]), 'No policy yet.');
+  }
+
   async function policiesView() {
     const policies = await api('/api/v1/policies');
     const editor = h('textarea', { spellcheck: 'false', value: POLICY_TEMPLATE });
     const dryRun = h('input', { type: 'checkbox' });
     const result = h('pre', { class: 'result', text: '' });
+    const list = h('div');
 
     const submit = async event => {
       event.preventDefault();
@@ -623,7 +652,11 @@ spec:
         result.textContent = `${response.applied ? 'Applied' : 'Dry run - nothing stored'}: ` +
           `${policy.name} v${policy.version}${policy.isDefault ? ' (default)' : ''}`;
         notify('ok', response.applied ? `${policy.name} v${policy.version} is stored.` : 'The document is valid; nothing was stored.');
-        if (response.applied) loadView();
+        if (response.applied) {
+          const refreshed = await api('/api/v1/policies');
+          clear(list);
+          list.appendChild(policyTable(refreshed, rowActions));
+        }
       } catch (error) {
         result.textContent = error && error.data && Array.isArray(error.data.errors)
           ? error.data.errors.join('\n')
@@ -637,7 +670,7 @@ spec:
       try {
         await api(`/api/v1/policies/${policy.id}`, { method: 'DELETE' });
         notify('ok', 'Policy deleted.');
-        loadView();
+        loadView(true);
       } catch (error) {
         fail(error);
       }
@@ -654,22 +687,18 @@ spec:
       }
     };
 
-    const rows = policies.map(p => [
-      h('div', null, h('strong', { text: p.name }), p.isDefault ? badge('default', 'info') : null),
-      'v' + p.version,
-      String(p.assignmentCount),
-      fmtDate(p.updatedAt),
-      h('div', { class: 'actions' },
-        h('button', { type: 'button', text: 'Edit', onclick: () => edit(p) }),
-        h('button', { type: 'button', text: 'YAML', onclick: () => download(`/api/v1/policies/${p.id}/export`, 'policy.yaml').catch(fail) }),
-        h('button', { type: 'button', text: 'JSON', onclick: () => download(`/api/v1/policies/${p.id}/export?format=json`, 'policy.json').catch(fail) }),
-        can(3) ? h('button', { type: 'button', class: 'danger', text: 'Delete', onclick: () => remove(p) }) : null)
-    ]);
+    const rowActions = p => h('div', { class: 'actions' },
+      h('button', { type: 'button', text: 'Edit', onclick: () => edit(p) }),
+      h('button', { type: 'button', text: 'YAML', onclick: () => download(`/api/v1/policies/${p.id}/export`, 'policy.yaml').catch(fail) }),
+      h('button', { type: 'button', text: 'JSON', onclick: () => download(`/api/v1/policies/${p.id}/export?format=json`, 'policy.json').catch(fail) }),
+      can(3) ? h('button', { type: 'button', class: 'danger', text: 'Delete', onclick: () => remove(p) }) : null);
+
+    list.appendChild(policyTable(policies, rowActions));
 
     return h('div', null,
       h('div', { class: 'card' },
         h('h2', { text: 'Policies' }),
-        table(['Name', 'Version', 'Assignments', 'Updated', 'Actions'], rows, 'No policy yet.')),
+        list),
       can(3) ? h('div', { class: 'card' },
         h('h2', { text: 'Apply a policy document' }),
         h('p', { text: 'JSON or YAML. A policy with the same name is updated and its version bumped; unknown keys are refused.' }),
@@ -702,7 +731,7 @@ spec:
           `Becetti.Security.App.exe --enroll ${window.location.origin} ${created.token}\n\n` +
           `Expires ${fmtDate(created.expiresAt)}, ${created.maxUses} use(s).`;
         notify('ok', 'Enrollment token created. Copy it now; it is not shown again.');
-        loadView();
+        loadView(true);
       } catch (error) {
         fail(error);
       }
@@ -713,7 +742,7 @@ spec:
       try {
         await api(`/api/v1/enrollment-tokens/${id}`, { method: 'DELETE' });
         notify('ok', 'Token revoked.');
-        loadView();
+        loadView(true);
       } catch (error) {
         fail(error);
       }
@@ -755,7 +784,7 @@ spec:
       try {
         await api('/api/v1/compliance/evidence', { method: 'POST', body: { framework: framework.value, deviceRecordId: null } });
         notify('ok', 'Evidence bundle generated.');
-        loadView();
+        loadView(true);
       } catch (error) {
         fail(error);
       }
@@ -943,7 +972,7 @@ spec:
           body: { email: memberEmail.value.trim(), role: memberRole.value }
         });
         notify('ok', 'Member added.');
-        loadView();
+        loadView(true);
       } catch (error) {
         fail(error);
       }
@@ -958,7 +987,7 @@ spec:
         const created = await api('/api/v1/api-keys', { method: 'POST', body: { name: keyName.value.trim(), scopes: keyScopes.value } });
         createdKey.textContent = `API key (shown once): ${created.key}`;
         notify('ok', 'API key created. Copy it now.');
-        loadView();
+        loadView(true);
       } catch (error) {
         fail(error);
       }
@@ -968,7 +997,7 @@ spec:
       try {
         await api(`/api/v1/api-keys/${id}`, { method: 'DELETE' });
         notify('ok', 'API key revoked.');
-        loadView();
+        loadView(true);
       } catch (error) {
         fail(error);
       }

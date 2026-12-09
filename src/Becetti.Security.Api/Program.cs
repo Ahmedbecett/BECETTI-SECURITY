@@ -265,6 +265,12 @@ var app = builder.Build();
 // (see options above) may supply X-Forwarded-For.
 app.UseForwardedHeaders(forwardedOptions);
 
+// The admin console is static files under wwwroot (no server-side rendering and no secrets in
+// it). They are served before routing, so an asset is not counted as an API request and does
+// not go through the API rate limiter.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 // Routing runs first so the request log and the metrics can name the matched route template
 // instead of the raw path (no device id, token or query string ever becomes a metric label).
 app.UseRouting();
@@ -273,6 +279,8 @@ app.UseRouting();
 app.Use(async (context, next) =>
 {
     var started = Stopwatch.GetTimestamp();
+    // Read once, right after routing: the template is what the metric and the log line name.
+    var route = context.GetEndpoint() is RouteEndpoint matched ? matched.RoutePattern.RawText ?? "other" : "other";
     try
     {
         await next();
@@ -280,7 +288,6 @@ app.Use(async (context, next) =>
     finally
     {
         var elapsed = Stopwatch.GetElapsedTime(started);
-        var route = context.GetEndpoint() is RouteEndpoint matched ? matched.RoutePattern.RawText ?? "other" : "other";
         context.RequestServices.GetRequiredService<MetricsRegistry>()
             .ObserveRequest(context.Request.Method, route, context.Response.StatusCode, elapsed.TotalSeconds);
         context.RequestServices.GetRequiredService<ILoggerFactory>()

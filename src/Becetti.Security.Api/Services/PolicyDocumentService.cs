@@ -249,7 +249,7 @@ public static class PolicyDocumentService
         switch (events[index])
         {
             case Scalar scalar:
-                if (HasTag($"scalar.Tag"))
+                if (HasTag(scalar.Tag))
                 {
                     errors.Add($"YAML tags are not supported ('{scalar.Tag}').");
                     return null;
@@ -258,7 +258,7 @@ public static class PolicyDocumentService
                 return ScalarNode(scalar);
 
             case MappingStart mapping:
-                if (HasTag($"mapping.Tag"))
+                if (HasTag(mapping.Tag))
                 {
                     errors.Add($"YAML tags are not supported ('{mapping.Tag}').");
                     return null;
@@ -298,7 +298,7 @@ public static class PolicyDocumentService
                 return map;
 
             case SequenceStart sequence:
-                if (HasTag($"sequence.Tag"))
+                if (HasTag(sequence.Tag))
                 {
                     errors.Add($"YAML tags are not supported ('{sequence.Tag}').");
                     return null;
@@ -330,7 +330,11 @@ public static class PolicyDocumentService
         }
     }
 
-    private static bool HasTag(string? tag) => !string.IsNullOrEmpty(tag) && tag != "?";
+    /// <summary>
+    /// A node with an explicit tag is refused: tags change how a YAML reader interprets a node, and
+    /// a policy document is plain data. An untagged node has an empty tag; "!" and "?" say nothing.
+    /// </summary>
+    private static bool HasTag(TagName tag) => !tag.IsEmpty && !tag.IsNonSpecific;
 
     /// <summary>
     /// YAML 1.2 core-schema typing for plain scalars: null, true/false, integers and floats become
