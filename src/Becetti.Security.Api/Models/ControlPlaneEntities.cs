@@ -1,0 +1,808 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Becetti.Security.Api.Models;
+
+// ---------------------------------------------------------------------------------------------
+// Control-plane entities (enterprise / MSP edition).
+//
+// Conventions used by every entity in this file so the EF model stays predictable:
+//   * Guid Id primary key generated client-side.
+//   * OrganizationId is the tenant boundary on every tenant-owned row.
+//   * DeviceRecordId is a foreign key to Devices.Id (the database row), NOT the client-generated
+//     DeviceId string, so device-scoped data disappears with the device.
+//   * "CreatedBy"/"Assignee"-style user references are nullable and use ON DELETE SET NULL, so a
+//     user account can be deleted (GDPR erasure) without losing the security record.
+//   * No navigation properties: relationships are configured explicitly in AppDbContext.
+// ---------------------------------------------------------------------------------------------
+
+/// <summary>
+/// Token that lets an endpoint enroll itself into a tenant without a user session.
+/// Only the SHA-256 hash is stored; the raw token is shown once, at creation.
+/// </summary>
+public sealed class EnrollmentToken
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    [Required, MaxLength(64)]
+    public string TokenHash { get; set; } = string.Empty;
+
+    /// <summary>First characters of the raw token, for display only.</summary>
+    [MaxLength(16)]
+    public string TokenPrefix { get; set; } = string.Empty;
+
+    [MaxLength(128)]
+    public string Label { get; set; } = string.Empty;
+
+    public int MaxUses { get; set; } = 1;
+
+    public int Uses { get; set; }
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public Guid? CreatedByUserId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset? RevokedAt { get; set; }
+}
+
+/// <summary>
+/// Long-lived credential issued to an enrolled device. The agent sends it as
+/// "Authorization: Device &lt;token&gt;"; only the hash is stored server-side and it can be
+/// revoked instantly (unlike a JWT).
+/// </summary>
+public sealed class DeviceCredential
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    public Guid DeviceRecordId { get; set; }
+
+    [Required, MaxLength(64)]
+    public string TokenHash { get; set; } = string.Empty;
+
+    [MaxLength(16)]
+    public string TokenPrefix { get; set; } = string.Empty;
+
+    public DateTimeOffset IssuedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset LastUsedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset? RevokedAt { get; set; }
+}
+
+/// <summary>Latest measured security posture of one device. Every field is reported by the agent, never inferred.</summary>
+public sealed class DevicePosture
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    public Guid DeviceRecordId { get; set; }
+
+    public DateTimeOffset ReportedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    [MaxLength(128)]
+    public string? OsVersion { get; set; }
+
+    [MaxLength(32)]
+    public string? AppVersion { get; set; }
+
+    // Nullable: null means "the agent could not measure this", never "false".
+    public bool? AntivirusEnabled { get; set; }
+    public bool? RealTimeProtection { get; set; }
+    public bool? FirewallEnabled { get; set; }
+    public bool? BitLockerEnabled { get; set; }
+    public bool? SecureBootEnabled { get; set; }
+    public bool? TpmReady { get; set; }
+    public bool? AutoUpdateEnabled { get; set; }
+
+    public int? SecurityScore { get; set; }
+    public int? HardeningScore { get; set; }
+    public int? ComplianceScore { get; set; }
+    public int? PrivacyScore { get; set; }
+
+    [MaxLength(32)]
+    public string? YaraVersion { get; set; }
+
+    public int? YaraRuleCount { get; set; }
+
+    public bool Isolated { get; set; }
+
+    public DateTimeOffset? LastScanUtc { get; set; }
+
+    public int OpenAlertCount { get; set; }
+
+    /// <summary>Extra measured values as JSON (bounded).</summary>
+    [MaxLength(8000)]
+    public string? DetailsJson { get; set; }
+}
+
+/// <summary>One security event uploaded by an agent. DedupeKey makes re-uploads idempotent.</summary>
+public sealed class TelemetryEvent
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    public Guid DeviceRecordId { get; set; }
+
+    [Required, MaxLength(64)]
+    public string EventType { get; set; } = string.Empty;
+
+    /// <summary>Info | Low | Medium | High | Critical.</summary>
+    [Required, MaxLength(16)]
+    public string Severity { get; set; } = "Info";
+
+    [Required, MaxLength(256)]
+    public string Title { get; set; } = string.Empty;
+
+    [MaxLength(4000)]
+    public string? Detail { get; set; }
+
+    [MaxLength(16)]
+    public string? MitreTechnique { get; set; }
+
+    [MaxLength(64)]
+    public string? Sha256 { get; set; }
+
+    [MaxLength(128)]
+    public string? DedupeKey { get; set; }
+
+    public DateTimeOffset OccurredAt { get; set; }
+
+    public DateTimeOffset ReceivedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>An alert raised from telemetry. Alerts are the operator-facing work queue.</summary>
+public sealed class Alert
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    public Guid DeviceRecordId { get; set; }
+
+    public Guid? TelemetryEventId { get; set; }
+
+    [Required, MaxLength(64)]
+    public string RuleId { get; set; } = string.Empty;
+
+    [Required, MaxLength(16)]
+    public string Severity { get; set; } = "High";
+
+    /// <summary>New | Acknowledged | Resolved | Suppressed.</summary>
+    [Required, MaxLength(16)]
+    public string Status { get; set; } = "New";
+
+    [Required, MaxLength(256)]
+    public string Title { get; set; } = string.Empty;
+
+    [MaxLength(4000)]
+    public string? Detail { get; set; }
+
+    [MaxLength(16)]
+    public string? MitreTechnique { get; set; }
+
+    [MaxLength(64)]
+    public string? Sha256 { get; set; }
+
+    public Guid? AssigneeUserId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset? AcknowledgedAt { get; set; }
+    public Guid? AcknowledgedByUserId { get; set; }
+
+    public DateTimeOffset? ResolvedAt { get; set; }
+    public Guid? ResolvedByUserId { get; set; }
+
+    [MaxLength(2000)]
+    public string? ResolutionNote { get; set; }
+}
+
+/// <summary>A tenant policy: the centrally managed subset of the agent's settings, stored as JSON.</summary>
+public sealed class DevicePolicy
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    [Required, MaxLength(128)]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Incremented on every edit so an agent can tell whether it has the latest policy.</summary>
+    public int Version { get; set; } = 1;
+
+    /// <summary>Applied to devices that have no explicit assignment.</summary>
+    public bool IsDefault { get; set; }
+
+    [Required, MaxLength(16000)]
+    public string SettingsJson { get; set; } = "{}";
+
+    public Guid? CreatedByUserId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// Binds a policy to exactly one target: a single device or a device group.
+/// The version a device actually applied is recorded on the Device row, because a group
+/// assignment is shared by many devices.
+/// </summary>
+public sealed class DevicePolicyAssignment
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    public Guid? DeviceRecordId { get; set; }
+
+    public Guid? GroupId { get; set; }
+
+    public Guid PolicyId { get; set; }
+
+    public int PolicyVersion { get; set; }
+
+    public DateTimeOffset AssignedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public Guid? AssignedByUserId { get; set; }
+}
+
+/// <summary>A named set of devices, used as a target for policies and patch rings.</summary>
+public sealed class DeviceGroup
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    [Required, MaxLength(128)]
+    public string Name { get; set; } = string.Empty;
+
+    [MaxLength(512)]
+    public string? Description { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Membership of one device in one group.</summary>
+public sealed class DeviceGroupMember
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid GroupId { get; set; }
+
+    public Guid DeviceRecordId { get; set; }
+
+    public DateTimeOffset AddedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Invitation for a person to join a tenant with a role. Only the token hash is stored.</summary>
+public sealed class OrganizationInvitation
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    [Required, MaxLength(256)]
+    public string Email { get; set; } = string.Empty;
+
+    /// <summary>Admin | Analyst | Viewer (Owner is never granted through an invitation).</summary>
+    [Required, MaxLength(16)]
+    public string Role { get; set; } = "Viewer";
+
+    [Required, MaxLength(64)]
+    public string TokenHash { get; set; } = string.Empty;
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public Guid? InvitedByUserId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset? AcceptedAt { get; set; }
+
+    public Guid? AcceptedByUserId { get; set; }
+}
+
+/// <summary>Recurring maintenance window (local time of the tenant) during which disruptive actions may run.</summary>
+public sealed class MaintenanceWindow
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    [Required, MaxLength(128)]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Bit mask, bit 0 = Sunday … bit 6 = Saturday.</summary>
+    public int DaysMask { get; set; } = 0b1111111;
+
+    public TimeSpan StartTime { get; set; } = TimeSpan.Zero;
+
+    public TimeSpan EndTime { get; set; } = TimeSpan.FromHours(6);
+
+    /// <summary>IANA or Windows time zone id; resolved by the caller.</summary>
+    [MaxLength(128)]
+    public string TimeZoneId { get; set; } = "UTC";
+
+    public bool Active { get; set; } = true;
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// Server-side response rule: when telemetry matches, raise an alert and optionally isolate the
+/// device or notify a connector. Evaluated in order of creation.
+/// </summary>
+public sealed class AutomationRule
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    [Required, MaxLength(128)]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Exact event type to match; null matches every type.</summary>
+    [MaxLength(64)]
+    public string? EventType { get; set; }
+
+    /// <summary>Lowest severity that triggers the rule.</summary>
+    [Required, MaxLength(16)]
+    public string MinSeverity { get; set; } = "High";
+
+    /// <summary>Case-insensitive substring of the event title; null matches any title.</summary>
+    [MaxLength(256)]
+    public string? TitleContains { get; set; }
+
+    /// <summary>Alert | Isolate | AlertAndIsolate | Notify.</summary>
+    [Required, MaxLength(32)]
+    public string Action { get; set; } = "Alert";
+
+    public bool Enabled { get; set; } = true;
+
+    public Guid? CreatedByUserId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Provider webhook event, stored before processing so redeliveries are idempotent.</summary>
+public sealed class BillingEvent
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid? OrganizationId { get; set; }
+
+    [Required, MaxLength(32)]
+    public string Provider { get; set; } = "Stripe";
+
+    [Required, MaxLength(128)]
+    public string ExternalId { get; set; } = string.Empty;
+
+    [Required, MaxLength(64)]
+    public string Type { get; set; } = string.Empty;
+
+    [Required]
+    public string PayloadJson { get; set; } = "{}";
+
+    public DateTimeOffset ReceivedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset? ProcessedAt { get; set; }
+}
+
+/// <summary>
+/// A signed, expiring, idempotent instruction for one device (isolate, release, scan, collect
+/// evidence, quarantine). The agent verifies the signature before executing anything.
+/// </summary>
+public sealed class RemoteCommand
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    public Guid DeviceRecordId { get; set; }
+
+    /// <summary>Isolate | Release | Scan | CollectEvidence | Quarantine | RefreshPolicy.</summary>
+    [Required, MaxLength(32)]
+    public string Type { get; set; } = string.Empty;
+
+    [MaxLength(4000)]
+    public string? ParametersJson { get; set; }
+
+    /// <summary>Pending | Delivered | Acknowledged | Completed | Failed | Expired | Cancelled.</summary>
+    [Required, MaxLength(16)]
+    public string Status { get; set; } = "Pending";
+
+    /// <summary>Caller-supplied key; a repeated create with the same key returns the existing command.</summary>
+    [Required, MaxLength(128)]
+    public string IdempotencyKey { get; set; } = string.Empty;
+
+    public Guid? CreatedByUserId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public DateTimeOffset? DeliveredAt { get; set; }
+    public DateTimeOffset? AcknowledgedAt { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+
+    [MaxLength(8000)]
+    public string? ResultJson { get; set; }
+
+    [MaxLength(1000)]
+    public string? ErrorMessage { get; set; }
+
+    /// <summary>Base64 ECDSA-P256 signature over the canonical command payload.</summary>
+    [MaxLength(512)]
+    public string? Signature { get; set; }
+
+    [MaxLength(32)]
+    public string? KeyId { get; set; }
+}
+
+/// <summary>Organization-scoped API key for the public REST API (SIEM, PSA, scripting).</summary>
+public sealed class ApiKey
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    [Required, MaxLength(128)]
+    public string Name { get; set; } = string.Empty;
+
+    [Required, MaxLength(16)]
+    public string Prefix { get; set; } = string.Empty;
+
+    [Required, MaxLength(64)]
+    public string KeyHash { get; set; } = string.Empty;
+
+    /// <summary>Comma-separated scopes, e.g. "read,alerts:write".</summary>
+    [Required, MaxLength(256)]
+    public string Scopes { get; set; } = "read";
+
+    public Guid? CreatedByUserId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset? LastUsedAt { get; set; }
+
+    public DateTimeOffset? RevokedAt { get; set; }
+}
+
+/// <summary>Single-use token for email verification and password reset. Only the hash is stored.</summary>
+public sealed class UserToken
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid UserId { get; set; }
+
+    /// <summary>EmailVerification | PasswordReset.</summary>
+    [Required, MaxLength(32)]
+    public string Purpose { get; set; } = string.Empty;
+
+    [Required, MaxLength(64)]
+    public string TokenHash { get; set; } = string.Empty;
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset? ConsumedAt { get; set; }
+}
+
+/// <summary>Links a local account to an external identity provider (Entra ID / OIDC).</summary>
+public sealed class ExternalIdentity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid UserId { get; set; }
+
+    [Required, MaxLength(32)]
+    public string Provider { get; set; } = string.Empty;
+
+    [Required, MaxLength(256)]
+    public string Subject { get; set; } = string.Empty;
+
+    [MaxLength(256)]
+    public string? Email { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// Outbound integration: SIEM (CEF/Syslog/JSON, Sentinel, Splunk), chat (Slack/Teams) or PSA
+/// (ConnectWise, HaloPSA, NinjaOne). Secrets are stored encrypted and never returned.
+/// </summary>
+public sealed class OutboundConnector
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    [Required, MaxLength(128)]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>WebhookJson | SyslogCef | Sentinel | SplunkHec | Slack | Teams | ConnectWise | HaloPsa | NinjaOne.</summary>
+    [Required, MaxLength(32)]
+    public string Type { get; set; } = "WebhookJson";
+
+    [MaxLength(1024)]
+    public string? Endpoint { get; set; }
+
+    [MaxLength(64)]
+    public string? AuthHeaderName { get; set; }
+
+    /// <summary>Encrypted at rest with the server master key; never exposed through the API.</summary>
+    [MaxLength(1024)]
+    public string? AuthSecretCipher { get; set; }
+
+    public bool Enabled { get; set; } = true;
+
+    [Required, MaxLength(16)]
+    public string MinSeverity { get; set; } = "High";
+
+    [MaxLength(4000)]
+    public string? OptionsJson { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset? LastDeliveryAt { get; set; }
+
+    [MaxLength(1000)]
+    public string? LastError { get; set; }
+
+    public int FailureCount { get; set; }
+}
+
+/// <summary>One queued delivery to a connector, with retry state and a dead-letter outcome.</summary>
+public sealed class ConnectorDelivery
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    public Guid ConnectorId { get; set; }
+
+    public Guid? AlertId { get; set; }
+
+    [Required, MaxLength(16000)]
+    public string PayloadJson { get; set; } = "{}";
+
+    /// <summary>Pending | Delivered | Failed | DeadLetter.</summary>
+    [Required, MaxLength(16)]
+    public string Status { get; set; } = "Pending";
+
+    public int Attempts { get; set; }
+
+    public DateTimeOffset NextAttemptAt { get; set; } = DateTimeOffset.UtcNow;
+
+    [MaxLength(1000)]
+    public string? LastError { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset? DeliveredAt { get; set; }
+}
+
+/// <summary>
+/// A compliance evidence bundle. ReportJson is hashed (SHA-256), chained to the previous bundle
+/// of the same tenant (PreviousHash) and signed by the server, so tampering is detectable.
+/// </summary>
+public sealed class ComplianceEvidence
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    /// <summary>Null for a tenant-wide bundle.</summary>
+    public Guid? DeviceRecordId { get; set; }
+
+    /// <summary>CIS | ISO27001 | SOC2 | NIST | GDPR.</summary>
+    [Required, MaxLength(32)]
+    public string Framework { get; set; } = string.Empty;
+
+    public DateTimeOffset GeneratedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public int Score { get; set; }
+    public int PassCount { get; set; }
+    public int FailCount { get; set; }
+
+    [Required]
+    public string ReportJson { get; set; } = "{}";
+
+    [Required, MaxLength(64)]
+    public string Sha256 { get; set; } = string.Empty;
+
+    [MaxLength(512)]
+    public string? Signature { get; set; }
+
+    [MaxLength(32)]
+    public string? KeyId { get; set; }
+
+    [MaxLength(64)]
+    public string? PreviousHash { get; set; }
+}
+
+/// <summary>A patch rollout ring (Pilot → Early → Late) with an optional maintenance window.</summary>
+public sealed class PatchRing
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    [Required, MaxLength(128)]
+    public string Name { get; set; } = string.Empty;
+
+    public int Order { get; set; }
+
+    /// <summary>Winget (third-party packages) | Agent (BECETTI SECURITY app update).</summary>
+    [Required, MaxLength(16)]
+    public string Kind { get; set; } = "Winget";
+
+    /// <summary>JSON array of winget package identifiers (Kind = Winget).</summary>
+    [Required, MaxLength(8000)]
+    public string PackageIdsJson { get; set; } = "[]";
+
+    /// <summary>App version to roll out (Kind = Agent).</summary>
+    [MaxLength(32)]
+    public string? TargetVersion { get; set; }
+
+    /// <summary>App version to roll back to when a device reports a failure.</summary>
+    [MaxLength(32)]
+    public string? RollbackVersion { get; set; }
+
+    public Guid? MaintenanceWindowId { get; set; }
+
+    /// <summary>Draft | Active | Paused | Completed.</summary>
+    [Required, MaxLength(16)]
+    public string Status { get; set; } = "Draft";
+
+    public Guid? CreatedByUserId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Result reported by one device for one package in one ring.</summary>
+public sealed class PatchResult
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    public Guid RingId { get; set; }
+
+    public Guid DeviceRecordId { get; set; }
+
+    [Required, MaxLength(128)]
+    public string PackageId { get; set; } = string.Empty;
+
+    /// <summary>Pending | Installed | Failed | Skipped | RolledBack.</summary>
+    [Required, MaxLength(16)]
+    public string Status { get; set; } = "Pending";
+
+    [MaxLength(1000)]
+    public string? Detail { get; set; }
+
+    public DateTimeOffset ReportedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Commercial plan and seat entitlement of one tenant.</summary>
+public sealed class Subscription
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    /// <summary>Free | Pro | Business | Enterprise.</summary>
+    [Required, MaxLength(32)]
+    public string Plan { get; set; } = "Free";
+
+    public int Seats { get; set; } = 1;
+
+    /// <summary>Trialing | Active | PastDue | Canceled.</summary>
+    [Required, MaxLength(16)]
+    public string Status { get; set; } = "Active";
+
+    public DateTimeOffset? TrialEndsAt { get; set; }
+
+    public DateTimeOffset? CurrentPeriodEndsAt { get; set; }
+
+    [MaxLength(128)]
+    public string? StripeCustomerId { get; set; }
+
+    [MaxLength(128)]
+    public string? StripeSubscriptionId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Offline / air-gapped license key. Only the hash is stored.</summary>
+public sealed class LicenseKey
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    [Required, MaxLength(64)]
+    public string KeyHash { get; set; } = string.Empty;
+
+    [Required, MaxLength(16)]
+    public string Prefix { get; set; } = string.Empty;
+
+    public int Seats { get; set; } = 1;
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset? RevokedAt { get; set; }
+}
+
+/// <summary>
+/// A threat indicator in the shared BECETTI Threat Cloud. Sightings are anonymous counts; no
+/// tenant or device identity is ever stored with an indicator.
+/// </summary>
+public sealed class ThreatIndicator
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    /// <summary>Sha256 | Domain | Ip | Url.</summary>
+    [Required, MaxLength(16)]
+    public string Type { get; set; } = "Sha256";
+
+    [Required, MaxLength(256)]
+    public string Value { get; set; } = string.Empty;
+
+    [Required, MaxLength(16)]
+    public string Severity { get; set; } = "High";
+
+    [MaxLength(16)]
+    public string? MitreTechnique { get; set; }
+
+    public long Sightings { get; set; }
+
+    /// <summary>Number of distinct reporting tenants (never which ones).</summary>
+    public int SourceCount { get; set; }
+
+    public DateTimeOffset FirstSeenAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset LastSeenAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Audit record of an AI analyst interaction (what was asked, what was answered, by whom).</summary>
+public sealed class AiAnalysis
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    public Guid? AlertId { get; set; }
+
+    /// <summary>Triage | ExecutiveSummary | Query.</summary>
+    [Required, MaxLength(32)]
+    public string Kind { get; set; } = "Triage";
+
+    [MaxLength(2000)]
+    public string? Summary { get; set; }
+
+    [Required]
+    public string Response { get; set; } = string.Empty;
+
+    [MaxLength(64)]
+    public string? Model { get; set; }
+
+    public Guid? CreatedByUserId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}

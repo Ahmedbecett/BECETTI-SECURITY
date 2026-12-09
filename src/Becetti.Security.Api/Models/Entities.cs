@@ -11,10 +11,30 @@ public sealed class User
     [Required, MaxLength(256)]
     public string Email { get; set; } = string.Empty;
 
+    [MaxLength(128)]
+    public string? DisplayName { get; set; }
+
     [Required]
     public string PasswordHash { get; set; } = string.Empty;
 
     public bool IsAdmin { get; set; }
+
+    public DateTimeOffset? LastLoginAt { get; set; }
+
+    /// <summary>True once the address was confirmed through a single-use email token.</summary>
+    public bool EmailVerified { get; set; }
+
+    /// <summary>True when a TOTP authenticator is enrolled for this account.</summary>
+    public bool MfaEnabled { get; set; }
+
+    /// <summary>TOTP secret, encrypted at rest with the server master key. Never returned by the API.</summary>
+    [MaxLength(1024)]
+    public string? MfaSecretCipher { get; set; }
+
+    public int FailedLoginAttempts { get; set; }
+
+    /// <summary>Set after repeated failed logins; sign-in is refused until this moment passes.</summary>
+    public DateTimeOffset? LockoutEndUtc { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
@@ -39,6 +59,16 @@ public sealed class Organization
     [MaxLength(128)] public string? BrandName { get; set; }
     [MaxLength(512)] public string? LogoUrl { get; set; }
     [MaxLength(16)] public string? PrimaryColor { get; set; }
+
+    /// <summary>White-label support contact shown in the console and the agent.</summary>
+    [MaxLength(256)] public string? SupportEmail { get; set; }
+    [MaxLength(512)] public string? SupportUrl { get; set; }
+
+    /// <summary>How long telemetry events are kept for this tenant (days).</summary>
+    public int RetentionDays { get; set; } = 90;
+
+    /// <summary>Opt-in: anonymous indicator sightings from this tenant feed the shared Threat Cloud.</summary>
+    public bool ThreatSharingOptIn { get; set; }
 
     public User CreatedBy { get; set; } = null!;
     public Organization? ParentOrganization { get; set; }
@@ -155,6 +185,17 @@ public sealed class Device
 
     public DateTimeOffset FirstSeenAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset LastSeenAt { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>True once the device redeemed an enrollment token and holds a device credential.</summary>
+    public bool Enrolled { get; set; }
+
+    /// <summary>Last state reported by the agent's network isolation guard.</summary>
+    public bool Isolated { get; set; }
+
+    /// <summary>Policy the device last fetched and the version it confirmed applying.</summary>
+    public Guid? AppliedPolicyId { get; set; }
+    public int? AppliedPolicyVersion { get; set; }
+    public DateTimeOffset? AppliedPolicyAt { get; set; }
 
     public User User { get; set; } = null!;
     public Organization Organization { get; set; } = null!;

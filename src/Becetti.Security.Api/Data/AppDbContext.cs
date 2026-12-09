@@ -20,6 +20,34 @@ public sealed class AppDbContext : DbContext
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<OrganizationMembership> OrganizationMemberships => Set<OrganizationMembership>();
 
+    // Control plane (enterprise / MSP edition).
+    public DbSet<EnrollmentToken> EnrollmentTokens => Set<EnrollmentToken>();
+    public DbSet<DeviceCredential> DeviceCredentials => Set<DeviceCredential>();
+    public DbSet<DevicePosture> DevicePostures => Set<DevicePosture>();
+    public DbSet<TelemetryEvent> TelemetryEvents => Set<TelemetryEvent>();
+    public DbSet<Alert> Alerts => Set<Alert>();
+    public DbSet<DevicePolicy> DevicePolicies => Set<DevicePolicy>();
+    public DbSet<DevicePolicyAssignment> DevicePolicyAssignments => Set<DevicePolicyAssignment>();
+    public DbSet<DeviceGroup> DeviceGroups => Set<DeviceGroup>();
+    public DbSet<DeviceGroupMember> DeviceGroupMembers => Set<DeviceGroupMember>();
+    public DbSet<OrganizationInvitation> OrganizationInvitations => Set<OrganizationInvitation>();
+    public DbSet<MaintenanceWindow> MaintenanceWindows => Set<MaintenanceWindow>();
+    public DbSet<AutomationRule> AutomationRules => Set<AutomationRule>();
+    public DbSet<BillingEvent> BillingEvents => Set<BillingEvent>();
+    public DbSet<RemoteCommand> RemoteCommands => Set<RemoteCommand>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<UserToken> UserTokens => Set<UserToken>();
+    public DbSet<ExternalIdentity> ExternalIdentities => Set<ExternalIdentity>();
+    public DbSet<OutboundConnector> OutboundConnectors => Set<OutboundConnector>();
+    public DbSet<ConnectorDelivery> ConnectorDeliveries => Set<ConnectorDelivery>();
+    public DbSet<ComplianceEvidence> ComplianceEvidence => Set<ComplianceEvidence>();
+    public DbSet<PatchRing> PatchRings => Set<PatchRing>();
+    public DbSet<PatchResult> PatchResults => Set<PatchResult>();
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<LicenseKey> LicenseKeys => Set<LicenseKey>();
+    public DbSet<ThreatIndicator> ThreatIndicators => Set<ThreatIndicator>();
+    public DbSet<AiAnalysis> AiAnalyses => Set<AiAnalysis>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>(entity =>
@@ -101,6 +129,218 @@ public sealed class AppDbContext : DbContext
                 .WithMany(o => o.Devices)
                 .HasForeignKey(e => e.OrganizationId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------------- Control plane (enterprise / MSP edition) ----------------
+        // Relationships are configured without navigation properties: every tenant-owned row
+        // points at Organization (cascade) and, when device-scoped, at Devices (cascade).
+        // User references are nullable and use SET NULL so accounts can be erased (GDPR)
+        // without deleting security records.
+        modelBuilder.Entity<EnrollmentToken>(entity =>
+        {
+            entity.HasIndex(e => e.TokenHash).IsUnique();
+            entity.HasIndex(e => e.OrganizationId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<DeviceCredential>(entity =>
+        {
+            entity.HasIndex(e => e.TokenHash).IsUnique();
+            entity.HasIndex(e => e.DeviceRecordId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Device>().WithMany().HasForeignKey(e => e.DeviceRecordId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DevicePosture>(entity =>
+        {
+            entity.HasIndex(e => e.DeviceRecordId).IsUnique();
+            entity.HasIndex(e => new { e.OrganizationId, e.ReportedAt });
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Device>().WithMany().HasForeignKey(e => e.DeviceRecordId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TelemetryEvent>(entity =>
+        {
+            // DedupeKey is nullable; SQL treats NULLs as distinct, so only keyed events are deduplicated.
+            entity.HasIndex(e => new { e.OrganizationId, e.DeviceRecordId, e.DedupeKey }).IsUnique();
+            entity.HasIndex(e => new { e.OrganizationId, e.OccurredAt });
+            entity.HasIndex(e => e.DeviceRecordId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Device>().WithMany().HasForeignKey(e => e.DeviceRecordId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Alert>(entity =>
+        {
+            entity.HasIndex(e => new { e.OrganizationId, e.Status, e.CreatedAt });
+            entity.HasIndex(e => e.DeviceRecordId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Device>().WithMany().HasForeignKey(e => e.DeviceRecordId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<TelemetryEvent>().WithMany().HasForeignKey(e => e.TelemetryEventId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.AssigneeUserId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.AcknowledgedByUserId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.ResolvedByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<DevicePolicy>(entity =>
+        {
+            entity.HasIndex(e => new { e.OrganizationId, e.Name }).IsUnique();
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<DevicePolicyAssignment>(entity =>
+        {
+            // Exactly one target per row, and at most one assignment per target.
+            entity.HasIndex(e => e.DeviceRecordId).IsUnique().HasFilter("\"DeviceRecordId\" IS NOT NULL");
+            entity.HasIndex(e => e.GroupId).IsUnique().HasFilter("\"GroupId\" IS NOT NULL");
+            entity.HasIndex(e => e.PolicyId);
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_DevicePolicyAssignments_Target",
+                "(\"DeviceRecordId\" IS NOT NULL) <> (\"GroupId\" IS NOT NULL)"));
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Device>().WithMany().HasForeignKey(e => e.DeviceRecordId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<DeviceGroup>().WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<DevicePolicy>().WithMany().HasForeignKey(e => e.PolicyId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.AssignedByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<DeviceGroup>(entity =>
+        {
+            entity.HasIndex(e => new { e.OrganizationId, e.Name }).IsUnique();
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DeviceGroupMember>(entity =>
+        {
+            entity.HasIndex(e => new { e.GroupId, e.DeviceRecordId }).IsUnique();
+            entity.HasIndex(e => e.DeviceRecordId);
+            entity.HasOne<DeviceGroup>().WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Device>().WithMany().HasForeignKey(e => e.DeviceRecordId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OrganizationInvitation>(entity =>
+        {
+            entity.HasIndex(e => e.TokenHash).IsUnique();
+            entity.HasIndex(e => new { e.OrganizationId, e.Email });
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.InvitedByUserId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.AcceptedByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<MaintenanceWindow>(entity =>
+        {
+            entity.HasIndex(e => e.OrganizationId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AutomationRule>(entity =>
+        {
+            entity.HasIndex(e => new { e.OrganizationId, e.Enabled });
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<BillingEvent>(entity =>
+        {
+            entity.HasIndex(e => new { e.Provider, e.ExternalId }).IsUnique();
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<RemoteCommand>(entity =>
+        {
+            entity.HasIndex(e => new { e.OrganizationId, e.IdempotencyKey }).IsUnique();
+            entity.HasIndex(e => new { e.DeviceRecordId, e.Status });
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Device>().WithMany().HasForeignKey(e => e.DeviceRecordId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<ApiKey>(entity =>
+        {
+            entity.HasIndex(e => e.KeyHash).IsUnique();
+            entity.HasIndex(e => e.OrganizationId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<UserToken>(entity =>
+        {
+            entity.HasIndex(e => e.TokenHash).IsUnique();
+            entity.HasIndex(e => e.UserId);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ExternalIdentity>(entity =>
+        {
+            entity.HasIndex(e => new { e.Provider, e.Subject }).IsUnique();
+            entity.HasIndex(e => e.UserId);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OutboundConnector>(entity =>
+        {
+            entity.HasIndex(e => e.OrganizationId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ConnectorDelivery>(entity =>
+        {
+            entity.HasIndex(e => new { e.Status, e.NextAttemptAt });
+            entity.HasIndex(e => e.ConnectorId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<OutboundConnector>().WithMany().HasForeignKey(e => e.ConnectorId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Alert>().WithMany().HasForeignKey(e => e.AlertId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<ComplianceEvidence>(entity =>
+        {
+            entity.HasIndex(e => new { e.OrganizationId, e.GeneratedAt });
+            entity.HasIndex(e => e.DeviceRecordId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Device>().WithMany().HasForeignKey(e => e.DeviceRecordId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PatchRing>(entity =>
+        {
+            entity.HasIndex(e => e.OrganizationId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<MaintenanceWindow>().WithMany().HasForeignKey(e => e.MaintenanceWindowId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PatchResult>(entity =>
+        {
+            entity.HasIndex(e => new { e.RingId, e.DeviceRecordId });
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<PatchRing>().WithMany().HasForeignKey(e => e.RingId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Device>().WithMany().HasForeignKey(e => e.DeviceRecordId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Subscription>(entity =>
+        {
+            entity.HasIndex(e => e.OrganizationId).IsUnique();
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<LicenseKey>(entity =>
+        {
+            entity.HasIndex(e => e.KeyHash).IsUnique();
+            entity.HasIndex(e => e.OrganizationId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ThreatIndicator>(entity =>
+        {
+            entity.HasIndex(e => new { e.Type, e.Value }).IsUnique();
+        });
+
+        modelBuilder.Entity<AiAnalysis>(entity =>
+        {
+            entity.HasIndex(e => new { e.OrganizationId, e.CreatedAt });
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Alert>().WithMany().HasForeignKey(e => e.AlertId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
         });
 
         // SQLite (used only by the integration test host, never in production) has no
