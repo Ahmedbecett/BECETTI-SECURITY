@@ -13,7 +13,7 @@ listed at the end; nothing there is described anywhere as if it existed.
 | Endpoint agent library | `src/Becetti.Security.Core/Services/ControlPlane*.cs`, `Agent*.cs`, `CommandSignatureVerifier.cs` |
 | Desktop wiring (agent loop, `--enroll`) | `src/Becetti.Security.App/App.xaml.cs` |
 | Silent deployment | `scripts/Deploy-BecettiAgent.ps1` |
-| API tests (end to end, SQLite) | `tests/Becetti.Security.Api.Tests/ControlPlaneTests.cs` |
+| API tests (end to end, SQLite) | `tests/Becetti.Security.Api.Tests/ControlPlaneTests.cs`, `OrchestrationTests.cs` |
 | Agent tests | `tests/Becetti.Security.Core.Tests/ControlPlaneAgentTests.cs` |
 
 ## 1. Server configuration
@@ -205,33 +205,122 @@ Intune detection text; `-Uninstall` removes the package. For Intune, wrap the sc
 MSIX with `IntuneWinAppUtil.exe -c <folder> -s Deploy-BecettiAgent.ps1 -o <out>`; for GPO use
 it as a startup script with the token supplied by a preference or environment variable.
 
-## 10. What is verified, and how
+## 10. Patch orchestration, scripts and inventory
+
+* **Rings** (`/api/v1/patch-rings`): a ring names pinned winget package identifiers (never a
+  command line), an optional device group and an optional maintenance window. `Draft -> Active`
+  needs a second administrator (or the owner); any edit returns the ring to `Draft`. Dispatch
+  requires `confirm=true`, an `Active` ring and an open window (a window whose time zone the
+  server cannot resolve counts as closed). Each device/package gets at most three attempts.
+  App-version rings (`Kind = Agent`) are refused: nothing on the endpoint can report an outcome
+  across the restart an MSIX update causes.
+* **Endpoint**: `InstallPatch` upgrades one identifier through the local package manager with a
+  30-minute limit; the outcome is reported with `POST /api/v1/agent/commands/{id}/complete` and
+  stored as the ring's result row.
+* **Inventory**: the endpoint uploads what its package manager reports
+  (`POST /api/v1/agent/inventory`, first cycle and then every 24th); the console reads it at
+  `/api/v1/inventory`.
+* **Scripts** (`/api/v1/scripts`): a body is accepted only when every command it calls is on its
+  allow-list and not on the deny-list (`Invoke-*`, `Start-Process`, `New-Object`, ...), with no
+  here-strings, sub-expressions, call operator or dot-sourcing. Approval pins the SHA-256 and the
+  version; `RunScript` carries both in the signed command and the endpoint fetches exactly that
+  body from `/api/v1/agent/scripts/{id}` (approved scripts only) before it runs, with a timeout
+  and an output limit. `POST /api/v1/scripts/emergency-disable` disables every script of the
+  tenant and cancels runs that were not picked up.
+
+## 11. Compliance evidence (`/api/v1/compliance`)
+
+`POST evidence` builds a bundle from values the product measured (posture reports, last
+check-in, applied policy version, patch results, telemetry activity, console MFA, applied
+clipboard DLP policy). Thirteen checks per device; each row has a status (`Pass`, `Fail`,
+`NotMeasured`), the observed value, when it was measured, its source, a limitation and
+informational framework references. The bundle is hashed, chained to the previous bundle of the
+tenant and signed (`BECETTI-EVIDENCE-V1`); `GET evidence/{id}/json` exports everything needed to
+verify it offline, `GET evidence/{id}/pdf` a PDF, `GET evidence/{id}/verify` re-checks the hash,
+the signature and the chain. Schedules run per tenant (`Evidence:IntervalMinutes`, default 15).
+The bundle states that it is not a certification.
+
+## 12. Identity: single sign-on and account security
+
+* **OIDC** (`/api/v1/auth/sso`): authorization code with PKCE against the provider configured on
+  the server (`Sso:Authority`, `Sso:ClientId`, `Sso:ClientSecret`). The one-time state (nonce,
+  verifier, organization, redirect) is stored encrypted for ten minutes and consumed once; the
+  ID token's signature, issuer, audience, lifetime and nonce are validated. An organization can
+  require SSO and restrict the e-mail domains that may join. Accounts are linked through
+  `ExternalIdentity`; `Sso:AutoProvision=true` creates them with `Sso:DefaultRole` (Viewer by
+  default).
+* **Console accounts** (`/api/v1/auth`): TOTP multi-factor authentication with ten single-use
+  recovery codes (`mfa/setup`, `mfa/confirm`, `mfa/disable`), a five-attempt sign-in lockout,
+  password reset and e-mail verification through single-use hashed tokens (`Smtp:*`,
+  `Public:BaseUrl`). A password reset revokes every existing session.
+
+## 13. Cloud posture (`/api/v1/cloud-connections`)
+
+Read-only checks with fixed provider endpoints; credentials are write-only and encrypted with
+the server master key. Findings are `Pass`, `Fail` or `Unknown` and name what was observed.
+
+| Provider | Credential | Checks |
+| --- | --- | --- |
+| Microsoft 365 | `clientId:clientSecret` | verified domains, security defaults, MFA registration, sign-in audit logs |
+| AWS | `accessKeyId:secretAccessKey` (SigV4, `us-east-1`) | root MFA, root access keys, S3 account public access block, IAM user MFA (first 20 users) |
+| GitHub | token | organization 2FA, default repository permission, public repository creation, open Dependabot and secret-scanning alerts |
+
+## 14. Data loss prevention (clipboard channel)
+
+The central policy carries `dlpClipboardInspection`, `dlpClipboardAction` (`Audit` or `Block`),
+`dlpDetectors` (`CreditCard`, `Iban`, `Secret`), a notice text and process exceptions. On the
+endpoint the clipboard guard hands every copied text to the inspector: a match raises a
+`dlp.clipboard` telemetry event (detector names, the foreground process, the action, the
+length - never the content), shows the tenant's notice and, in `Block` mode, clears the
+clipboard. **This is the only DLP channel enforced in this release.** Removable media, cloud
+uploads and browser or AI-site destinations are not inspected or blocked.
+
+## 15. Signed plugin catalog and branding
+
+* **Plugins** (`/api/v1/plugins`): immutable versions of YARA rule packs. A version is stored
+  only when the server can sign it (`BECETTI-PLUGIN-V1` over plugin id, version, hash and size);
+  content must be self-contained (no `include`, limited modules, 512 KiB). Enablement pins one
+  version and needs a second administrator (or the owner). The endpoint receives the content at
+  `/api/v1/agent/plugins`, verifies the hash and the signature with the key it enrolled with,
+  and only then lets the native YARA compiler validate and import it; versions that are no
+  longer enabled are removed. `POST /api/v1/plugins/emergency-disable` stops delivery.
+* **Branding** (`/api/v1/branding`, `/api/v1/agent/branding`): the logo is an asset stored by
+  the server - PNG, JPEG or WebP whose magic bytes match the declared type, at most 256 KiB -
+  and is served with `nosniff` and a locked-down CSP. External logo URLs are refused. The
+  endpoint applies the organization's name and color to the window title and title bar; the rest
+  of the desktop palette is not themed in this release.
+
+## 16. What is verified, and how
 
 * **CI (GitHub Actions, real Windows + real PostgreSQL)** - `build-and-test` compiles the whole
   solution and runs every test; `postgres-migrations` applies the migrations to PostgreSQL 16,
-  checks the model against the snapshot, checks the 36 tables and diffs the schema produced by
-  the migrations against the schema produced by the model.
-* **API tests** (`ControlPlaneTests`) drive the real pipeline: enrollment, heartbeat, telemetry
-  validation and dedupe, alert workflow, command confirmation / idempotency / signature /
-  cancellation / expiry / redelivery, policy precedence and acknowledgement, connector
-  delivery, retry and dead-letter, Sentinel signature, template rendering, syslog over UDP and
-  TCP, API-key scopes, tenant isolation, enrollment-token limits, Threat Cloud opt-in / opt-out,
-  retention, settings, OpenAPI and readiness.
+  checks the model against the snapshot, checks the tables and diffs the schema produced by the
+  migrations against the schema produced by the model; `package-msix` builds the Store package.
+* **API tests** (`ControlPlaneTests`, `OrchestrationTests`) drive the real pipeline: enrollment,
+  heartbeat, telemetry, alerts, commands, policies, connectors, API keys, tenant isolation,
+  retention; then patch rings (validation, second-person activation, maintenance window,
+  attempt limit, signed commands, results), scripts (scanner, approval per version, hash-pinned
+  fetch, emergency stop), evidence (chain, signature, exports, tamper detection, schedules),
+  cloud posture for GitHub and AWS, the OIDC flow with PKCE and ID-token validation, TOTP,
+  recovery codes, lockout, password reset, e-mail verification, the DLP policy, the plugin
+  catalog and branding. The only things replaced are the outbound HTTP transports (cloud
+  providers, identity provider) and the account e-mail sender.
 * **Agent tests** (`ControlPlaneAgentTests`) cover signature verification against a reference
   signature produced by an independent implementation, execution rules, policy application, the
-  telemetry buffer, the HTTP client and the agent cycle.
+  telemetry buffer, the HTTP client, the agent cycle, the script scanner, the DLP detectors,
+  the script fetch and hash check, inventory upload, plugin verification and branding validation.
 * **Not verified here**: the WinUI desktop app cannot be run in the build environment used to
-  write this code, so the `--enroll` command line, the background loop inside the app and the
-  PowerShell deployment script have been compiled (the app) but not executed end to end on a
-  real Windows desktop.
+  write this code, so the `--enroll` command line, the background loop inside the app, the
+  branded window chrome and the PowerShell deployment script are compiled (the app) but not
+  executed end to end on a real Windows desktop. No external identity provider, cloud tenant,
+  SIEM or SMTP server was contacted: those integrations are exercised only against stubs.
 
-## 11. Not implemented yet (planned, see `docs/ENTERPRISE-NEXT-RELEASE.md`)
+## 17. Not implemented yet (planned, see `docs/ENTERPRISE-NEXT-RELEASE.md`)
 
 * Web console user interface (the API it would use is complete and documented in the OpenAPI
   document).
-* Scheduled, signed compliance evidence bundles and drift alerts; update rings / maintenance
-  windows; DLP; patch orchestration APIs.
-* Entra ID SSO, SCIM, MFA, password reset, e-mail verification; billing, plans and licensing;
-  MSP white-label beyond branding and support contacts.
+* DLP beyond the clipboard channel; USB encryption with managed recovery keys.
+* SCIM provisioning; conditional access through identity-provider APIs; billing, plans and
+  licensing; MSP white-label beyond branding and support contacts.
 * SOC AI analyst over tenant data; Linux / macOS sensors; certifications, pen test, DPA, SLA
   and status page (documents and audits, not code).
