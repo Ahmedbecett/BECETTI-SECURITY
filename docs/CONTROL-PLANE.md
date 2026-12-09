@@ -12,8 +12,9 @@ listed at the end; nothing there is described anywhere as if it existed.
 | Server (ASP.NET Core 8, PostgreSQL) | `src/Becetti.Security.Api` |
 | Endpoint agent library | `src/Becetti.Security.Core/Services/ControlPlane*.cs`, `Agent*.cs`, `CommandSignatureVerifier.cs` |
 | Desktop wiring (agent loop, `--enroll`) | `src/Becetti.Security.App/App.xaml.cs` |
-| Silent deployment | `scripts/Deploy-BecettiAgent.ps1` |
-| API tests (end to end, SQLite) | `tests/Becetti.Security.Api.Tests/ControlPlaneTests.cs`, `OrchestrationTests.cs` |
+| Silent deployment | `scripts/Deploy-BecettiAgent.ps1`, `src/Becetti.Security.Enroll`, `packaging/msi/Package.wxs` (see `docs/DEPLOYMENT.md`) |
+| Web console | `src/Becetti.Security.Api/wwwroot` (`index.html`, `app.js`, `styles.css`) |
+| API tests (end to end, SQLite) | `tests/Becetti.Security.Api.Tests/ControlPlaneTests.cs`, `OrchestrationTests.cs`, `EnterpriseOpsTests.cs`, `SamlTests.cs`, `SlaTests.cs` |
 | Agent tests | `tests/Becetti.Security.Core.Tests/ControlPlaneAgentTests.cs` |
 
 ## 1. Server configuration
@@ -34,6 +35,13 @@ Secrets are supplied through environment variables (double underscore), never in
 | `OpenApi__EnableUi` | no | serve the Swagger UI at `/swagger` (the JSON document is always served) |
 | `ForwardedHeaders__KnownProxies__0`, `ForwardedHeaders__KnownNetworks__0` | no | reverse proxies whose `X-Forwarded-For` is trusted |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no | when set, traces are exported over OTLP |
+| `Sso__Authority`, `Sso__ClientId`, `Sso__ClientSecret`, `Sso__AutoProvision`, `Sso__DefaultRole` | no | OpenID Connect provider; without Authority and ClientId single sign-on is switched off |
+| `Saml__EntityId`, `Saml__IdpEntityId`, `Saml__IdpSsoUrl`, `Saml__AssertionConsumerServiceUrl`, `Saml__IdpCertificate`, `Saml__ClockSkewSeconds`, `Saml__AutoProvision` | no | SAML 2.0 provider; the five identifiers and the certificate must all be set to switch it on |
+| `Public__BaseUrl` | for SSO and e-mail links | public origin of the console |
+| `Metrics__ApiKey` | no | scrape key for `GET /metrics` (`X-Metrics-Key` or bearer); without it the route answers `404` |
+| `Stripe__SecretKey`, `Stripe__WebhookSecret`, `Stripe__PriceId` | no | seat billing; without them the billing service is not configured |
+| `Billing__AllowManualSubscription` | no | `true` enables `PUT /api/v1/billing/subscription` (invoiced customers) |
+| `Sla__*` | no | overrides for the service-level objectives of every plan (see `docs/SLA.md`) |
 
 Generating the two keys (PowerShell):
 
@@ -192,18 +200,17 @@ events older than that, in bounded batches; alerts are kept.
 
 ## 9. Deployment
 
-`scripts/Deploy-BecettiAgent.ps1` (elevated / SYSTEM):
-
-```powershell
-.\Deploy-BecettiAgent.ps1 -MsixPath .\Becetti.Security.msix -CertificatePath .\Becetti.cer `
-    -ServerUrl https://api.example.com -EnrollmentToken bse_<token>
-```
-
-It trusts the signing certificate (sideloading), installs the MSIX silently, enrolls the
-machine and logs to `%ProgramData%\BecettiSecurity\deploy.log`. `-DetectionScript` prints the
-Intune detection text; `-Uninstall` removes the package. For Intune, wrap the script and the
-MSIX with `IntuneWinAppUtil.exe -c <folder> -s Deploy-BecettiAgent.ps1 -o <out>`; for GPO use
-it as a startup script with the token supplied by a preference or environment variable.
+`scripts/Deploy-BecettiAgent.ps1` (elevated / SYSTEM) trusts the signing certificate
+(sideloading), installs the MSIX silently, enrolls the machine and logs to
+`%ProgramData%\BecettiSecurity\deploy.log`. With `-Provision` the package is provisioned for
+every user and the headless `Becetti.Security.Enroll.exe` enrolls the machine as SYSTEM; the
+credential is machine-wide (`%ProgramData%\BecettiSecurity\agent-session.dat`, DPAPI machine
+scope). `packaging/msi/Package.wxs` and `scripts/New-BecettiAgentMsi.ps1` build `BecettiAgent.msi`,
+which does all of this from
+`msiexec /i BecettiAgent.msi /qn BECETTI_SERVER_URL=... BECETTI_ENROLLMENT_TOKEN=...`.
+`-DetectionScript` prints the Intune detection text; `-Uninstall` removes the package and the
+credential. The procedure, the token-handling rules and the verification status are in
+`docs/DEPLOYMENT.md`.
 
 ## 10. Patch orchestration, scripts and inventory
 
@@ -249,6 +256,18 @@ The bundle states that it is not a certification.
   require SSO and restrict the e-mail domains that may join. Accounts are linked through
   `ExternalIdentity`; `Sso:AutoProvision=true` creates them with `Sso:DefaultRole` (Viewer by
   default).
+* **SAML 2.0** (`/api/v1/auth/saml`): the API is a service provider. `GET metadata` publishes its
+  entity id and assertion consumer URL; `GET start` sends a deflated AuthnRequest with a one-time
+  relay state (stored hashed, ten minutes); `POST acs` verifies the signed assertion - issuer,
+  destination, `InResponseTo`, status, conditions window, audience, bearer subject confirmation
+  and an enveloped RSA-SHA-256/384/512 signature over the assertion itself, checked with the
+  pinned provider certificate - and redirects to the console with a two-minute single-use ticket
+  that `POST redeem` exchanges for tokens. A response-level signature alone is not accepted, and
+  an identifier spelled `Id`/`id` is refused so that a signed assertion cannot be hidden behind
+  another element.
+* **Discovery and enforcement**: `GET /api/v1/auth/sso/discover?email=` lists the organizations
+  that require single sign-on for an e-mail domain; the console's sign-in page uses it. A
+  password sign-in is refused for an organization that requires SSO.
 * **Console accounts** (`/api/v1/auth`): TOTP multi-factor authentication with ten single-use
   recovery codes (`mfa/setup`, `mfa/confirm`, `mfa/disable`), a five-attempt sign-in lockout,
   password reset and e-mail verification through single-use hashed tokens (`Smtp:*`,
@@ -290,37 +309,61 @@ uploads and browser or AI-site destinations are not inspected or blocked.
   endpoint applies the organization's name and color to the window title and title bar; the rest
   of the desktop palette is not themed in this release.
 
-## 16. What is verified, and how
+## 16. Service level reporting (`/api/v1/sla`)
+
+`GET /api/v1/sla?days=30` (or `from`/`to`, at most 366 days; Viewer) returns the objectives of the
+tenant's plan, what its own alerts, endpoints and commands show for the period, and the breaches
+behind every missed objective. `GET /api/v1/sla/export?format=csv|pdf` (Admin) exports the same
+report and is audited (`sla.export`). The objectives come from the plan and can be overridden
+server-wide with `Sla__*`. Prometheus exports `becetti_sla_alerts_overdue` and
+`becetti_sla_oldest_unanswered_alert_seconds`. What is and is not measured - availability is per
+process, endpoint reporting is "now", the API stores no history - is written out in
+`docs/SLA.md`.
+
+## 17. What is verified, and how
 
 * **CI (GitHub Actions, real Windows + real PostgreSQL)** - `build-and-test` compiles the whole
   solution and runs every test; `postgres-migrations` applies the migrations to PostgreSQL 16,
   checks the model against the snapshot, checks the tables and diffs the schema produced by the
   migrations against the schema produced by the model; `package-msix` builds the Store package.
-* **API tests** (`ControlPlaneTests`, `OrchestrationTests`) drive the real pipeline: enrollment,
-  heartbeat, telemetry, alerts, commands, policies, connectors, API keys, tenant isolation,
-  retention; then patch rings (validation, second-person activation, maintenance window,
-  attempt limit, signed commands, results), scripts (scanner, approval per version, hash-pinned
-  fetch, emergency stop), evidence (chain, signature, exports, tamper detection, schedules),
-  cloud posture for Microsoft 365, AWS and GitHub, the OIDC flow with PKCE and ID-token validation, TOTP,
-  recovery codes, lockout, password reset, e-mail verification, the DLP policy, the plugin
-  catalog and branding. The only things replaced are the outbound HTTP transports (cloud
-  providers, identity provider) and the account e-mail sender.
+  **The last commit this ran green on is `409a175`.** Every later commit - heartbeat status,
+  policy import/export, audit export, metrics, seat billing, the console and its SSO screens,
+  SAML, the silent installer and the service-level module - has **not** been compiled or tested by
+  CI: the account's Actions runs have been refused for billing since `afd40b1`.
+  `docs/CI-WITHOUT-GITHUB-BILLING.md` describes the routes that do not need GitHub billing (own
+  Windows machine, Azure Pipelines, GitLab CI); none of them has been run either.
+* **What was checked instead, for the code written after CI stopped**: the C# parses
+  (tree-sitter), the YAML parses (PyYAML), the shell scripts pass `bash -n`, and the console was
+  driven by a jsdom harness against fixture responses (sign-in, fleet, organization creation,
+  both SSO returns, SSO discovery and start, the service-level view). A parse is not a compile
+  and a fixture is not the API.
+* **API tests** (`ControlPlaneTests`, `OrchestrationTests`, `EnterpriseOpsTests`, `SamlTests`,
+  `SlaTests`) drive the real pipeline: enrollment, heartbeat, telemetry, alerts, commands,
+  policies, connectors, API keys, tenant isolation, retention; then patch rings (validation,
+  second-person activation, maintenance window, attempt limit, signed commands, results), scripts
+  (scanner, approval per version, hash-pinned fetch, emergency stop), evidence (chain, signature,
+  exports, tamper detection, schedules), cloud posture for Microsoft 365, AWS and GitHub, the
+  OIDC flow with PKCE and ID-token validation, the SAML assertion checks, TOTP, recovery codes,
+  lockout, password reset, e-mail verification, the DLP policy, the plugin catalog, branding,
+  policy documents, the audit trail and its exports, Prometheus metrics, seat billing and the
+  service-level report. The only things replaced are the outbound HTTP transports (cloud
+  providers, identity provider, Stripe) and the account e-mail sender.
 * **Agent tests** (`ControlPlaneAgentTests`) cover signature verification against a reference
   signature produced by an independent implementation, execution rules, policy application, the
   telemetry buffer, the HTTP client, the agent cycle, the script scanner, the DLP detectors,
   the script fetch and hash check, inventory upload, plugin verification and branding validation.
-* **Not verified here**: the WinUI desktop app cannot be run in the build environment used to
-  write this code, so the `--enroll` command line, the background loop inside the app, the
-  branded window chrome and the PowerShell deployment script are compiled (the app) but not
-  executed end to end on a real Windows desktop. No external identity provider, cloud tenant,
-  SIEM or SMTP server was contacted: those integrations are exercised only against stubs.
+* **Not verified here**: the WinUI desktop app cannot be run in the environment used to write
+  this code, so the `--enroll` command line, the background loop inside the app and the branded
+  window chrome are compiled (the app) but not executed on a real Windows desktop; the silent
+  installer (MSI build, provisioning, headless enrollment) has never been built or run. No
+  external identity provider (OIDC or SAML), cloud tenant, SIEM, Stripe account or SMTP server
+  was contacted: those integrations are exercised only against stubs or test keys.
 
-## 17. Not implemented yet (planned, see `docs/ENTERPRISE-NEXT-RELEASE.md`)
+## 18. Not implemented yet (planned, see `docs/ENTERPRISE-NEXT-RELEASE.md`)
 
-* Web console user interface (the API it would use is complete and documented in the OpenAPI
-  document).
 * DLP beyond the clipboard channel; USB encryption with managed recovery keys.
-* SCIM provisioning; conditional access through identity-provider APIs; billing, plans and
-  licensing; MSP white-label beyond branding and support contacts.
-* SOC AI analyst over tenant data; Linux / macOS sensors; certifications, pen test, DPA, SLA
-  and status page (documents and audits, not code).
+* SCIM provisioning; conditional access through identity-provider APIs.
+* MSP white-label beyond branding and support contacts.
+* SOC AI analyst over tenant data; Linux / macOS sensors (so there is no PKG installer either).
+* Long-term service-level history inside the API (Prometheus holds it today), and a contractual
+  SLA document, status page, certifications, pen test and DPA (documents and audits, not code).

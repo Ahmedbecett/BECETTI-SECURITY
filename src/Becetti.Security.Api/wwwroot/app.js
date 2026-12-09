@@ -25,6 +25,7 @@
     { id: 'policies', label: 'Policies' },
     { id: 'enrollment', label: 'Enrollment' },
     { id: 'compliance', label: 'Compliance' },
+    { id: 'sla', label: 'Service level' },
     { id: 'audit', label: 'Audit', role: 3 },
     { id: 'billing', label: 'Billing' },
     { id: 'settings', label: 'Settings' }
@@ -43,6 +44,7 @@
     enrollmentSecret: null,
     alertStatus: '',
     alertSeverity: '',
+    slaDays: 30,
     notice: null
   };
 
@@ -497,6 +499,7 @@
     policies: policiesView,
     enrollment: enrollmentView,
     compliance: complianceView,
+    sla: slaView,
     audit: auditView,
     billing: billingView,
     settings: settingsView
@@ -947,6 +950,63 @@ spec:
         h('h2', { text: 'Evidence bundles' }),
         table(['Generated', 'Framework', 'Score', 'Controls', 'SHA-256', 'Actions'], rows, 'No bundle yet.'),
         verification));
+  }
+
+  // ------------------------------- service level -------------------------------
+
+  async function slaView() {
+    const period = h('select', { onchange: () => { state.slaDays = Number(period.value); loadView(); } },
+      [7, 30, 90].map(days => h('option', {
+        value: String(days),
+        selected: String(days) === String(state.slaDays || 30),
+        text: `Last ${days} days`
+      })));
+    state.slaDays = Number(period.value) || 30;
+
+    const report = await api(`/api/v1/sla?days=${state.slaDays}`);
+    const percent = value => (value === null || value === undefined ? '—' : `${value} %`);
+    const met = result => (result.met === null || result.met === undefined
+      ? badge('not measured')
+      : result.met ? badge('met', 'ok') : badge('missed', 'bad'));
+
+    const objectives = table(['Objective', 'Target', 'Measured', 'Result', 'Based on', 'How it was measured'],
+      report.results.map(result => [
+        result.title,
+        percent(result.target),
+        percent(result.measured),
+        met(result),
+        String(result.sampleSize),
+        result.detail
+      ]), 'No objective is defined.');
+
+    const breaches = table(['What', 'Subject', 'Severity', 'Since', 'Waiting', 'Allowed', 'State'],
+      report.breaches.map(breach => [
+        breach.kind.replace(/_/g, ' '),
+        breach.subject,
+        breach.severity || '—',
+        fmtDate(breach.since),
+        `${Math.round(breach.ageMinutes)} min`,
+        `${Math.round(breach.allowedMinutes)} min`,
+        breach.open ? badge('open', 'bad') : badge('closed', 'ok')
+      ]), 'Nothing has missed its objective.');
+
+    const exportFile = format =>
+      download(`/api/v1/sla/export?format=${format}&days=${state.slaDays}`, `service-level.${format}`).catch(fail);
+    const admin = can(3);
+    const summary = report.compliant
+      ? 'Every objective that could be measured was met.'
+      : 'One or more objectives were missed.';
+
+    return h('div', null,
+      h('div', { class: 'card' },
+        h('div', { class: 'grid' },
+          field('Period', period),
+          h('div', { class: 'field actions' },
+            admin ? h('button', { type: 'button', text: 'CSV', onclick: () => exportFile('csv') }) : null,
+            admin ? h('button', { type: 'button', text: 'PDF', onclick: () => exportFile('pdf') }) : null)),
+        h('p', { text: `Plan: ${report.plan}. ${summary} ${report.breachCount} breach(es) in this period.` })),
+      h('div', { class: 'card' }, h('h2', { text: 'Objectives' }), objectives),
+      h('div', { class: 'card' }, h('h2', { text: 'Breaches' }), breaches));
   }
 
   // ------------------------------- audit -------------------------------

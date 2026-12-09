@@ -98,6 +98,7 @@ builder.Services.AddHttpClient(BillingService.ClientName, client =>
     client.Timeout = TimeSpan.FromSeconds(20);
 });
 builder.Services.AddSingleton<MetricsRegistry>();
+builder.Services.AddScoped<SlaService>();
 
 // OpenAPI document (always available at /swagger/v1/swagger.json; the UI is opt-in).
 builder.Services.AddSwaggerGen(options =>

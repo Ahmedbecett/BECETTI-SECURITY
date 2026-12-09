@@ -29,15 +29,27 @@ public sealed class MetricsRegistry
 
     private readonly ConcurrentDictionary<(string Name, string Labels), long> _counters = new();
     private readonly ConcurrentDictionary<string, (double Sum, long Count)> _durations = new();
+    private long _requestsTotal;
+    private long _requestsServerErrors;
 
     public void ObserveRequest(string method, string route, int status, double seconds)
     {
         var labels = $"{{method=\"{Escape(method)}\",route=\"{Escape(route)}\",status=\"{status}\"}}";
         _counters.AddOrUpdate((RequestCounter, labels), 1, (_, current) => current + 1);
+        Interlocked.Increment(ref _requestsTotal);
+        if (status >= 500)
+            Interlocked.Increment(ref _requestsServerErrors);
 
         var durationLabels = $"{{method=\"{Escape(method)}\",route=\"{Escape(route)}\"}}";
         _durations.AddOrUpdate(durationLabels, (seconds, 1), (_, current) => (current.Sum + seconds, current.Count + 1));
     }
+
+    /// <summary>Requests handled by this process since it started, and how many ended in a server error.</summary>
+    public (long Total, long ServerErrors) RequestTotals =>
+        (Interlocked.Read(ref _requestsTotal), Interlocked.Read(ref _requestsServerErrors));
+
+    /// <summary>When this process started, as reported by the operating system.</summary>
+    public static DateTimeOffset ProcessStartedAt => DateTimeOffset.FromUnixTimeSeconds((long)ProcessStartSeconds);
 
     public void CountHeartbeat(Guid organizationId) => Count(HeartbeatCounter, organizationId);
 
@@ -125,7 +137,7 @@ public sealed class MetricsRegistry
                 .OrderBy(s => s.Item1, StringComparer.Ordinal));
 
         var subscriptions = await db.Subscriptions.AsNoTracking()
-            .Select(s => new { s.OrganizationId, s.Status, s.Seats })
+            .Select(s => new { s.OrganizationId, s.Status, s.Seats, s.Plan })
             .ToListAsync(ct);
         Write(builder, "becetti_subscription_seats", "gauge", "Seats purchased per organization and subscription status.",
             subscriptions.Select(s => ($"{{organization=\"{s.OrganizationId}\",status=\"{Escape(s.Status)}\"}}", (double)s.Seats))
@@ -135,6 +147,52 @@ public sealed class MetricsRegistry
             subscriptions.Select(s => ($"{{organization=\"{s.OrganizationId}\"}}",
                     BillingService.IsSuspended(s.Status) ? 0d : 1d))
                 .OrderBy(s => s.Item1, StringComparer.Ordinal));
+
+        // ------------------------------- service level -------------------------------
+        // Alerts that have waited longer than the response time their plan promises, and the age
+        // of the oldest alert nobody has answered yet. Both are computed from the open alerts
+        // only, so a scrape stays cheap however much history the tenant has.
+        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var plans = subscriptions.ToDictionary(s => s.OrganizationId, s => s.Plan);
+        var unanswered = await db.Alerts.AsNoTracking()
+            .Where(a => a.Status == "New")
+            .Select(a => new { a.OrganizationId, a.Severity, a.CreatedAt })
+            .ToListAsync(ct);
+
+        var overdue = new List<(string Labels, double Value)>();
+        var oldest = new List<(string Labels, double Value)>();
+        foreach (var group in unanswered.GroupBy(a => a.OrganizationId))
+        {
+            var objectives = SlaService.For(plans.TryGetValue(group.Key, out var plan) ? plan : "Free", configuration);
+            var oldestSeconds = 0d;
+            foreach (var alert in group)
+            {
+                var age = (now - alert.CreatedAt).TotalSeconds;
+                if (age < 0)
+                    age = 0;
+                if (age > oldestSeconds)
+                    oldestSeconds = age;
+                var allowedMinutes = alert.Severity switch
+                {
+                    "Critical" => objectives.CriticalResponseMinutes,
+                    "High" => objectives.HighResponseMinutes,
+                    _ => 0
+                };
+                if (allowedMinutes > 0 && age > allowedMinutes * 60d)
+                    overdue.Add(($"{{organization=\"{group.Key}\",severity=\"{Escape(alert.Severity)}\"}}", 1d));
+            }
+
+            oldest.Add(($"{{organization=\"{group.Key}\"}}", Math.Round(oldestSeconds, 1)));
+        }
+
+        Write(builder, "becetti_sla_alerts_overdue", "gauge",
+            "Alerts that have waited longer than their plan's response time.",
+            overdue.GroupBy(sample => sample.Labels, StringComparer.Ordinal)
+                .Select(g => (Labels: g.Key, Value: (double)g.Count()))
+                .OrderBy(s => s.Key, StringComparer.Ordinal));
+        Write(builder, "becetti_sla_oldest_unanswered_alert_seconds", "gauge",
+            "Age of the oldest alert that nobody has answered yet.",
+            oldest.OrderBy(s => s.Labels, StringComparer.Ordinal));
 
         Write(builder, "becetti_build_info", "gauge", "Build information.",
             new[] { ($"{{version=\"{Escape(BuildVersion)}\"}}", 1d) });

@@ -96,3 +96,24 @@ groups:
         annotations:
           summary: "A subscription is suspended (past due or cancelled); its endpoints cannot authenticate."
           description: "Organization {{ $labels.organization }}, status {{ $labels.status }}."
+
+  - name: becetti-sla
+    interval: 60s
+    rules:
+      - alert: BecettiAlertsOverdue
+        expr: sum by (organization, severity) (becetti_sla_alerts_overdue) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Alerts have waited longer than the response time their plan promises."
+          description: "Organization {{ $labels.organization }}: {{ $value }} {{ $labels.severity }} alert(s) unanswered past the promised time."
+
+      - alert: BecettiAlertUnansweredTooLong
+        expr: becetti_sla_oldest_unanswered_alert_seconds > 86400
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "An alert has been unanswered for more than a day."
+          description: "Organization {{ $labels.organization }}."
