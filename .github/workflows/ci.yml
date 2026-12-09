@@ -168,7 +168,9 @@ jobs:
           set -e
           if [ "$migration_status" -ne 0 ]; then
             echo "::group::PostgreSQL migration failure details"
-            grep -Ei 'Npgsql|PostgresException|Exception|Error|Failed|could not|cannot|migration' migration.log | tail -60 || true
+            grep -Ei 'Npgsql|PostgresException|Exception|Error|Failed|could not|cannot|migration' migration.log | tail -60 | while IFS= read -r line; do
+              printf '::error title=PostgreSQL migration::%s\n' "$line"
+            done
             echo "::endgroup::"
             exit "$migration_status"
           fi
