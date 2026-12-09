@@ -19,18 +19,30 @@ public interface IAgentSessionStore
 /// DPAPI-protected file (machine scope, so the background agent and the signed-in desktop
 /// session see the same credential). On a non-Windows host - which only happens in tests -
 /// the file is written unencrypted and <see cref="ProtectionActive"/> reports false.
+///
+/// The credential belongs to the machine, not to a user profile: it lives in
+/// %ProgramData%\BecettiSecurity, so an enrollment run as SYSTEM by the silent installer is the
+/// same device for every user who signs in. A credential written to the old per-user location
+/// (before this was machine-wide) is still read when no machine-wide file exists.
 /// </summary>
 public sealed class DpapiAgentSessionStore : IAgentSessionStore
 {
     private readonly string _filePath;
+    private readonly string? _legacyFilePath;
     private readonly byte[] _entropy = Encoding.UTF8.GetBytes("BECETTI-SECURITY-AGENT-v1");
 
     public DpapiAgentSessionStore(string? dataDirectory = null)
     {
         var directory = dataDirectory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
             "BecettiSecurity");
         _filePath = Path.Combine(directory, "agent-session.dat");
+        _legacyFilePath = dataDirectory is null
+            ? Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "BecettiSecurity",
+                "agent-session.dat")
+            : null;
     }
 
     [System.Runtime.Versioning.SupportedOSPlatformGuard("windows")]
@@ -38,12 +50,14 @@ public sealed class DpapiAgentSessionStore : IAgentSessionStore
 
     public async Task<AgentSession?> LoadAsync(CancellationToken ct = default)
     {
-        if (!File.Exists(_filePath))
+        var bytes = await ReadAsync(_filePath, ct).ConfigureAwait(false);
+        if (bytes is null && _legacyFilePath is not null)
+            bytes = await ReadAsync(_legacyFilePath, ct).ConfigureAwait(false);
+        if (bytes is null)
             return null;
 
         try
         {
-            var bytes = await File.ReadAllBytesAsync(_filePath, ct).ConfigureAwait(false);
             if (ProtectionActive)
                 bytes = ProtectedData.Unprotect(bytes, _entropy, DataProtectionScope.LocalMachine);
             return JsonSerializer.Deserialize<AgentSession>(Encoding.UTF8.GetString(bytes));
@@ -67,9 +81,35 @@ public sealed class DpapiAgentSessionStore : IAgentSessionStore
 
     public Task ClearAsync(CancellationToken ct = default)
     {
-        if (File.Exists(_filePath))
-            File.Delete(_filePath);
+        foreach (var path in new[] { _filePath, _legacyFilePath })
+        {
+            if (path is null || !File.Exists(path))
+                continue;
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The server has already revoked the credential; a file this process may not
+                // remove (it was written by the installer as SYSTEM) is left behind.
+            }
+        }
         return Task.CompletedTask;
+    }
+
+    private static async Task<byte[]?> ReadAsync(string path, CancellationToken ct)
+    {
+        if (!File.Exists(path))
+            return null;
+        try
+        {
+            return await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 }
 

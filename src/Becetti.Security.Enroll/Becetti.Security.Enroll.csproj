@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Becetti.Security.Enroll</RootNamespace>
+    <AssemblyName>Becetti.Security.Enroll</AssemblyName>
+    <Description>Headless enrollment of this machine into a BECETTI SECURITY tenant. The silent installer runs it as SYSTEM.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Becetti.Security.Core\Becetti.Security.Core.csproj" />
+  </ItemGroup>
+
+</Project>
