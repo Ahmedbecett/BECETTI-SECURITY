@@ -272,6 +272,7 @@ public sealed class ApiTests : IClassFixture<BecettiApiFactory>
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenHeartbeat.StatusCode);
 
         client.DefaultRequestHeaders.Remove("X-Organization-Id");
+        client.DefaultRequestHeaders.Add("X-Organization-Id", viewer.OrganizationId.ToString());
         var devicesForOwnTenant = await client.GetAsync("/api/v1/devices");
         var ownDevices = await devicesForOwnTenant.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(0, ownDevices.GetArrayLength());

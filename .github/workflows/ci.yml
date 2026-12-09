@@ -160,9 +160,18 @@ jobs:
       - name: Apply EF Core migrations to real PostgreSQL
         run: |
           export PATH="$PATH:$HOME/.dotnet/tools"
+          set +e
           dotnet ef database update \
             --project src/Becetti.Security.Api/Becetti.Security.Api.csproj \
-            --connection "$ConnectionStrings__Postgres"
+            --connection "$ConnectionStrings__Postgres" 2>&1 | tee migration.log
+          migration_status=${PIPESTATUS[0]}
+          set -e
+          if [ "$migration_status" -ne 0 ]; then
+            echo "::group::PostgreSQL migration failure details"
+            grep -Ei 'Npgsql|PostgresException|Exception|Error|Failed|could not|cannot|migration' migration.log | tail -60 || true
+            echo "::endgroup::"
+            exit "$migration_status"
+          fi
 
       - name: Verify the migrated schema has the expected tables
         run: |
