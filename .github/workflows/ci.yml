@@ -222,6 +222,11 @@ jobs:
             tail -8 /tmp/schema-check.log | while IFS= read -r line; do
               printf '::error title=Schema check log::%s\n' "$line"
             done
+            if [ -f /tmp/from-migrations.sql ]; then
+              awk 'NR>=136 && NR<=145 { printf "%d: %s\n", NR, $0 }' /tmp/from-migrations.sql | while IFS= read -r line; do
+                printf '::warning title=from-migrations.sql::%s\n' "$line"
+              done
+            fi
             exit 1
           }
           # Build two throw-away databases from the same starting point: one from the
