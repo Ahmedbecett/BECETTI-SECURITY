@@ -91,7 +91,10 @@ public sealed partial class AddOrganizations : Migration
 
         migrationBuilder.AddColumn<Guid>(
             name: "OrganizationId", table: "Devices", type: "uuid", nullable: true);
-        migrationBuilder.Sql("UPDATE \"Devices\" SET \"OrganizationId\" = \"UserId\"");
+        // Every raw statement must end with its own semicolon: EF writes MigrationBuilder.Sql
+        // text verbatim into `dotnet ef migrations script` output, and a missing terminator makes
+        // the statement run into the next one (psql: "syntax error at or near ALTER").
+        migrationBuilder.Sql("UPDATE \"Devices\" SET \"OrganizationId\" = \"UserId\";");
         migrationBuilder.AlterColumn<Guid>(
             name: "OrganizationId", table: "Devices", type: "uuid", nullable: false,
             oldClrType: typeof(Guid), oldType: "uuid", oldNullable: true);
