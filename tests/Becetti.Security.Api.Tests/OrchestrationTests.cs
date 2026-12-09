@@ -497,7 +497,7 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
 
         using var deleted = await UserAsync(client, HttpMethod.Delete, $"/api/v1/compliance/schedules/{scheduleId}", tenant.Token);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
-        Assert.Empty(await ReadAsync(client, "/api/v1/compliance/schedules", tenant.Token));
+        Assert.Equal(0, (await ReadAsync(client, "/api/v1/compliance/schedules", tenant.Token)).GetArrayLength());
     }
 
     // ------------------------------- cloud posture -------------------------------
