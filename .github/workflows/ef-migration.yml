@@ -7,6 +7,7 @@ name: EF migration generator
 # `dotnet ef migrations has-pending-model-changes` (enforced by the
 # postgres-migrations job in ci.yml) stays green. This workflow runs the
 # generator on a real .NET 8 SDK whenever the model changes and publishes the
+# (It is a development aid: do not add it to the release pipeline.)
 # generated files as base64 check-run annotations, so they can be picked up
 # without CI ever writing to the repository.
 #
