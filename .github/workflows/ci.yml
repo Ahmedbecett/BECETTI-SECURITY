@@ -184,6 +184,19 @@ jobs:
             exit "$migration_status"
           fi
 
+      - name: Verify the EF model and the migrations/snapshot are in sync
+        run: |
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          # Catches a hand-edited or stale AppDbContextModelSnapshot: if the model has
+          # changes that no migration/snapshot captures, the next `migrations add` would
+          # silently generate a migration that re-creates existing objects.
+          if ! dotnet ef migrations has-pending-model-changes \
+            --project src/Becetti.Security.Api/Becetti.Security.Api.csproj; then
+            echo "::error::The EF Core model has changes that are not captured in a migration/snapshot."
+            exit 1
+          fi
+          echo "The EF Core model matches the migrations snapshot."
+
       - name: Verify the migrated schema has the expected tables
         run: |
           sudo apt-get update -y && sudo apt-get install -y postgresql-client

@@ -105,10 +105,18 @@ public sealed partial class AddOrganizations : Migration
         migrationBuilder.CreateIndex("IX_Organizations_CreatedByUserId", "Organizations", "CreatedByUserId");
         migrationBuilder.CreateIndex("IX_Organizations_ParentOrganizationId", "Organizations", "ParentOrganizationId");
 
-        migrationBuilder.AddForeignKey("FK_Devices_Organizations_OrganizationId", "Devices", "OrganizationId", "Organizations", "Id", onDelete: ReferentialAction.Cascade);
+        // MigrationBuilder.AddForeignKey's fifth positional parameter is `schema`, not
+        // `principalColumn` (the principal column is an optional named parameter since the
+        // overload became (name, table, column, principalTable, schema, onDelete,
+        // principalColumn, principalSchema)). Passing "Id" positionally therefore produced
+        //   ALTER TABLE "Id"."Devices" ... REFERENCES "Organizations" ON DELETE CASCADE
+        // which fails on real PostgreSQL with `3F000: schema "Id" does not exist`, and it
+        // also dropped the principal column from the REFERENCES clause. Always pass the
+        // principal column by name.
+        migrationBuilder.AddForeignKey("FK_Devices_Organizations_OrganizationId", "Devices", "OrganizationId", "Organizations", principalColumn: "Id", onDelete: ReferentialAction.Cascade);
         migrationBuilder.AddColumn<Guid>(name: "OrganizationId", table: "AuditLogs", type: "uuid", nullable: true);
         migrationBuilder.CreateIndex("IX_AuditLogs_OrganizationId_Timestamp", "AuditLogs", new[] { "OrganizationId", "Timestamp" });
-        migrationBuilder.AddForeignKey("FK_AuditLogs_Organizations_OrganizationId", "AuditLogs", "OrganizationId", "Organizations", "Id", onDelete: ReferentialAction.SetNull);
+        migrationBuilder.AddForeignKey("FK_AuditLogs_Organizations_OrganizationId", "AuditLogs", "OrganizationId", "Organizations", principalColumn: "Id", onDelete: ReferentialAction.SetNull);
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
