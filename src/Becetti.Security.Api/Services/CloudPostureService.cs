@@ -368,9 +368,9 @@ public sealed class CloudPostureService
             "Action=GetAccountSummary&Version=2010-05-08", accessKeyId, secretAccessKey, ct);
         if (summaryStatus != HttpStatusCode.OK)
             throw new CloudCheckException($"AWS IAM answered {(int)summaryStatus}. Check the access key and its permissions.");
-        var summary = XDocument.Parse(summaryBody).Root?.Element("GetAccountSummaryResult")?.Element("SummaryMap");
-        var rootMfa = summary?.Element("AccountMFAEnabled")?.Value;
-        var rootKeys = summary?.Element("AccountAccessKeysPresent")?.Value;
+        var summary = Child(Child(XDocument.Parse(summaryBody).Root, "GetAccountSummaryResult"), "SummaryMap");
+        var rootMfa = Child(summary, "AccountMFAEnabled")?.Value;
+        var rootKeys = Child(summary, "AccountAccessKeysPresent")?.Value;
         findings.Add(rootMfa == "1"
             ? Finding("aws-root-mfa", "The account root user has multi-factor authentication", "Pass", "enabled")
             : Finding("aws-root-mfa", "The account root user has multi-factor authentication", "Fail", rootMfa ?? "not reported",
@@ -383,8 +383,9 @@ public sealed class CloudPostureService
         var (s3Status, s3Body) = await AwsGetAsync(client, "s3.amazonaws.com", "s3", "publicAccessBlock=", accessKeyId, secretAccessKey, ct);
         if (s3Status == HttpStatusCode.OK)
         {
-            var configuration = XDocument.Parse(s3Body).Root?.Element("PublicAccessBlockConfiguration");
+            var configuration = Child(XDocument.Parse(s3Body).Root, "PublicAccessBlockConfiguration");
             var allBlocked = configuration is not null &&
+                             configuration.Elements().Any() &&
                              configuration.Elements().All(e => e.Value == "true");
             findings.Add(allBlocked
                 ? Finding("aws-s3-public-access-block", "S3 account-level public access block is complete", "Pass", "all four settings enabled")
@@ -406,7 +407,9 @@ public sealed class CloudPostureService
             "Action=ListUsers&Version=2010-05-08", accessKeyId, secretAccessKey, ct);
         if (usersStatus == HttpStatusCode.OK)
         {
-            var users = XDocument.Parse(usersBody).Root?.Element("ListUsersResult")?.Elements("Users").Elements("User").ToList() ?? new List<XElement>();
+            var users = Children(Child(XDocument.Parse(usersBody).Root, "ListUsersResult"), "Users")
+                .SelectMany(group => Children(group, "User"))
+                .ToList();
             var checkedUsers = 0;
             var withoutMfa = 0;
             foreach (var user in users.Take(20))
@@ -417,7 +420,9 @@ public sealed class CloudPostureService
                     $"Action=ListMFADevices&UserName={Uri.EscapeDataString(name)}&Version=2010-05-08", accessKeyId, secretAccessKey, ct);
                 if (mfaStatus != HttpStatusCode.OK) continue;
                 checkedUsers++;
-                var devices = XDocument.Parse(mfaBody).Root?.Element("ListMFADevicesResult")?.Elements("MFADevices").Elements("member").Count() ?? 0;
+                var devices = Children(Child(XDocument.Parse(mfaBody).Root, "ListMFADevicesResult"), "MFADevices")
+                    .SelectMany(group => Children(group, "member"))
+                    .Count();
                 if (devices == 0) withoutMfa++;
             }
 
@@ -485,6 +490,13 @@ public sealed class CloudPostureService
         using var response = await client.SendAsync(request, ct);
         return (response.StatusCode, await response.Content.ReadAsStringAsync(ct));
     }
+
+    // AWS answers carry a default XML namespace, so elements are matched by local name.
+    private static XElement? Child(XElement? element, string localName) =>
+        element?.Elements().FirstOrDefault(e => e.Name.LocalName == localName);
+
+    private static IEnumerable<XElement> Children(XElement? element, string localName) =>
+        element?.Elements().Where(e => e.Name.LocalName == localName) ?? Enumerable.Empty<XElement>();
 
     private static bool Boolean(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;

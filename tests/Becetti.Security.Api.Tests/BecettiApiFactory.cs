@@ -53,6 +53,39 @@ public sealed class RecordingHandler : HttpMessageHandler
 public sealed record CapturedRequest(string Method, string Uri, IReadOnlyDictionary<string, string> Headers, string Body);
 
 /// <summary>
+/// Captures account e-mail (password reset, address verification) instead of sending it. The
+/// tests read the link from the captured body.
+/// </summary>
+public sealed class FakeEmailSender : IEmailSender
+{
+    private readonly List<(string To, string Subject, string Body)> _sent = new();
+
+    public bool IsConfigured { get; set; } = true;
+
+    public IReadOnlyList<(string To, string Subject, string Body)> Sent
+    {
+        get
+        {
+            lock (_sent)
+                return _sent.ToList();
+        }
+    }
+
+    public void Clear()
+    {
+        lock (_sent)
+            _sent.Clear();
+    }
+
+    public Task<bool> SendAsync(string to, string subject, string body, CancellationToken ct)
+    {
+        lock (_sent)
+            _sent.Add((to, subject, body));
+        return Task.FromResult(true);
+    }
+}
+
+/// <summary>
 /// Integration-test host: swaps PostgreSQL for a shared in-memory SQLite
 /// database and supplies test configuration (no real secrets).
 /// </summary>
@@ -74,6 +107,15 @@ public sealed class BecettiApiFactory : WebApplicationFactory<Program>, IDisposa
 
     /// <summary>Every HTTP request the connector service made during the test.</summary>
     public RecordingHandler ConnectorHandler { get; } = new();
+
+    /// <summary>Every HTTP request the cloud posture checks made (Microsoft 365, AWS, GitHub).</summary>
+    public RecordingHandler CloudHandler { get; } = new();
+
+    /// <summary>Every HTTP request made to the single sign-on identity provider.</summary>
+    public RecordingHandler SsoHandler { get; } = new();
+
+    /// <summary>Account e-mail captured instead of sent.</summary>
+    public FakeEmailSender Email { get; } = new();
 
     public BecettiApiFactory()
     {
@@ -105,6 +147,12 @@ public sealed class BecettiApiFactory : WebApplicationFactory<Program>, IDisposa
         Environment.SetEnvironmentVariable("RateLimits__ApiPerMinute", "1000000");
         Environment.SetEnvironmentVariable("RateLimits__AgentPerMinute", "1000000");
         Environment.SetEnvironmentVariable("RateLimits__EnrollPerMinute", "1000000");
+        // Identity provider used by the single sign-on tests: a stub served by SsoHandler.
+        Environment.SetEnvironmentVariable("Sso__Authority", "https://idp.example.test");
+        Environment.SetEnvironmentVariable("Sso__ClientId", "becetti-test-client");
+        Environment.SetEnvironmentVariable("Sso__ClientSecret", "test-client-secret");
+        Environment.SetEnvironmentVariable("Sso__AutoProvision", "true");
+        Environment.SetEnvironmentVariable("Public__BaseUrl", "https://console.example.test");
     }
 
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
@@ -125,7 +173,12 @@ public sealed class BecettiApiFactory : WebApplicationFactory<Program>, IDisposa
                 ["RateLimits:AuthPerMinute"] = "1000000",
                 ["RateLimits:ApiPerMinute"] = "1000000",
                 ["RateLimits:AgentPerMinute"] = "1000000",
-                ["RateLimits:EnrollPerMinute"] = "1000000"
+                ["RateLimits:EnrollPerMinute"] = "1000000",
+                ["Sso:Authority"] = "https://idp.example.test",
+                ["Sso:ClientId"] = "becetti-test-client",
+                ["Sso:ClientSecret"] = "test-client-secret",
+                ["Sso:AutoProvision"] = "true",
+                ["Public:BaseUrl"] = "https://console.example.test"
             });
         });
 
@@ -156,6 +209,12 @@ public sealed class BecettiApiFactory : WebApplicationFactory<Program>, IDisposa
             services.AddSingleton(ConnectorHandler);
             services.AddHttpClient<ConnectorService>()
                 .ConfigurePrimaryHttpMessageHandler(provider => provider.GetRequiredService<RecordingHandler>());
+
+            // Cloud posture checks and the identity provider are stubbed the same way.
+            services.AddHttpClient("cloud").ConfigurePrimaryHttpMessageHandler(() => CloudHandler);
+            services.AddHttpClient("sso").ConfigurePrimaryHttpMessageHandler(() => SsoHandler);
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Email);
         });
     }
 

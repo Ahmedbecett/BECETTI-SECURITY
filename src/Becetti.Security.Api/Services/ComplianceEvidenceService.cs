@@ -133,12 +133,10 @@ public sealed class ComplianceEvidenceService
             new[] { "CIS v8 Control 7 (Continuous Vulnerability Management)", "ISO/IEC 27001:2022 A.8.8" }),
         new("telemetry-flow", "Security telemetry was received in the last 30 days", "TelemetryEvents (agent upload)",
             new[] { "CIS v8 Control 8 (Audit Log Management)" }),
-        new("identity-mfa", "Multi-factor authentication for console users", "not measured by this product",
-            new[] { "CIS v8 Control 6 (Access Control Management)", "ISO/IEC 27001:2022 A.8.5" },
-            "BECETTI SECURITY does not measure console user MFA in this release; the row is reported as not measured."),
-        new("data-loss-prevention", "Data loss prevention enforcement", "not implemented in this release",
-            new[] { "CIS v8 Control 3 (Data Protection)", "ISO/IEC 27001:2022 A.8.12" },
-            "DLP enforcement is not implemented in this release; the row is reported as not measured.")
+        new("identity-mfa", "Multi-factor authentication for console users", "Users.MfaEnabled (console accounts of the organization)",
+            new[] { "CIS v8 Control 6 (Access Control Management)", "ISO/IEC 27001:2022 A.8.5" }),
+        new("data-loss-prevention", "Clipboard data loss prevention is enforced", "effective central policy (DlpClipboardInspection) and the version the endpoint applied",
+            new[] { "CIS v8 Control 3 (Data Protection)", "ISO/IEC 27001:2022 A.8.12" })
     };
 
     public static string CanonicalPayload(Guid organizationId, string framework, DateTimeOffset generatedAt, string sha256, string? previousHash) =>
@@ -200,6 +198,15 @@ public sealed class ComplianceEvidenceService
             .Distinct()
             .ToListAsync(ct);
 
+        // Console users of the organization: the same measurement applies to every endpoint row.
+        var memberIds = await _db.OrganizationMemberships.AsNoTracking()
+            .Where(m => m.OrganizationId == organizationId)
+            .Select(m => m.UserId)
+            .Distinct()
+            .ToListAsync(ct);
+        var mfaEnabled = await _db.Users.AsNoTracking()
+            .CountAsync(u => memberIds.Contains(u.Id) && u.MfaEnabled, ct);
+
         var assignments = await _db.DevicePolicyAssignments.AsNoTracking()
             .Where(a => a.OrganizationId == organizationId)
             .ToListAsync(ct);
@@ -233,7 +240,8 @@ public sealed class ComplianceEvidenceService
 
             foreach (var check in Checks)
             {
-                var row = Evaluate(check, device, posture, effective, activeDevices.Contains(device.Id), failedPatches.Contains(device.Id), now);
+                var row = Evaluate(check, device, posture, effective, activeDevices.Contains(device.Id), failedPatches.Contains(device.Id),
+                    mfaEnabled, memberIds.Count, now);
                 report.Rows.Add(row);
             }
         }
@@ -398,6 +406,8 @@ public sealed class ComplianceEvidenceService
         DevicePolicy? effectivePolicy,
         bool telemetryActive,
         bool patchFailed,
+        int mfaEnabled,
+        int memberCount,
         DateTimeOffset now)
     {
         var row = new EvidenceControlRow
@@ -450,6 +460,53 @@ public sealed class ComplianceEvidenceService
             case "telemetry-flow":
                 row.Status = telemetryActive ? "Pass" : "Fail";
                 row.Observed = telemetryActive ? "events received in the last 30 days" : "no event received in the last 30 days";
+                return row;
+
+            case "identity-mfa":
+                row.MeasuredAt = now;
+                row.Limitation = "Covers the organization's console accounts only. Multi-factor authentication enforced by an identity provider is not measured.";
+                if (memberCount == 0)
+                {
+                    row.Status = "NotMeasured";
+                    row.Observed = "no console user is a member of this organization";
+                    return row;
+                }
+
+                row.Status = mfaEnabled == memberCount ? "Pass" : "Fail";
+                row.Observed = $"{mfaEnabled} of {memberCount} console user(s) have multi-factor authentication enabled";
+                return row;
+
+            case "data-loss-prevention":
+                row.Limitation = "Only the clipboard channel is inspected. Removable media, cloud uploads and browser or AI-site " +
+                                 "destinations are not inspected or blocked.";
+                if (effectivePolicy is null)
+                {
+                    row.Status = "NotMeasured";
+                    row.Observed = "no central policy applies to this endpoint";
+                    return row;
+                }
+
+                row.MeasuredAt = device.AppliedPolicyAt;
+                var settings = PolicyService.Deserialize(effectivePolicy.SettingsJson);
+                if (settings.DlpClipboardInspection != true)
+                {
+                    row.Status = "Fail";
+                    row.Observed = $"policy v{effectivePolicy.Version} does not enable clipboard inspection";
+                    return row;
+                }
+
+                if (device.AppliedPolicyVersion != effectivePolicy.Version)
+                {
+                    row.Status = "Fail";
+                    row.Observed = $"policy v{effectivePolicy.Version} enables clipboard inspection but the endpoint has not applied it" +
+                                  (device.AppliedPolicyVersion is null ? string.Empty : $" (applied v{device.AppliedPolicyVersion})");
+                    return row;
+                }
+
+                row.Status = "Pass";
+                row.Observed = $"clipboard inspection is applied (policy v{effectivePolicy.Version}, " +
+                              $"{settings.DlpClipboardAction ?? "Audit"} mode, detectors: " +
+                              $"{(settings.DlpDetectors is { Count: > 0 } detectors ? string.Join(", ", detectors) : "none")})";
                 return row;
 
             default:

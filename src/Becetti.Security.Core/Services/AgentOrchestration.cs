@@ -431,7 +431,11 @@ public static class DlpDetectors
 {
     private const int MaxLength = 1_000_000;
     private static readonly Regex CardPattern = new(@"(?<![0-9])(?:[0-9][ -]?){12,18}[0-9](?![0-9])", RegexOptions.Compiled);
-    private static readonly Regex IbanPattern = new(@"(?<![A-Z0-9])[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}(?![A-Z0-9])", RegexOptions.Compiled);
+    // Print format: two letters, two digits, then groups of four (a final group of 1-4), with or
+    // without single spaces. A word that follows the IBAN is not absorbed, so the mod-97 check is
+    // run on the IBAN alone.
+    private static readonly Regex IbanPattern =
+        new(@"(?<![A-Z0-9])[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?(?![A-Z0-9])", RegexOptions.Compiled);
     private static readonly Regex[] SecretPatterns =
     {
         new(@"AKIA[0-9A-Z]{16}", RegexOptions.Compiled),
