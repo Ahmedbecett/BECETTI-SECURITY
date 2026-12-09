@@ -215,25 +215,34 @@ jobs:
           export PATH="$PATH:$HOME/.dotnet/tools"
           project=src/Becetti.Security.Api/Becetti.Security.Api.csproj
           export PGPASSWORD=becetti_ci_password
+          : > /tmp/schema-check.log
+          run() { echo "+ $*" >> /tmp/schema-check.log; "$@" >> /tmp/schema-check.log 2>&1; }
+          fail() {
+            echo "::error::Schema check failed while $1"
+            tail -8 /tmp/schema-check.log | while IFS= read -r line; do
+              printf '::error title=Schema check log::%s\n' "$line"
+            done
+            exit 1
+          }
           # Build two throw-away databases from the same starting point: one from the
           # migration chain, one from the model itself (`dbcontext script` bypasses the
           # migrations). A hand-edited migration or a drifted snapshot shows up as a diff.
           for db in becetti_from_migrations becetti_from_model; do
-            psql -h localhost -U becetti -d postgres -v ON_ERROR_STOP=1 -q \
-              -c "DROP DATABASE IF EXISTS $db;" -c "CREATE DATABASE $db;"
+            run psql -h localhost -U becetti -d postgres -v ON_ERROR_STOP=1 \
+              -c "DROP DATABASE IF EXISTS $db;" -c "CREATE DATABASE $db;" || fail "creating $db"
           done
-          dotnet ef migrations script --project "$project" --output /tmp/from-migrations.sql
-          dotnet ef dbcontext script  --project "$project" --output /tmp/from-model.sql
-          psql -h localhost -U becetti -d becetti_from_migrations -v ON_ERROR_STOP=1 -q -f /tmp/from-migrations.sql
-          psql -h localhost -U becetti -d becetti_from_model       -v ON_ERROR_STOP=1 -q -f /tmp/from-model.sql
+          run dotnet ef migrations script --project "$project" --output /tmp/from-migrations.sql || fail "generating the migration script"
+          run dotnet ef dbcontext script --project "$project" --output /tmp/from-model.sql || fail "generating the model script"
+          run psql -h localhost -U becetti -d becetti_from_migrations -v ON_ERROR_STOP=1 -f /tmp/from-migrations.sql || fail "applying the migration script"
+          run psql -h localhost -U becetti -d becetti_from_model -v ON_ERROR_STOP=1 -f /tmp/from-model.sql || fail "applying the model script"
           for db in becetti_from_migrations becetti_from_model; do
-            pg_dump --schema-only --no-owner --no-privileges -h localhost -U becetti "$db" \
+            pg_dump --schema-only --no-owner --no-privileges -h localhost -U becetti "$db" 2>> /tmp/schema-check.log \
               | grep -v '^--' | grep -v '^[[:space:]]*$' | grep -v '__EFMigrationsHistory' \
-              | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/;$//' | sort > "/tmp/$db.norm"
+              | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/;$//' | sort > "/tmp/$db.norm" || fail "dumping $db"
           done
           if ! diff -u /tmp/becetti_from_migrations.norm /tmp/becetti_from_model.norm > /tmp/schema.diff; then
             echo "::error::The schema produced by the migrations differs from the schema the EF model expects."
-            head -40 /tmp/schema.diff | while IFS= read -r line; do
+            head -8 /tmp/schema.diff | while IFS= read -r line; do
               printf '::error title=Schema diff::%s\n' "$line"
             done
             exit 1
