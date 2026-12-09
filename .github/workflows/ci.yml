@@ -170,7 +170,10 @@ jobs:
             echo "::group::PostgreSQL migration failure details"
             # GitHub keeps only a handful of annotations per step, so spend them on
             # the lines that actually explain the failure instead of the log tail.
-            grep -n -iE "fail|error|exception|npgsql|sqlstate|duplicate|does not exist|cannot|already exists|permission denied|timeout" migration.log \
+            # First: the failing statement itself (EF logs "Failed executing DbCommand"
+            # followed by the SQL, then the Npgsql exception), with a few lines of
+            # context around the first Postgres error.
+            grep -n -B6 -A3 -m1 -E 'SqlState:|Npgsql\.PostgresException|schema "[^"]+" does not exist|relation "[^"]+" does not exist|already exists' migration.log \
               | head -10 | while IFS= read -r line; do
                 printf '::error title=PostgreSQL migration error::%s\n' "$line"
               done
