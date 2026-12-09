@@ -9,6 +9,8 @@
 // principle): on any upstream failure we return a real error to the caller,
 // we never synthesize a plausible-looking reply.
 
+const { consumeAiRequest } = require("./_ratelimit");
+
 const SENTINEL = "[[OFFER_SUPPORT_TICKET]]";
 
 const SYSTEM_PROMPT = `You are BECETTI AI, the in-app assistant built into BECETTI SECURITY, a Windows x64 security application that combines a real local Native YARA Malware Engine (official VirusTotal/yara x64) with Microsoft Defender and Windows Firewall management. Your core job is to help the user use THIS app correctly: tell them exactly where to click and what the real result they see actually means.
@@ -95,6 +97,27 @@ module.exports = async (req, res) => {
     res.status(405).json({ error: "METHOD_NOT_ALLOWED", message: "Use POST." });
     return;
   }
+
+  const rateLimit = await consumeAiRequest(req);
+  if (!rateLimit.available) {
+    res.status(503).json({
+      error: "RATE_LIMIT_UNAVAILABLE",
+      message: rateLimit.configured
+        ? "BECETTI AI is temporarily unavailable because its shared rate-limit service could not be reached."
+        : "BECETTI AI requires the shared Redis rate-limit service to be configured by the administrator."
+    });
+    return;
+  }
+  if (!rateLimit.allowed) {
+    res.setHeader("Retry-After", String(rateLimit.retryAfter));
+    res.status(429).json({
+      error: "RATE_LIMITED",
+      message: "The BECETTI AI request limit has been reached. Please try again after the indicated delay."
+    });
+    return;
+  }
+  res.setHeader("X-RateLimit-Limit", String(rateLimit.limit));
+  res.setHeader("X-RateLimit-Remaining", String(rateLimit.remaining));
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {

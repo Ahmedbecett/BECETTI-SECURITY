@@ -1,8 +1,8 @@
 // Real, non-faked health check for the VirusTotal proxy: confirms the
-// server has VIRUSTOTAL_API_KEY configured and that VirusTotal actually
-// accepts it, by making one real, cheap, read-only lookup (the SHA-256 of
-// an empty file — a constant, not a secret). Never reports
-// "configured"/"reachable" without having actually checked.
+// request has a usable personal key or the server has VIRUSTOTAL_API_KEY
+// configured, then checks whether VirusTotal accepts that key with one real,
+// cheap, read-only lookup (the SHA-256 of an empty file — a constant, not a
+// secret). Never reports "configured"/"reachable" without actually checking.
 const { getApiKey, setCors, vtFetch } = require("./_vtlib");
 
 // SHA-256 of a zero-byte file. Used only to probe that the key is accepted;
@@ -16,7 +16,7 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const apiKey = getApiKey();
+  const apiKey = getApiKey(req);
   if (!apiKey) {
     res.status(200).json({ configured: false, virusTotalReachable: false });
     return;

@@ -14,15 +14,22 @@ namespace Becetti.Security.App.ViewModels;
 public sealed class SocOperationsViewModel : ViewModelBase
 {
     private readonly ILocalSiemService _siem;
+    private readonly IEtwMonitoringService _etw;
     private readonly ISigmaRuleScannerService _sigma;
     private readonly IProcessTreeHunterService _procTree;
     private readonly ISoarPlaybookService _soar;
     private readonly IEmailForensicsService _email;
     private readonly IRootCertAuditorService _rootCerts;
     private readonly IAiTriageNavigator _aiTriage;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueue? _etwDispatcher;
+    private EventHandler<EtwSecurityEvent>? _etwEventHandler;
 
     // #1 SIEM
     private string _siemSummary = "Click 'Collect & Correlate Events' to analyze live Windows Security, PowerShell, Defender & System logs.";
+    // Optional, user-started kernel ETW monitor
+    private string _etwSummary = "Off. Start the monitor to capture real process-start and TCP-connect events.";
+    private bool _isEtwRunning;
+    private string _etwStatusText = "Stopped. The monitor runs only while you explicitly start it.";
     // #9 Sigma
     private string _sigmaSummary = "8 built-in MITRE ATT&CK Sigma rules ready. Scan live Windows events or import custom .yml Sigma rules.";
     // #8 Process Tree
@@ -46,6 +53,7 @@ public sealed class SocOperationsViewModel : ViewModelBase
 
     public SocOperationsViewModel(
         ILocalSiemService siem,
+        IEtwMonitoringService etw,
         ISigmaRuleScannerService sigma,
         IProcessTreeHunterService procTree,
         ISoarPlaybookService soar,
@@ -54,6 +62,8 @@ public sealed class SocOperationsViewModel : ViewModelBase
         IAiTriageNavigator aiTriage)
     {
         _siem = siem;
+        _etw = etw;
+        _etwDispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
         _sigma = sigma;
         _procTree = procTree;
         _soar = soar;
@@ -65,6 +75,7 @@ public sealed class SocOperationsViewModel : ViewModelBase
         RefreshSigmaRulesList();
 
         RunSiemCommand = new RelayCommand(RunSiemAsync);
+        ToggleEtwMonitorCommand = new RelayCommand(ToggleEtwMonitorAsync);
         RunSigmaScanCommand = new RelayCommand(RunSigmaScanAsync);
         CaptureProcessTreeCommand = new RelayCommand(CaptureProcessTreeAsync);
         KillSelectedProcessCommand = new RelayCommand(() => { KillSelectedProcess(); return Task.CompletedTask; });
@@ -78,6 +89,7 @@ public sealed class SocOperationsViewModel : ViewModelBase
     // Collections
     public ObservableCollection<SiemCorrelationAlert> SiemIncidents { get; } = new();
     public ObservableCollection<SiemEventEntry> SiemEvents { get; } = new();
+    public ObservableCollection<EtwSecurityEvent> EtwEvents { get; } = new();
     public ObservableCollection<SigmaRuleDefinition> SigmaRules { get; } = new();
     public ObservableCollection<SigmaRuleMatch> SigmaMatches { get; } = new();
     public ObservableCollection<ProcessTreeNode> Processes { get; } = new();
@@ -86,8 +98,14 @@ public sealed class SocOperationsViewModel : ViewModelBase
     public ObservableCollection<string> EmlUrls { get; } = new();
     public ObservableCollection<RootCertificateAuditItem> RootCerts { get; } = new();
 
+    public string EtwSummary { get => _etwSummary; private set => SetProperty(ref _etwSummary, value); }
+    public bool IsEtwRunning { get => _isEtwRunning; private set => SetProperty(ref _isEtwRunning, value); }
+    public string EtwToggleLabel => IsEtwRunning ? "Stop live ETW monitor" : "Start live ETW monitor";
+    public string EtwStatusText { get => _etwStatusText; private set => SetProperty(ref _etwStatusText, value); }
+
     // Commands
     public ICommand RunSiemCommand { get; }
+    public ICommand ToggleEtwMonitorCommand { get; }
     public ICommand RunSigmaScanCommand { get; }
     public ICommand CaptureProcessTreeCommand { get; }
     public ICommand KillSelectedProcessCommand { get; }
@@ -116,6 +134,32 @@ public sealed class SocOperationsViewModel : ViewModelBase
     public string EmlMetaHeader { get => _emlMetaHeader; set => SetProperty(ref _emlMetaHeader, value); }
 
     public string RootCertSummary { get => _rootCertSummary; set => SetProperty(ref _rootCertSummary, value); }
+
+    public async Task ToggleEtwMonitorAsync()
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        ClearMessages();
+        try
+        {
+            var result = IsEtwRunning
+                ? await _etw.StopAsync()
+                : await _etw.StartAsync();
+
+            EtwSummary = result.Message;
+            if (result.Success)
+                StatusMessage = result.Message;
+            else
+                ErrorMessage = result.Message;
+
+            RefreshEtwStatus();
+            RefreshEtwEvents();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 
     public async Task RunSiemAsync()
     {
@@ -218,8 +262,63 @@ public sealed class SocOperationsViewModel : ViewModelBase
 
     public async Task InitializeAsync()
     {
+        AttachEtwListener();
+        RefreshEtwEvents();
+        RefreshEtwStatus();
+
         var res = await _soar.LoadConfigAsync();
         if (res.Success) LoadSoarConfig();
+    }
+
+    public void Deactivate()
+    {
+        if (_etwEventHandler is not null)
+        {
+            _etw.EventReceived -= _etwEventHandler;
+            _etwEventHandler = null;
+        }
+    }
+
+    private void AttachEtwListener()
+    {
+        if (_etwEventHandler is not null)
+            return;
+
+        _etwEventHandler = (_, item) => _etwDispatcher?.TryEnqueue(() =>
+        {
+            if (EtwEvents.Contains(item))
+                return;
+
+            EtwEvents.Insert(0, item);
+            while (EtwEvents.Count > 100)
+                EtwEvents.RemoveAt(EtwEvents.Count - 1);
+            RefreshEtwStatus();
+        });
+        _etw.EventReceived += _etwEventHandler;
+    }
+
+    private void RefreshEtwEvents()
+    {
+        EtwEvents.Clear();
+        foreach (var item in _etw.GetRecentEvents(100).Reverse())
+            EtwEvents.Insert(0, item);
+    }
+
+    private void RefreshEtwStatus()
+    {
+        var status = _etw.GetStatus();
+        IsEtwRunning = status.IsRunning;
+        EtwStatusText = BuildEtwStatusText(status);
+        OnPropertyChanged(nameof(EtwToggleLabel));
+    }
+
+    private static string BuildEtwStatusText(EtwMonitorStatus status)
+    {
+        if (status.IsRunning)
+            return $"Running since {status.StartedAt?.ToLocalTime():g}; {status.EventsCaptured} recent event(s) buffered.";
+        if (!string.IsNullOrWhiteSpace(status.LastError))
+            return $"Stopped; last error: {status.LastError}";
+        return "Stopped. The monitor runs only while you explicitly start it.";
     }
 
     private void LoadSoarConfig()

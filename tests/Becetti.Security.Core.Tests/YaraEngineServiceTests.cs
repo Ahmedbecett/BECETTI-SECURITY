@@ -139,6 +139,57 @@ public sealed class YaraEngineServiceTests : IDisposable
         Assert.Contains("%%EOF", pdfTail);
     }
 
+    [Fact]
+    public async Task ExactFileFalsePositiveExceptions_ArePersistedAndCanBeRemoved()
+    {
+        var service = CreateService(out var settings);
+        var samplePath = Path.Combine(_tempDir, "approved-tool.bin");
+        await File.WriteAllTextAsync(samplePath, "user-confirmed benign file content");
+
+        var invalidReason = await service.AddFalsePositiveExclusionAsync(samplePath, " ");
+        Assert.False(invalidReason.Success);
+        Assert.Equal("INVALID_REASON", invalidReason.ErrorCode);
+
+        var added = await service.AddFalsePositiveExclusionAsync(samplePath, "Vendor-signed internal admin utility");
+        Assert.True(added.Success, added.Message);
+        Assert.NotNull(added.Value);
+        var exclusion = added.Value!;
+        Assert.Equal(Path.GetFullPath(samplePath), exclusion.FilePath);
+        Assert.Equal(64, exclusion.Sha256.Length);
+        Assert.Equal(new FileInfo(samplePath).Length, exclusion.SizeBytes);
+        Assert.True(await YaraEngineService.IsExactFalsePositiveExclusionAsync(samplePath, new[] { exclusion }, CancellationToken.None));
+
+        // A changed file must not be exempt, even if its byte length and saved timestamp are restored.
+        await File.WriteAllTextAsync(samplePath, new string('X', (int)exclusion.SizeBytes));
+        File.SetLastWriteTimeUtc(samplePath, exclusion.LastWriteTimeUtc);
+        Assert.False(await YaraEngineService.IsExactFalsePositiveExclusionAsync(samplePath, new[] { exclusion }, CancellationToken.None));
+
+        var reloadedService = new YaraEngineService(new HttpClient(), settings);
+        var listed = await reloadedService.GetFalsePositiveExclusionsAsync();
+        Assert.True(listed.Success, listed.Message);
+        var persisted = Assert.Single(listed.Value!);
+        Assert.Equal(exclusion.Sha256, persisted.Sha256);
+        Assert.Equal("Vendor-signed internal admin utility", persisted.Reason);
+
+        var removed = await reloadedService.RemoveFalsePositiveExclusionAsync(persisted.Sha256);
+        Assert.True(removed.Success, removed.Message);
+        var afterRemoval = await service.GetFalsePositiveExclusionsAsync();
+        Assert.Empty(afterRemoval.Value!);
+    }
+
+    [Fact]
+    public async Task ExactFileFalsePositiveException_RejectsMissingFileAndInvalidHashRemoval()
+    {
+        var service = CreateService(out _);
+        var missing = await service.AddFalsePositiveExclusionAsync(Path.Combine(_tempDir, "missing.bin"), "Known benign");
+        Assert.False(missing.Success);
+        Assert.Equal("FILE_NOT_FOUND", missing.ErrorCode);
+
+        var invalidHash = await service.RemoveFalsePositiveExclusionAsync("not-a-sha256");
+        Assert.False(invalidHash.Success);
+        Assert.Equal("INVALID_HASH", invalidHash.ErrorCode);
+    }
+
     // -------------------------------------------------------------------------
     // Real Windows x64 Native YARA Engine Integration Tests
     // (Executed directly against VirusTotal/yara yara64.exe & yarac64.exe on CI)

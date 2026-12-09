@@ -22,7 +22,7 @@ on:
     # A `branches:` filter alone makes tag pushes non-matching (GitHub ANDs the
     # two filters), so the store-package* tag used to publish the submission
     # artifact never triggered a build at all. Tags are listed explicitly.
-    branches: [main, "arena/**"]
+    branches: ["**"]
     tags: ["store-package*"]
     paths:
       - "packaging/store/**"

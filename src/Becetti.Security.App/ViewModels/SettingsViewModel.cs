@@ -6,6 +6,7 @@ namespace Becetti.Security.App.ViewModels;
 public sealed class SettingsViewModel : ViewModelBase
 {
     private readonly ISettingsService _settings;
+    private readonly IUserSecretStore _userSecrets;
     private readonly LocalizationService _localization;
     private readonly ICloudService _cloud;
     private readonly IAppLockService _appLock;
@@ -18,6 +19,8 @@ public sealed class SettingsViewModel : ViewModelBase
     private bool _enableSounds = true;
     private string _connectionText = string.Empty;
     private string _aiApiBaseUrl = string.Empty;
+    private string _virusTotalApiKey = string.Empty;
+    private string _virusTotalApiKeyStatus = "Personal VirusTotal key is not configured.";
     private bool _aiShareDeviceState;
     private bool _aiSaveHistory;
     private string _supportEmail = string.Empty;
@@ -28,9 +31,10 @@ public sealed class SettingsViewModel : ViewModelBase
     private string _newAppLockPin = string.Empty;
     private string _appLockStatusText = string.Empty;
 
-    public SettingsViewModel(ISettingsService settings, LocalizationService localization, ICloudService cloud, IAppLockService appLock)
+    public SettingsViewModel(ISettingsService settings, IUserSecretStore userSecrets, LocalizationService localization, ICloudService cloud, IAppLockService appLock)
     {
         _settings = settings;
+        _userSecrets = userSecrets;
         _localization = localization;
         _cloud = cloud;
         _appLock = appLock;
@@ -39,12 +43,16 @@ public sealed class SettingsViewModel : ViewModelBase
         TestConnectionCommand = new RelayCommand(TestConnectionAsync);
         SaveAppLockPinCommand = new RelayCommand(SaveAppLockPinAsync);
         DisableAppLockCommand = new RelayCommand(DisableAppLockAsync);
+        SaveVirusTotalApiKeyCommand = new RelayCommand(SaveVirusTotalApiKeyAsync, () => !IsBusy);
+        ClearVirusTotalApiKeyCommand = new RelayCommand(ClearVirusTotalApiKeyAsync, () => !IsBusy);
     }
 
     public RelayCommand SaveCommand { get; }
     public RelayCommand TestConnectionCommand { get; }
     public RelayCommand SaveAppLockPinCommand { get; }
     public RelayCommand DisableAppLockCommand { get; }
+    public RelayCommand SaveVirusTotalApiKeyCommand { get; }
+    public RelayCommand ClearVirusTotalApiKeyCommand { get; }
 
     public string ApiBaseUrl { get => _apiBaseUrl; set => SetProperty(ref _apiBaseUrl, value); }
 
@@ -81,6 +89,8 @@ public sealed class SettingsViewModel : ViewModelBase
     public bool IsTurkish { get => Language == "tr"; set { if (value) Language = "tr"; } }
 
     public string AiApiBaseUrl { get => _aiApiBaseUrl; set => SetProperty(ref _aiApiBaseUrl, value); }
+    public string VirusTotalApiKey { get => _virusTotalApiKey; set => SetProperty(ref _virusTotalApiKey, value); }
+    public string VirusTotalApiKeyStatus { get => _virusTotalApiKeyStatus; private set => SetProperty(ref _virusTotalApiKeyStatus, value); }
     public bool AiShareDeviceState { get => _aiShareDeviceState; set => SetProperty(ref _aiShareDeviceState, value); }
     public bool AiSaveHistory { get => _aiSaveHistory; set => SetProperty(ref _aiSaveHistory, value); }
     public string SupportEmail { get => _supportEmail; set => SetProperty(ref _supportEmail, value); }
@@ -97,6 +107,87 @@ public sealed class SettingsViewModel : ViewModelBase
     public bool AppLockEnabled { get => _appLockEnabled; set => SetProperty(ref _appLockEnabled, value); }
     public string NewAppLockPin { get => _newAppLockPin; set => SetProperty(ref _newAppLockPin, value); }
     public string AppLockStatusText { get => _appLockStatusText; set => SetProperty(ref _appLockStatusText, value); }
+
+    public async Task InitializeAsync()
+    {
+        try
+        {
+            var savedKey = await _userSecrets.GetSecretAsync("virustotal");
+            VirusTotalApiKeyStatus = string.IsNullOrWhiteSpace(savedKey)
+                ? "No personal VirusTotal API key is saved. The BECETTI backend key will be used if configured."
+                : "A personal VirusTotal API key is stored locally with Windows DPAPI protection.";
+        }
+        catch (Exception ex)
+        {
+            VirusTotalApiKeyStatus = "Could not read the protected VirusTotal credential.";
+            ErrorMessage = ex.Message;
+        }
+    }
+
+    public async Task SaveVirusTotalApiKeyAsync()
+    {
+        if (IsBusy)
+            return;
+
+        ClearMessages();
+        var key = VirusTotalApiKey.Trim();
+        if (key.Length < 20 || key.Length > 256 || key.Any(char.IsWhiteSpace))
+        {
+            ErrorMessage = "Enter a valid VirusTotal API key (20–256 non-whitespace characters).";
+            return;
+        }
+        if (!Uri.TryCreate(AiApiBaseUrl.Trim(), UriKind.Absolute, out var backendUri) ||
+            !string.Equals(backendUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+        {
+            ErrorMessage = "Set a valid HTTPS BECETTI backend URL before saving a personal VirusTotal key.";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await _userSecrets.SaveSecretAsync("virustotal", key);
+            VirusTotalApiKeyStatus = "Personal VirusTotal API key saved in the Windows DPAPI-protected local secret store.";
+            VirusTotalApiKey = string.Empty;
+            StatusMessage = "Personal VirusTotal API key saved securely. It is sent only over HTTPS for VirusTotal requests.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not securely save the VirusTotal API key: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+            SaveVirusTotalApiKeyCommand.RaiseCanExecuteChanged();
+            ClearVirusTotalApiKeyCommand.RaiseCanExecuteChanged();
+        }
+    }
+
+    public async Task ClearVirusTotalApiKeyAsync()
+    {
+        if (IsBusy)
+            return;
+
+        ClearMessages();
+        IsBusy = true;
+        try
+        {
+            await _userSecrets.DeleteSecretAsync("virustotal");
+            VirusTotalApiKey = string.Empty;
+            VirusTotalApiKeyStatus = "Personal key removed. The BECETTI backend key will be used if configured.";
+            StatusMessage = "Personal VirusTotal API key removed from local protected storage.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not remove the protected VirusTotal API key: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+            SaveVirusTotalApiKeyCommand.RaiseCanExecuteChanged();
+            ClearVirusTotalApiKeyCommand.RaiseCanExecuteChanged();
+        }
+    }
 
     private void LoadFromSettings()
     {

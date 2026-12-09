@@ -40,6 +40,7 @@ public sealed class YaraScannerViewModel : ViewModelBase
     private string _customRuleUrl = string.Empty;
     private string _ruleUpdateSummary = string.Empty;
     private YaraTrustedRepository? _selectedRepository;
+    private string _selectedRepositoryLicenseText = string.Empty;
     private string _aiRulePromptText = string.Empty;
     private string _aiGeneratedRuleText = string.Empty;
     private string _aiRuleStudioStatus = string.Empty;
@@ -68,7 +69,7 @@ public sealed class YaraScannerViewModel : ViewModelBase
 
         foreach (var repo in _yara.TrustedRepositories)
             TrustedRepositories.Add(repo);
-        _selectedRepository = TrustedRepositories.FirstOrDefault();
+        SelectedRepository = TrustedRepositories.FirstOrDefault();
 
         RefreshEngineCommand = new RelayCommand(InitializeAsync);
         RebuildRulesCommand = new RelayCommand(RebuildRulesAsync);
@@ -84,6 +85,7 @@ public sealed class YaraScannerViewModel : ViewModelBase
     public ObservableCollection<YaraRuleFileInfo> RuleFiles { get; } = new();
     public ObservableCollection<YaraRuleMatch> Matches { get; } = new();
     public ObservableCollection<YaraScanError> ScanErrors { get; } = new();
+    public ObservableCollection<YaraFalsePositiveExclusion> FalsePositiveExclusions { get; } = new();
     public ObservableCollection<YaraTrustedRepository> TrustedRepositories { get; } = new();
 
     public RelayCommand RefreshEngineCommand { get; }
@@ -143,7 +145,19 @@ public sealed class YaraScannerViewModel : ViewModelBase
     public YaraTrustedRepository? SelectedRepository
     {
         get => _selectedRepository;
-        set => SetProperty(ref _selectedRepository, value);
+        set
+        {
+            if (SetProperty(ref _selectedRepository, value))
+                SelectedRepositoryLicenseText = value is null
+                    ? string.Empty
+                    : $"{value.Name} · License: {value.License}. Review upstream licensing and redistribution terms before using these rules in a distributed product.";
+        }
+    }
+
+    public string SelectedRepositoryLicenseText
+    {
+        get => _selectedRepositoryLicenseText;
+        private set => SetProperty(ref _selectedRepositoryLicenseText, value);
     }
 
     public bool IsScanning
@@ -200,6 +214,7 @@ public sealed class YaraScannerViewModel : ViewModelBase
             }
 
             await ReloadRuleFilesAsync();
+            await ReloadFalsePositiveExclusionsAsync();
         }
         finally
         {
@@ -378,7 +393,7 @@ public sealed class YaraScannerViewModel : ViewModelBase
         var progress = new Progress<YaraScanProgress>(p =>
         {
             ProgressPercent = p.PercentComplete;
-            ProgressText = $"{p.FilesScanned} / {p.TotalFiles} file(s) · {p.MatchesFound} match(es) · {p.ErrorsCount} error(s) · {p.Elapsed.TotalSeconds:F1}s";
+            ProgressText = $"{p.FilesScanned} / {p.TotalFiles} file(s) · {p.MatchesFound} match(es) · {p.FilesExcluded} exact-file exception(s) · {p.ErrorsCount} error(s) · {p.Elapsed.TotalSeconds:F1}s";
             CurrentFileText = p.CurrentFile;
         });
 
@@ -405,15 +420,18 @@ public sealed class YaraScannerViewModel : ViewModelBase
             OnPropertyChanged(nameof(HasScanErrors));
 
             ProgressPercent = report.WasCancelled ? ProgressPercent : 100;
+            var analyzedFiles = Math.Max(0, report.FilesScanned - report.FilesSkipped);
+            var matchedFiles = report.Matches.Select(match => match.FilePath)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count();
             VerdictText = report.WasCancelled
                 ? $"Scan cancelled — {report.Matches.Count} match(es) found before cancellation."
                 : report.ThreatFound
-                    ? $"DETECTIONS FOUND: {report.Matches.Count} YARA rule match(es) in {report.FilesScanned} file(s)."
-                    : $"CLEAN: 0 YARA rule matches across {report.FilesScanned} file(s).";
+                    ? $"DETECTIONS FOUND: {report.Matches.Count} YARA rule match(es) on {matchedFiles} file(s)."
+                    : $"CLEAN: 0 YARA rule matches among {analyzedFiles} analyzed file(s).";
 
             ReportSummaryText =
                 $"Scan ID {report.ScanId} · YARA {report.EngineVersion} · {report.TotalRulesLoaded} active rules · " +
-                $"{report.FilesScanned} scanned, {report.FilesSkipped} skipped · {report.Duration.TotalSeconds:F2}s";
+                $"{analyzedFiles} analyzed, {report.FilesSkipped} skipped ({report.FilesExcluded} exact-file exceptions honored) · {report.Duration.TotalSeconds:F2}s";
             StatusMessage = result.Message;
 
             if (!report.WasCancelled)
@@ -541,6 +559,49 @@ public sealed class YaraScannerViewModel : ViewModelBase
             foreach (var rf in filesResult.Value)
                 RuleFiles.Add(rf);
         }
+    }
+
+    private async Task ReloadFalsePositiveExclusionsAsync()
+    {
+        var result = await _yara.GetFalsePositiveExclusionsAsync();
+        FalsePositiveExclusions.Clear();
+        if (result.Success && result.Value is not null)
+        {
+            foreach (var exclusion in result.Value)
+                FalsePositiveExclusions.Add(exclusion);
+        }
+        else
+        {
+            ErrorMessage = result.Message;
+        }
+    }
+
+    public async Task AddFalsePositiveExclusionAsync(string filePath, string reason)
+    {
+        var result = await _yara.AddFalsePositiveExclusionAsync(filePath, reason);
+        if (!result.Success || result.Value is null)
+        {
+            ErrorMessage = result.Message;
+            return;
+        }
+
+        StatusMessage = result.Message;
+        await _events.RecordAsync("yara.false-positive.exclusion.added", result.Message, true, result.Value.Sha256);
+        await ReloadFalsePositiveExclusionsAsync();
+    }
+
+    public async Task RemoveFalsePositiveExclusionAsync(YaraFalsePositiveExclusion exclusion)
+    {
+        var result = await _yara.RemoveFalsePositiveExclusionAsync(exclusion.Sha256);
+        if (!result.Success)
+        {
+            ErrorMessage = result.Message;
+            return;
+        }
+
+        StatusMessage = result.Message;
+        await _events.RecordAsync("yara.false-positive.exclusion.removed", result.Message, true, exclusion.Sha256);
+        await ReloadFalsePositiveExclusionsAsync();
     }
 
     private void ApplyEngineInfo(YaraEngineInfo info)

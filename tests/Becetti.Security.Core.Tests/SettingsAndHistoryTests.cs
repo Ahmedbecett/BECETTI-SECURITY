@@ -35,6 +35,48 @@ public sealed class SettingsAndHistoryTests
     }
 
     [Fact]
+    public async Task UserSecretStore_UsesDpapiAndNeverWritesPlaintextSettings()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "becetti-secret-test-" + Guid.NewGuid());
+        try
+        {
+            var settings = new SettingsService(dir);
+            var secrets = new DpapiUserSecretStore(settings);
+            Assert.Equal(OperatingSystem.IsWindows(), secrets.ProtectionActive);
+
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Null(await secrets.GetSecretAsync("virustotal"));
+                await Assert.ThrowsAsync<PlatformNotSupportedException>(() =>
+                    secrets.SaveSecretAsync("virustotal", "secret-test-value"));
+                Directory.CreateDirectory(dir);
+                await File.WriteAllBytesAsync(Path.Combine(dir, "secrets.dat"), new byte[] { 1, 2, 3 });
+                await Assert.ThrowsAsync<PlatformNotSupportedException>(() => secrets.GetSecretAsync("virustotal"));
+                return;
+            }
+
+            const string apiKey = "VIRUSTOTAL-TEST-KEY-NEVER-STORE-PLAINTEXT";
+            await secrets.SaveSecretAsync("virustotal", apiKey);
+            var encrypted = await File.ReadAllBytesAsync(Path.Combine(dir, "secrets.dat"));
+            Assert.DoesNotContain(apiKey, System.Text.Encoding.UTF8.GetString(encrypted));
+            await settings.SaveAsync();
+            var settingsJson = await File.ReadAllTextAsync(Path.Combine(dir, "settings.json"));
+            Assert.DoesNotContain(apiKey, settingsJson);
+
+            var reloaded = new DpapiUserSecretStore(settings);
+            Assert.Equal(apiKey, await reloaded.GetSecretAsync("virustotal"));
+            await reloaded.DeleteSecretAsync("virustotal");
+            Assert.Null(await secrets.GetSecretAsync("virustotal"));
+            Assert.False(File.Exists(Path.Combine(dir, "secrets.dat")));
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Settings_Defaults_AnimationsAndSoundsOn()
     {
         var dir = Path.Combine(Path.GetTempPath(), "becetti-test-" + Guid.NewGuid());

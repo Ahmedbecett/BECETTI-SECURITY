@@ -3,18 +3,22 @@
 Minimal Vercel serverless API that lets the BECETTI SECURITY Windows app talk
 to external cloud services (Google Gemini for BECETTI AI, VirusTotal for
 threat intelligence, XposedOrNot + HIBP for data-breach monitoring) without
-ever embedding an API key inside the Windows app itself — per the app's own
-security rules (API keys live on the server, never inside the client, never
-committed to source control).
+ever embedding provider API keys inside the Windows app itself. Server-managed
+keys live only in deployment secrets; users may optionally enter a personal
+VirusTotal key, which the Windows app protects locally with DPAPI and sends
+to this backend only over HTTPS for request-scoped use. No key is committed
+to source control.
 
 ## Why this exists
 
 The BECETTI SECURITY WinUI app calls this backend over HTTPS instead of
-calling these services directly. That keeps `GEMINI_API_KEY` and
-`VIRUSTOTAL_API_KEY` out of the shipped `.msix` package entirely: both are
-only ever set as Vercel project environment variables (type `sensitive`),
-configured through the Vercel dashboard/API, never committed here. The
-data-breach routes use two upstream services that are free and require no
+calling these services directly. The shipped `.msix` never embeds provider
+credentials: `GEMINI_API_KEY` and the optional server-managed
+`VIRUSTOTAL_API_KEY` are configured as sensitive Vercel project environment
+variables, never committed here. A user may separately opt in to a personal
+VirusTotal key, stored locally with Windows DPAPI and sent only in an
+HTTPS-only request header. The data-breach routes use two upstream services
+that are free and require no
 key at all (XposedOrNot and HIBP's Pwned Passwords range API) — they are
 still proxied through this backend for the same auditable, single-path
 architecture, not because they hold a secret.
@@ -24,22 +28,28 @@ architecture, not because they hold a secret.
 ### BECETTI AI (Gemini)
 
 - `POST /api/chat` — body `{ "messages": [{ "role": "user", "content": "..." }] }`.
-  Proxies to Google's Gemini `generateContent` API (model `gemini-2.5-flash`)
-  with BECETTI AI's system prompt (the honesty/safety rules from the product
-  spec) sent as `system_instruction`. Returns
+  Proxies to Google's Gemini `generateContent` API using an ordered fallback
+  chain (`gemini-flash-lite-latest`, `gemini-2.5-flash-lite`,
+  `gemini-flash-latest`, then `gemini-2.0-flash-lite`) with BECETTI AI's
+  system prompt (the honesty/safety rules from the product spec) sent as
+  `system_instruction`. Requests pass a shared Redis-backed limiter before
+  any Gemini call. Returns
   `{ "reply": "...", "model": "...", "usage": {...} }` on success, or
   `{ "error": "CODE", "message": "..." }` on any real failure — it never
   fabricates a reply.
 - `GET /api/health` — makes one real call to Gemini (`GET /v1beta/models`) to
   report whether the configured key is actually valid and Gemini is
-  reachable. Used for diagnostics only; never used to fake a "healthy"
-  status.
+  reachable. It reports whether the shared rate-limit store is configured;
+  all calls that reach Gemini, including `?deep=1`, are rate-limited.
 
 ### Threat Intelligence (VirusTotal)
 
-All VirusTotal routes require `VIRUSTOTAL_API_KEY` to be set. Core logic
-lives in `api/_vtlib.js` (filename starts with `_` so Vercel does not expose
-it as its own route — it is a shared module only).
+VirusTotal routes use the optional per-user `x-vt-api-key` request header
+when supplied by the desktop app; otherwise they use the operator's
+`VIRUSTOTAL_API_KEY` Vercel environment variable. A personal key takes
+precedence for that request and is not written to this backend's storage.
+Core logic lives in `api/_vtlib.js` (filename starts with `_` so Vercel does
+not expose it as its own route — it is a shared module only).
 
 - `GET /api/vt-health` — one real, cheap VirusTotal lookup to confirm the
   configured key is accepted and VirusTotal is reachable.
@@ -87,17 +97,51 @@ services. Shared logic lives in `api/_breachlib.js`.
 
 ## Deployment
 
-Deployed as a standalone Vercel project (not tied to any other app in this
-account). No build step and no npm dependencies — all functions use only
-Node's built-in `fetch`/`FormData`/`Blob`. Redeploy by pushing new file
-contents through the Vercel API/dashboard, or via a new deployment from the
-linked GitHub repository.
+Deployed as a standalone Vercel project. The API has no runtime npm
+ dependencies; it uses Node's built-in `fetch`, `FormData`, `Blob`, crypto,
+and networking modules. Run backend tests with `npm test --prefix
+backend/becetti-ai` (Node's built-in test runner).
+
+Configure these sensitive Vercel environment variables in Production and
+Preview before enabling chat:
+
+- `GEMINI_API_KEY` — server-side Google Gemini credential.
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` — shared Upstash
+  Redis REST credentials used for atomic, cross-instance rate limiting. The
+  URL must use HTTPS. Chat and Gemini health checks fail closed with HTTP 503
+  if this shared service is absent or unavailable; there is intentionally no
+  per-instance-memory fallback.
+- `VIRUSTOTAL_API_KEY` — optional server-managed VirusTotal key used when a
+  request does not include a personal key. Alternatively, users can configure
+  their own key in the Windows app; it is DPAPI-protected locally and sent
+  only as an HTTPS request header, taking precedence only for that request.
+
+Default limits can be adjusted with positive integer environment variables:
+`BECETTI_AI_IP_PER_MINUTE_LIMIT` (20),
+`BECETTI_AI_IP_PER_DAY_LIMIT` (200),
+`BECETTI_AI_GLOBAL_PER_MINUTE_LIMIT` (120), and
+`BECETTI_AI_GLOBAL_PER_DAY_LIMIT` (3000). Limits are stored in shared Redis;
+keys contain only a SHA-256 digest of the client IP, not the raw address.
+Keep the defaults or set lower budgets according to the Gemini account's
+quota and expected usage. The global limits are a backstop even if a caller
+rotates addresses.
+
+Redeploy through the linked GitHub repository or Vercel dashboard after
+configuring the required environment variables.
 
 ## Security notes
 
 - This backend never stores chat content or scanned file/URL content.
+  Personal VirusTotal keys are accepted only in `x-vt-api-key` headers; they
+  are not persisted or logged by application code, and are forwarded to
+  VirusTotal only for that request. The desktop client sends them only to an
+  HTTPS backend.
+
 - `/api/chat` only accepts `POST` and only forwards `role`/`content` fields,
-  after trimming message count and length, to limit abuse.
+  after trimming message count and length. A shared atomic Upstash/Redis limiter
+  enforces per-IP minute/day and global minute/day budgets before forwarding;
+  Redis failure is closed (503), and over-budget requests return 429 with
+  `Retry-After`. Configure the required Redis credentials before deployment.
 - `/api/vt-file` enforces a hard 3 MB upload cap and only uploads a file when
   the caller has explicitly opted in by sending its content — a hash-only
   check never leaves the device content off the wire beyond the hash itself.

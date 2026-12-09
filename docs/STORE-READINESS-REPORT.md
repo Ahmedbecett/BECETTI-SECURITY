@@ -1,7 +1,8 @@
 # BECETTI SECURITY — Microsoft Store Readiness Report
 
-Date: 2026-11-20. Repository state: branch `arena/1590a9fd-becetti-security`,
-commit `56aea3d` (plus the doc/script additions made alongside this report).
+Date: 2026-11-20. This report is a historical snapshot of the repository
+state at the time it was prepared; the current source files and workflows are
+authoritative for the present state.
 
 This report distinguishes what has actually been **verified** in this
 session (by reading source code, running CI, or querying live tool state)
@@ -119,19 +120,13 @@ from training-data memory, since Store policy details change over time):
   sandbox's GitHub token does not have the repository-admin scope Pages
   setup requires. Only you can enable it, from the repo's
   **Settings → Pages**.
-- **What is actually live right now, verified by fetching it in this
-  session**: `https://github.com/Ahmedbecett/BECETTI-SECURITY/blob/arena/1590a9fd-becetti-security/store/privacy-policy.md`
-  returns **HTTP 200** with the rendered policy and the real support email.
-  It is *not* a good URL to ship: it is scoped to a disposable work branch
-  and will 404 once that branch is deleted. The `main` version returns
-  **HTTP 404 today** because the file is not on `main` yet - merging this
-  branch is what makes
-  `https://github.com/Ahmedbecett/BECETTI-SECURITY/blob/main/store/privacy-policy.md`
-  live. GitHub Pages is **not enabled** (the Pages API returns 404); a ready
-  workflow (`.github/workflows/privacy-page.yml`) publishes
-  `docs/privacy/index.html` as soon as a repository admin sets
-  Settings -> Pages -> Source = **GitHub Actions**, giving
-  `https://ahmedbecett.github.io/BECETTI-SECURITY/`.
+- **Privacy-policy hosting status recorded in the original report**: the
+  policy was reachable from the temporary working copy during that earlier
+  check. That temporary URL is omitted because it is not stable. The canonical
+  source in this repository is [`store/privacy-policy.md`](../store/privacy-policy.md).
+  GitHub Pages deployment requires the repository's Pages setting to be
+  enabled; the workflow (`.github/workflows/privacy-page.yml`) publishes
+  `docs/privacy/index.html` when that setting is configured.
 - A styled static HTML version was also prepared at `store/site/index.html`
   (bilingual EN/AR, matches the app's dark theme) in case you later want a
   nicer-looking page - e.g. by deploying it yourself through the Vercel

@@ -180,6 +180,8 @@ public sealed partial class MainWindow : Window
         else
         {
             _tray.Dispose();
+            try { App.Services.GetRequiredService<IEtwMonitoringService>().Dispose(); } catch { }
+            try { App.Services.GetRequiredService<IFullscreenActivityMonitorService>().Dispose(); } catch { }
         }
     }
 

@@ -113,6 +113,7 @@ public sealed class YaraScanProgress
     public int TotalFiles { get; init; }
     public int MatchesFound { get; init; }
     public int ErrorsCount { get; init; }
+    public int FilesExcluded { get; init; }
     public string CurrentFile { get; init; } = string.Empty;
     public TimeSpan Elapsed { get; init; }
     public double PercentComplete => TotalFiles <= 0 ? 0 : Math.Min(100.0, FilesScanned * 100.0 / TotalFiles);
@@ -143,6 +144,7 @@ public sealed class YaraScanReport
     public int TotalRulesLoaded { get; init; }
     public int FilesScanned { get; init; }
     public int FilesSkipped { get; init; }
+    public int FilesExcluded { get; init; }
     public bool WasCancelled { get; init; }
     public IReadOnlyList<YaraRuleMatch> Matches { get; init; } = Array.Empty<YaraRuleMatch>();
     public IReadOnlyList<YaraScanError> Errors { get; init; } = Array.Empty<YaraScanError>();
@@ -159,6 +161,8 @@ public sealed class YaraTrustedRepository
     public string RepositoryUrl { get; init; } = string.Empty;
     public string License { get; init; } = string.Empty;
     public IReadOnlyList<string> RuleFileUrls { get; init; } = Array.Empty<string>();
+    /// <summary>Optional ZIP package URL for curated repositories that publish rule archives.</summary>
+    public string? RuleArchiveUrl { get; init; }
 }
 
 /// <summary>Result of updating YARA rules from a trusted repository or HTTPS URL.</summary>

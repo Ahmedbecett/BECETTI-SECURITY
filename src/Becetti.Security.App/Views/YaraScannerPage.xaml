@@ -139,6 +139,7 @@
                                                    Visibility="{x:Bind MatchedStringsText, Converter={StaticResource NotEmptyToVisibility}}" />
                                         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
                                             <Button Content="Quarantine (AES-256)" Tag="{x:Bind}" Click="QuarantineMatchButton_Click" />
+                                            <Button Content="Mark exact file as false positive…" Tag="{x:Bind}" Click="AddFalsePositiveExclusionButton_Click" />
                                             <Button Content="AI Threat Investigator" Tag="{x:Bind}" Click="InvestigateMatchWithAi_Click" />
                                         </StackPanel>
                                     </StackPanel>
@@ -157,6 +158,29 @@
                                 <DataTemplate x:DataType="models:YaraScanError">
                                     <TextBlock Text="{x:Bind DisplayLine}" Foreground="{StaticResource TextSecondaryBrush}"
                                                FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6" Margin="0,10,0,0">
+                        <TextBlock Text="Exact-file false-positive exceptions" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                        <TextBlock Text="Exceptions are bound to one normalized path, file size, last-write timestamp, and SHA-256. Any changed content is scanned normally; folders, extensions, and whole rule families cannot be excluded."
+                                   Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.FalsePositiveExclusions, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:YaraFalsePositiveExclusion">
+                                    <Grid ColumnSpacing="8" Margin="0,3,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{x:Bind DisplayLine}" Foreground="{StaticResource TextSecondaryBrush}"
+                                                   FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Content="Remove exception" Tag="{x:Bind}"
+                                                Click="RemoveFalsePositiveExclusionButton_Click" />
+                                    </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -229,6 +253,8 @@
                                 Content="Update Rules" Command="{x:Bind ViewModel.UpdateFromRepositoryCommand}"
                                 Style="{StaticResource PrimaryButtonStyle}" />
                     </Grid>
+                    <TextBlock Text="{x:Bind ViewModel.SelectedRepositoryLicenseText, Mode=OneWay}"
+                               Foreground="{StaticResource WarningBrush}" FontSize="12" TextWrapping="Wrap" />
                     <Grid ColumnSpacing="8" Margin="0,4,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />

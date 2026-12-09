@@ -122,4 +122,88 @@ public sealed class ThreatIntelligenceServiceTests
         Assert.Equal(0, report.TotalEngines);
         Assert.Equal("VirusTotal is still scanning. Poll again shortly.", report.Message);
     }
+
+    [Fact]
+    public async Task CheckFileHash_SendsSavedPersonalKeyOnlyToHttpsBackend()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "becetti-vt-client-test-" + Guid.NewGuid());
+        try
+        {
+            var settings = new SettingsService(dir);
+            settings.Current.AiApiBaseUrl = "https://backend.example.test";
+            var secrets = new TestUserSecretStore("personal-key-test-value");
+            var handler = new CapturingHandler();
+            using var client = new HttpClient(handler);
+            var service = new ThreatIntelligenceService(client, settings, secrets);
+
+            var result = await service.CheckFileHashAsync(new string('a', 64), "sample.exe");
+
+            Assert.True(result.Success, result.Message);
+            Assert.Equal("https", handler.RequestUri?.Scheme);
+            Assert.Equal("personal-key-test-value", handler.PersonalKey);
+            Assert.DoesNotContain("personal-key-test-value", result.Message);
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task CheckFileHash_DoesNotSendPersonalKeyToHttpBackend()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "becetti-vt-client-test-" + Guid.NewGuid());
+        try
+        {
+            var settings = new SettingsService(dir);
+            settings.Current.AiApiBaseUrl = "http://backend.example.test";
+            var handler = new CapturingHandler();
+            using var client = new HttpClient(handler);
+            var service = new ThreatIntelligenceService(client, settings, new TestUserSecretStore("personal-key-test-value"));
+
+            var result = await service.CheckFileHashAsync(new string('a', 64), "sample.exe");
+
+            Assert.False(result.Success);
+            Assert.Equal("HTTPS_REQUIRED", result.ErrorCode);
+            Assert.Equal(0, handler.RequestCount);
+            Assert.Null(handler.PersonalKey);
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private sealed class TestUserSecretStore : IUserSecretStore
+    {
+        private readonly string? _secret;
+        public TestUserSecretStore(string? secret) => _secret = secret;
+        public bool ProtectionActive => true;
+        public Task<string?> GetSecretAsync(string name, CancellationToken ct = default) => Task.FromResult(_secret);
+        public Task SaveSecretAsync(string name, string secret, CancellationToken ct = default) => Task.CompletedTask;
+        public Task DeleteSecretAsync(string name, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private sealed class CapturingHandler : HttpMessageHandler
+    {
+        public Uri? RequestUri { get; private set; }
+        public string? PersonalKey { get; private set; }
+        public int RequestCount { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            RequestCount++;
+            RequestUri = request.RequestUri;
+            if (request.Headers.TryGetValues("x-vt-api-key", out var values))
+                PersonalKey = values.Single();
+
+            const string body = """{ "status":"not_found", "message":"No report found." }""";
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(body)
+            });
+        }
+    }
 }

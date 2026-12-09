@@ -15,7 +15,7 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const apiKey = getApiKey();
+  const apiKey = getApiKey(req);
   if (!apiKey) {
     res.status(503).json({
       error: "NOT_CONFIGURED",

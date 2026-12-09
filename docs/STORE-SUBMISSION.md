@@ -208,11 +208,9 @@ Windows machine:
         fails the build if either `main` URL stops returning 200, so this link
         cannot silently rot.
       - Historical note, kept so the mistake is not repeated: earlier revisions
-        of this document pointed at
-        `https://github.com/.../blob/arena/1590a9fd-becetti-security/...` and
-        claimed it was "verified". That is a disposable work branch - it would
-        404 the moment the branch was deleted, breaking a required field on an
-        app already in the Store.
+        of this document used a temporary working-branch URL for the privacy
+        policy and claimed it was "verified." Such URLs are not stable. Use the
+        canonical policy source and a stable published URL for the Store listing.
 - [ ] **Real screenshots of the actual running app** - the only hard blocker
       left, and it cannot be closed from here. Requirements and an 8-shot
       capture list are ready in `store/screenshots-shotlist.md`: 1366x768
