@@ -18,13 +18,13 @@
 #
 # Usage:
 #   .\scripts\package-store-upload.ps1
-#   .\scripts\package-store-upload.ps1 -Version 1.1.0.0
+#   .\scripts\package-store-upload.ps1 -Version 1.3.0.0
 #   .\scripts\package-store-upload.ps1 -SkipWack
 #
 # Output:
 #   artifacts\store\BECETTI-SECURITY_<version>_x64.msixupload
 param(
-    [string]$Version = "1.0.0.0",
+    [string]$Version = "1.3.0.0",
     [switch]$SkipWack
 )
 

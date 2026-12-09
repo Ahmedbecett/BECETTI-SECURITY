@@ -181,7 +181,7 @@ public sealed class ContactViewModel : ViewModelBase
             lines.Add("Defender status: could not be verified.");
         }
 
-        lines.Add("BECETTI SECURITY v1.0.0");
+        lines.Add("BECETTI SECURITY v1.3.0.0");
         return string.Join(Environment.NewLine, lines);
     }
 }

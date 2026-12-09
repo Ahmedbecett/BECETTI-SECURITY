@@ -23,7 +23,7 @@ public sealed class AboutViewModel : ViewModelBase
 
     public RelayCommand LoadCommand { get; }
 
-    public string AppVersion => "1.0.0";
+    public string AppVersion => "1.3.0.0";
     public string BuildText { get => _buildText; set => SetProperty(ref _buildText, value); }
     public string DefenderText { get => _defenderText; set => SetProperty(ref _defenderText, value); }
     public string YaraText { get => _yaraText; set => SetProperty(ref _yaraText, value); }

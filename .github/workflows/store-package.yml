@@ -76,15 +76,15 @@ jobs:
             Write-Host "::error::Publisher is '$($id.Publisher)' - expected the Partner Center publisher ID. Confirm in Partner Center before changing it."
             exit 1
           }
-          if ($id.Version -ne "1.0.0.0") {
-            Write-Host "::error::Store version is '$($id.Version)' - must be 1.0.0.0 (fourth component reserved by the Store)."
+          if ($id.Version -ne "1.3.0.0") {
+            Write-Host "::error::Store version is '$($id.Version)' - must be 1.3.0.0 (fourth component reserved by the Store)."
             exit 1
           }
           Write-Host "Store identity matches the pinned Partner Center values."
 
       - name: Build the unsigned .msixupload and run WACK
         shell: pwsh
-        run: ./scripts/package-store-upload.ps1 -Version 1.0.0.0
+        run: ./scripts/package-store-upload.ps1 -Version 1.3.0.0
 
       - name: Write a submission summary to the run page
         if: always()
@@ -175,7 +175,7 @@ jobs:
       # updater picks the highest-versioned asset whose name ends in ".msix"
       # (AppUpdaterService.ParseLatestReleaseJson); an unsigned Store .msix
       # could never be installed by a user, so publishing it would let a future
-      # Store version (e.g. 1.1.0.0) silently outrank the signed sideload build
+      # Store version (e.g. 1.3.1.0) silently outrank the signed sideload build
       # and hand people a package they cannot install.
       # Deliberately manual-only. An earlier revision published on every push,
       # so a one-line source change silently replaced the .msixupload that had
@@ -195,7 +195,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $version = "1.0.0.0"
+          $version = "1.3.0.0"
           # When publishing from a tag, use it as the release tag so a refreshed
           # package gets its own release instead of silently replacing the bytes
           # of a package that may already be uploaded to Partner Center.

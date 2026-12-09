@@ -17,7 +17,7 @@
 #
 # Usage:
 #   .\scripts\package-store.ps1
-#   .\scripts\package-store.ps1 -Version 1.1.0.0
+#   .\scripts\package-store.ps1 -Version 1.3.0.0
 #
 # Output:
 #   packaging\Becetti.Security.App.Package\AppPackages\
@@ -28,7 +28,7 @@
 # submission -> Packages -> drag and drop.
 
 param(
-    [string]$Version = "1.0.0.0"
+    [string]$Version = "1.3.0.0"
 )
 
 $ErrorActionPreference = "Stop"
