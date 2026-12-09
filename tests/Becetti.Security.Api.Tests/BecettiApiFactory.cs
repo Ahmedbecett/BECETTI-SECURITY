@@ -242,3 +242,35 @@ public sealed class BecettiApiFactoryWithoutSso : BecettiApiFactory
         }));
     }
 }
+
+/// <summary>
+/// The same test host with Stripe keys, a metrics scrape key and a recording handler for the
+/// billing provider, so the billing and metrics routes can be exercised without any network
+/// access. Nothing here talks to Stripe: the webhook signatures are computed by the tests with
+/// the test webhook secret and the provider answers through the handler.
+/// </summary>
+public sealed class BecettiApiFactoryWithBilling : BecettiApiFactory
+{
+    public const string WebhookSecret = "whsec_test_secret";
+    public const string MetricsKey = "metrics-test-key";
+
+    /// <summary>Every HTTP request the billing service made to Stripe.</summary>
+    public RecordingHandler StripeHandler { get; } = new();
+
+    protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+
+        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Stripe:SecretKey"] = "sk_test_fake",
+            ["Stripe:WebhookSecret"] = WebhookSecret,
+            ["Stripe:PriceId"] = "price_test_seat",
+            ["Metrics:ApiKey"] = MetricsKey,
+            ["Billing:AllowManualSubscription"] = "true"
+        }));
+
+        builder.ConfigureServices(services =>
+            services.AddHttpClient("stripe").ConfigurePrimaryHttpMessageHandler(() => StripeHandler));
+    }
+}

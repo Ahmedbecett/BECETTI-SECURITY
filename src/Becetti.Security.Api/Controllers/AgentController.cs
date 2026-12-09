@@ -28,6 +28,7 @@ public sealed class AgentController : ControllerBase
     private readonly RemoteCommandService _commands;
     private readonly CommandSigner _signer;
     private readonly PatchOrchestrationService _patches;
+    private readonly MetricsRegistry _metrics;
 
     public AgentController(
         AppDbContext db,
@@ -35,7 +36,8 @@ public sealed class AgentController : ControllerBase
         PolicyService policies,
         RemoteCommandService commands,
         CommandSigner signer,
-        PatchOrchestrationService patches)
+        PatchOrchestrationService patches,
+        MetricsRegistry metrics)
     {
         _db = db;
         _telemetry = telemetry;
@@ -43,6 +45,7 @@ public sealed class AgentController : ControllerBase
         _commands = commands;
         _signer = signer;
         _patches = patches;
+        _metrics = metrics;
     }
 
     /// <summary>
@@ -70,6 +73,21 @@ public sealed class AgentController : ControllerBase
             .FirstOrDefaultAsync(d => d.OrganizationId == token.OrganizationId && d.DeviceId == deviceId, ct);
         if (device is null)
         {
+            // A new endpoint needs a seat when the organization has a subscription.
+            var subscription = await _db.Subscriptions.AsNoTracking()
+                .FirstOrDefaultAsync(s => s.OrganizationId == token.OrganizationId, ct);
+            if (subscription is not null)
+            {
+                if (BillingService.IsSuspended(subscription.Status))
+                    return StatusCode(StatusCodes.Status402PaymentRequired,
+                        new { error = "The organization's subscription is not active, so no endpoint can be enrolled." });
+
+                var used = await _db.Devices.CountAsync(d => d.OrganizationId == token.OrganizationId && d.Enrolled, ct);
+                if (used >= subscription.Seats)
+                    return StatusCode(StatusCodes.Status402PaymentRequired,
+                        new { error = "No seats are available. Add seats to enroll this endpoint." });
+            }
+
             // A device row belongs to a user; an enrolled machine without a signed-in user is
             // attributed to the token's creator, or to the tenant owner if that account is gone.
             var ownerUserId = token.CreatedByUserId ?? organization.CreatedByUserId;
@@ -94,6 +112,7 @@ public sealed class AgentController : ControllerBase
 
         device.LastSeenAt = now;
         device.Enrolled = true;
+        _metrics.CountEnrollment(token.OrganizationId);
 
         // Re-enrollment replaces the credential: any earlier one is revoked.
         var previous = await _db.DeviceCredentials
@@ -165,6 +184,7 @@ public sealed class AgentController : ControllerBase
             return Unauthorized();
 
         var now = DateTimeOffset.UtcNow;
+        _metrics.CountHeartbeat(device.OrganizationId);
         if (!string.IsNullOrWhiteSpace(request.DeviceName))
             device.DeviceName = request.DeviceName.Trim();
         if (!string.IsNullOrWhiteSpace(request.Platform))

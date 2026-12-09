@@ -89,6 +89,15 @@ builder.Services.AddScoped<SsoService>();
 builder.Services.AddScoped<AccountSecurityService>();
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 
+// Seat billing (Stripe) and Prometheus metrics.
+builder.Services.AddScoped<BillingService>();
+builder.Services.AddHttpClient(BillingService.ClientName, client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Stripe:BaseUrl"] ?? "https://api.stripe.com");
+    client.Timeout = TimeSpan.FromSeconds(20);
+});
+builder.Services.AddSingleton<MetricsRegistry>();
+
 // OpenAPI document (always available at /swagger/v1/swagger.json; the UI is opt-in).
 builder.Services.AddSwaggerGen(options =>
 {
@@ -256,6 +265,10 @@ var app = builder.Build();
 // (see options above) may supply X-Forwarded-For.
 app.UseForwardedHeaders(forwardedOptions);
 
+// Routing runs first so the request log and the metrics can name the matched route template
+// instead of the raw path (no device id, token or query string ever becomes a metric label).
+app.UseRouting();
+
 // One structured line per request: method, path, status, duration and trace id.
 app.Use(async (context, next) =>
 {
@@ -267,6 +280,9 @@ app.Use(async (context, next) =>
     finally
     {
         var elapsed = Stopwatch.GetElapsedTime(started);
+        var route = context.GetEndpoint() is RouteEndpoint matched ? matched.RoutePattern.RawText ?? "other" : "other";
+        context.RequestServices.GetRequiredService<MetricsRegistry>()
+            .ObserveRequest(context.Request.Method, route, context.Response.StatusCode, elapsed.TotalSeconds);
         context.RequestServices.GetRequiredService<ILoggerFactory>()
             .CreateLogger("Becetti.Security.Api.Request")
             .LogInformation(

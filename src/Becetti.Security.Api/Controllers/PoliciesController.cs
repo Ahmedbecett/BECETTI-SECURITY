@@ -1,3 +1,4 @@
+using System.Text;
 using Becetti.Security.Api.Data;
 using Becetti.Security.Api.Models;
 using Becetti.Security.Api.Services;
@@ -133,6 +134,116 @@ public sealed class PoliciesController : TenantControllerBase
 
         var assignmentCount = await Db.DevicePolicyAssignments.CountAsync(a => a.PolicyId == policy.Id, ct);
         return PolicyService.ToResponse(policy, assignmentCount);
+    }
+
+    /// <summary>
+    /// Applies a policy document (JSON or YAML). The policy named in the document is created, or
+    /// updated in place when it already exists, and its version is bumped. A dry run validates the
+    /// document and shows what would be stored without storing anything.
+    /// </summary>
+    [HttpPost("import")]
+    public async Task<ActionResult<PolicyDocumentResult>> Import([FromBody] ImportPolicyDocumentRequest request, CancellationToken ct)
+    {
+        var denied = await RequireTenantAsync("Admin", ct);
+        if (denied is not null)
+            return denied;
+
+        var parsed = PolicyDocumentService.Parse(request.Document, request.Format);
+        if (parsed.Document is null)
+            return BadRequest(new { error = "The policy document is not valid.", errors = parsed.Errors });
+
+        var name = parsed.Document.Metadata.Name.Trim();
+        var settingsJson = PolicyService.Serialize(parsed.Document.Spec);
+        var isDefault = parsed.Document.Metadata.Default;
+        var existing = await Db.DevicePolicies
+            .FirstOrDefaultAsync(p => p.OrganizationId == Tenant.OrganizationId && p.Name == name, ct);
+        var now = DateTimeOffset.UtcNow;
+
+        if (request.DryRun)
+        {
+            var preview = new DevicePolicy
+            {
+                Name = name,
+                Version = (existing?.Version ?? 0) + 1,
+                IsDefault = isDefault,
+                SettingsJson = settingsJson,
+                CreatedAt = existing?.CreatedAt ?? now,
+                UpdatedAt = now
+            };
+            return Ok(new PolicyDocumentResult
+            {
+                Applied = false,
+                Format = parsed.Format ?? string.Empty,
+                Policy = PolicyService.ToResponse(preview, 0)
+            });
+        }
+
+        DevicePolicy policy;
+        var created = existing is null;
+        if (existing is null)
+        {
+            policy = new DevicePolicy
+            {
+                OrganizationId = Tenant.OrganizationId,
+                Name = name,
+                Version = 1,
+                IsDefault = isDefault,
+                SettingsJson = settingsJson,
+                CreatedByUserId = Tenant.UserId,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            Db.DevicePolicies.Add(policy);
+        }
+        else
+        {
+            policy = existing;
+            policy.SettingsJson = settingsJson;
+            policy.IsDefault = isDefault;
+            policy.Version++;
+            policy.UpdatedAt = now;
+        }
+
+        if (policy.IsDefault)
+            await _policies.ClearOtherDefaultsAsync(Tenant.OrganizationId, policy.Id, ct);
+
+        await Db.SaveChangesAsync(ct);
+        await AuditAsync(created ? "policy.import" : "policy.import.update",
+            $"{policy.Name} v{policy.Version} from {parsed.Format}", ct);
+
+        var assignmentCount = await Db.DevicePolicyAssignments.CountAsync(a => a.PolicyId == policy.Id, ct);
+        return Ok(new PolicyDocumentResult
+        {
+            Applied = true,
+            Format = parsed.Format ?? string.Empty,
+            Policy = PolicyService.ToResponse(policy, assignmentCount)
+        });
+    }
+
+    /// <summary>Returns the policy as a document (yaml by default, or json) ready to be kept in a repository.</summary>
+    [HttpGet("{policyId:guid}/export")]
+    public async Task<IActionResult> Export(Guid policyId, [FromQuery] string? format, CancellationToken ct)
+    {
+        var denied = await RequireTenantAsync("Viewer", ct);
+        if (denied is not null)
+            return denied;
+
+        var policy = await Db.DevicePolicies.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == policyId && p.OrganizationId == Tenant.OrganizationId, ct);
+        if (policy is null)
+            return NotFound();
+
+        var requested = string.IsNullOrWhiteSpace(format) ? "yaml" : format.Trim().ToLowerInvariant();
+        if (requested is not ("yaml" or "json"))
+            return BadRequest(new { error = "Format must be yaml or json." });
+
+        var document = PolicyDocumentService.FromPolicy(policy);
+        var slug = new string(policy.Name.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
+        if (slug.Length == 0)
+            slug = policy.Id.ToString("N");
+        return requested == "json"
+            ? File(Encoding.UTF8.GetBytes(PolicyDocumentService.ToJson(document)), "application/json", $"becetti-policy-{slug}.json")
+            : File(Encoding.UTF8.GetBytes(PolicyDocumentService.ToYaml(document)), "application/yaml", $"becetti-policy-{slug}.yaml");
     }
 
     [HttpDelete("{policyId:guid}")]

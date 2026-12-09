@@ -19,6 +19,9 @@ public sealed class DeviceAuthenticationHandler : AuthenticationHandler<Authenti
     public const string DeviceRecordIdClaim = "device_record_id";
     public const string OrganizationIdClaim = "organization_id";
 
+    /// <summary>Failure reason used when the organization's subscription suspends its endpoints.</summary>
+    public const string SubscriptionSuspended = "The organization's subscription is not active.";
+
     private readonly AppDbContext _db;
 
     public DeviceAuthenticationHandler(
@@ -52,6 +55,15 @@ public sealed class DeviceAuthenticationHandler : AuthenticationHandler<Authenti
         if (device is null)
             return AuthenticateResult.Fail("The device no longer exists.");
 
+        // A suspended subscription stops the endpoint service without revoking the credential: the
+        // answer is 403 (see HandleChallengeAsync), so the agent keeps its credential and resumes
+        // by itself as soon as the organization is active again.
+        var suspended = await _db.Subscriptions.AsNoTracking().AnyAsync(
+            s => s.OrganizationId == device.OrganizationId && (s.Status == "PastDue" || s.Status == "Canceled"),
+            Context.RequestAborted);
+        if (suspended)
+            return AuthenticateResult.Fail(SubscriptionSuspended);
+
         // Record usage at most every five minutes; every agent call would otherwise be a write.
         var now = DateTimeOffset.UtcNow;
         if (credential.LastUsedAt < now.AddMinutes(-5))
@@ -73,5 +85,21 @@ public sealed class DeviceAuthenticationHandler : AuthenticationHandler<Authenti
         };
         var identity = new ClaimsIdentity(claims, SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
+    }
+
+    protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        var result = await HandleAuthenticateAsync();
+        if (result.Failure?.Message == SubscriptionSuspended)
+        {
+            Response.StatusCode = StatusCodes.Status403Forbidden;
+            Response.ContentType = "application/json; charset=utf-8";
+            await Response.WriteAsync(
+                "{\"error\":\"The organization's subscription is not active, so its endpoints are suspended.\"}",
+                Context.RequestAborted);
+            return;
+        }
+
+        await base.HandleChallengeAsync(properties);
     }
 }
