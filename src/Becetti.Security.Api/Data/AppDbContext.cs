@@ -37,6 +37,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<RemoteCommand> RemoteCommands => Set<RemoteCommand>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<UserToken> UserTokens => Set<UserToken>();
+    public DbSet<AlertComment> AlertComments => Set<AlertComment>();
+    public DbSet<EvidenceSchedule> EvidenceSchedules => Set<EvidenceSchedule>();
     public DbSet<ExternalIdentity> ExternalIdentities => Set<ExternalIdentity>();
     public DbSet<OutboundConnector> OutboundConnectors => Set<OutboundConnector>();
     public DbSet<ConnectorDelivery> ConnectorDeliveries => Set<ConnectorDelivery>();
@@ -269,6 +271,22 @@ public sealed class AppDbContext : DbContext
             entity.HasIndex(e => e.TokenHash).IsUnique();
             entity.HasIndex(e => e.UserId);
             entity.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AlertComment>(entity =>
+        {
+            entity.HasIndex(e => new { e.AlertId, e.CreatedAt });
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Alert>().WithMany().HasForeignKey(e => e.AlertId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<EvidenceSchedule>(entity =>
+        {
+            entity.HasIndex(e => new { e.Enabled, e.NextRunAt });
+            entity.HasIndex(e => e.OrganizationId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<ExternalIdentity>(entity =>

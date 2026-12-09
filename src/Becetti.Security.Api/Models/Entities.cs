@@ -70,6 +70,12 @@ public sealed class Organization
     /// <summary>Opt-in: anonymous indicator sightings from this tenant feed the shared Threat Cloud.</summary>
     public bool ThreatSharingOptIn { get; set; }
 
+    /// <summary>When true, members must sign in through the configured identity provider.</summary>
+    public bool SsoRequired { get; set; }
+
+    /// <summary>Comma-separated email domains allowed to join this tenant through SSO (empty = any).</summary>
+    [MaxLength(1024)] public string? AllowedEmailDomains { get; set; }
+
     public User CreatedBy { get; set; } = null!;
     public Organization? ParentOrganization { get; set; }
     public ICollection<OrganizationMembership> Memberships { get; set; } = new List<OrganizationMembership>();

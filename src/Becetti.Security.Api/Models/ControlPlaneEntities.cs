@@ -476,25 +476,77 @@ public sealed class ApiKey
     public DateTimeOffset? RevokedAt { get; set; }
 }
 
-/// <summary>Single-use token for email verification and password reset. Only the hash is stored.</summary>
+/// <summary>
+/// Single-use token for email verification, password reset and SSO login state.
+/// Only the hash is stored.
+/// </summary>
 public sealed class UserToken
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    public Guid UserId { get; set; }
+    /// <summary>Null for an SSO login state that has not been resolved to a user yet.</summary>
+    public Guid? UserId { get; set; }
 
-    /// <summary>EmailVerification | PasswordReset.</summary>
+    /// <summary>EmailVerification | PasswordReset | SsoState.</summary>
     [Required, MaxLength(32)]
     public string Purpose { get; set; } = string.Empty;
 
     [Required, MaxLength(64)]
     public string TokenHash { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Encrypted JSON payload (PKCE verifier, provider, redirect) for SsoState tokens.
+    /// Encrypted with the server master key; never returned by the API.
+    /// </summary>
+    [MaxLength(2048)]
+    public string? Payload { get; set; }
+
     public DateTimeOffset ExpiresAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public DateTimeOffset? ConsumedAt { get; set; }
+}
+
+/// <summary>Analyst note on an alert (who said what, when). Append-only.</summary>
+public sealed class AlertComment
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    public Guid AlertId { get; set; }
+
+    public Guid? UserId { get; set; }
+
+    [Required, MaxLength(4000)]
+    public string Body { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Recurring, server-side generation of compliance evidence for one framework.</summary>
+public sealed class EvidenceSchedule
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganizationId { get; set; }
+
+    /// <summary>CIS | ISO27001 | SOC2 | NIST | GDPR.</summary>
+    [Required, MaxLength(32)]
+    public string Framework { get; set; } = "CIS";
+
+    public int IntervalHours { get; set; } = 24;
+
+    public bool Enabled { get; set; } = true;
+
+    public DateTimeOffset NextRunAt { get; set; } = DateTimeOffset.UtcNow.AddHours(24);
+
+    public DateTimeOffset? LastRunAt { get; set; }
+
+    public Guid? CreatedByUserId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 /// <summary>Links a local account to an external identity provider (Entra ID / OIDC).</summary>
