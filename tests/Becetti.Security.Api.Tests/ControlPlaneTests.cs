@@ -1073,9 +1073,14 @@ public sealed class ControlPlaneTests : IClassFixture<BecettiApiFactory>
             new { retentionDays = 3 });
         Assert.Equal(HttpStatusCode.BadRequest, badRetention.StatusCode);
 
+        // The test host has a stub identity provider configured, so the owner can require single
+        // sign-on here; a server without one refuses it (SsoUnconfiguredTests).
         using var sso = await UserAsync(client, HttpMethod.Put, $"/api/v1/organizations/{tenantA.OrganizationId}/settings", tenantA.Token,
             new { ssoRequired = true });
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, sso.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, sso.StatusCode);
+        using var ssoOff = await UserAsync(client, HttpMethod.Put, $"/api/v1/organizations/{tenantA.OrganizationId}/settings", tenantA.Token,
+            new { ssoRequired = false });
+        Assert.Equal(HttpStatusCode.OK, ssoOff.StatusCode);
 
         using var settings = await UserAsync(client, HttpMethod.Put, $"/api/v1/organizations/{tenantA.OrganizationId}/settings", tenantA.Token,
             new { retentionDays = 7, supportEmail = "soc@example.test", supportUrl = "https://support.example.test" });

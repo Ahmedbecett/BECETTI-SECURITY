@@ -1164,3 +1164,46 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
     }
 }
+
+/// <summary>What the API answers when the server has no identity provider configured.</summary>
+public sealed class SsoUnconfiguredTests
+{
+    [Fact]
+    public async Task RequiringSingleSignOn_IsRefused_WhenTheServerHasNoIdentityProvider()
+    {
+        using var factory = new BecettiApiFactoryWithoutSso();
+        using var client = factory.CreateClient();
+
+        using var register = await client.PostAsJsonAsync("/api/v1/auth/register", new
+        {
+            email = $"owner-{Guid.NewGuid():N}@example.test",
+            password = "correct-horse-123",
+            organizationName = "No identity provider"
+        });
+        Assert.Equal(HttpStatusCode.OK, register.StatusCode);
+        var token = (await register.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+
+        using var organizations = new HttpRequestMessage(HttpMethod.Get, "/api/v1/organizations");
+        organizations.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var organizationsResponse = await client.SendAsync(organizations);
+        Assert.Equal(HttpStatusCode.OK, organizationsResponse.StatusCode);
+        var organizationId = (await organizationsResponse.Content.ReadFromJsonAsync<JsonElement>())[0].GetProperty("id").GetGuid();
+
+        using var refused = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/organizations/{organizationId}/settings")
+        {
+            Content = JsonContent.Create(new { ssoRequired = true })
+        };
+        refused.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var refusedResponse = await client.SendAsync(refused);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, refusedResponse.StatusCode);
+
+        // Turning the requirement off never needs a provider.
+        using var allowed = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/organizations/{organizationId}/settings")
+        {
+            Content = JsonContent.Create(new { ssoRequired = false })
+        };
+        allowed.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var allowedResponse = await client.SendAsync(allowed);
+        Assert.Equal(HttpStatusCode.OK, allowedResponse.StatusCode);
+    }
+}

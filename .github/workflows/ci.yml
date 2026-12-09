@@ -93,21 +93,47 @@ jobs:
           BECETTI_YARA_NATIVE_DIR: ${{ github.workspace }}\src\Becetti.Security.App\Native\yara\win-x64
           BECETTI_YARA_RULES_DIR: ${{ github.workspace }}\src\Becetti.Security.App\Rules\yara
         run: |
-          dotnet test Becetti.Security.sln -c Release --no-build -p:Platform=x64 --logger "console;verbosity=detailed" 2>&1 |
+          dotnet test Becetti.Security.sln -c Release --no-build -p:Platform=x64 --logger "console;verbosity=detailed" --logger "trx;LogFileName=becetti.trx" 2>&1 |
             Tee-Object -FilePath test.log
-          $code = $LASTEXITCODE
-          if ($code -ne 0) {
-            Write-Host "::group::Test failed - failing test lines from test.log"
-            $hits = Select-String -Path test.log -Pattern '\[FAIL\]|^\s*Failed |Error Message|Assert\.|Expected:|Actual:|Stack Trace|at Becetti' -CaseSensitive:$false |
-              Where-Object { $_.Line -notmatch '^\s*Passed ' }
-            $shown = 0
-            foreach ($hit in $hits) {
-              if ($shown -ge 50) { break }
-              Write-Host "::error::$($hit.Line.Trim())"
-              $shown++
+          exit $LASTEXITCODE
+
+      # One compact line per failing test. GitHub keeps only 10 failure annotations per step, so
+      # everything after the tenth is emitted as a warning (50 per step) instead of being lost.
+      - name: Test failure summary
+        if: failure()
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path tests -Recurse -Filter *.trx -ErrorAction SilentlyContinue
+          if (-not $files) {
+            Write-Host "::error::No TRX result files were produced."
+            exit 0
+          }
+          $failed = @()
+          $total = 0
+          foreach ($file in $files) {
+            [xml]$trx = Get-Content $file.FullName -Raw
+            $ns = New-Object System.Xml.XmlNamespaceManager($trx.NameTable)
+            $ns.AddNamespace('t', 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010')
+            $results = $trx.SelectNodes('//t:UnitTestResult', $ns)
+            $total += $results.Count
+            foreach ($result in $results) {
+              if ($result.outcome -ne 'Failed') { continue }
+              $node = $result.SelectSingleNode('t:Output/t:ErrorInfo/t:Message', $ns)
+              $lines = @()
+              if ($node) {
+                $lines = $node.InnerText -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -First 4
+              }
+              $text = ($lines -join ' | ').Trim()
+              if ($text.Length -gt 3000) { $text = $text.Substring(0, 3000) }
+              $failed += [pscustomobject]@{ Name = $result.testName; Text = $text }
             }
-            Write-Host "::endgroup::"
-            exit $code
+          }
+          Write-Host "::warning::Test run: $total tests, $($failed.Count) failed."
+          $index = 0
+          foreach ($failure in $failed) {
+            $line = "FAIL $($failure.Name): $($failure.Text)"
+            if ($index -lt 10) { Write-Host "::error::$line" } else { Write-Host "::warning::$line" }
+            $index++
           }
 
       - name: Upload test results

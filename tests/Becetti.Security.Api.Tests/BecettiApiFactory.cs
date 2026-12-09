@@ -89,7 +89,7 @@ public sealed class FakeEmailSender : IEmailSender
 /// Integration-test host: swaps PostgreSQL for a shared in-memory SQLite
 /// database and supplies test configuration (no real secrets).
 /// </summary>
-public sealed class BecettiApiFactory : WebApplicationFactory<Program>, IDisposable
+public class BecettiApiFactory : WebApplicationFactory<Program>, IDisposable
 {
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
@@ -222,5 +222,23 @@ public sealed class BecettiApiFactory : WebApplicationFactory<Program>, IDisposa
     {
         _connection.Dispose();
         base.Dispose();
+    }
+}
+
+/// <summary>
+/// The same test host with no identity provider configured (Sso:Authority and Sso:ClientId are
+/// empty), so that what the API refuses in that case can be checked.
+/// </summary>
+public sealed class BecettiApiFactoryWithoutSso : BecettiApiFactory
+{
+    protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Sso:Authority"] = string.Empty,
+            ["Sso:ClientId"] = string.Empty,
+            ["Sso:ClientSecret"] = string.Empty
+        }));
     }
 }
