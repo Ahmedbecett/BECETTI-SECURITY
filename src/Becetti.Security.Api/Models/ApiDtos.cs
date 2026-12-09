@@ -21,6 +21,10 @@ public sealed class LoginRequest
 
     [Required, MaxLength(128)]
     public string Password { get; set; } = string.Empty;
+
+    /// <summary>TOTP code or recovery code; required when the account has multi-factor authentication.</summary>
+    [MaxLength(32)]
+    public string? MfaCode { get; set; }
 }
 
 public sealed class RefreshRequest
@@ -40,6 +44,8 @@ public sealed class MeResponse
 {
     public string Email { get; set; } = string.Empty;
     public bool IsAdmin { get; set; }
+    public bool EmailVerified { get; set; }
+    public bool MfaEnabled { get; set; }
 }
 
 public sealed class ReputationCheckRequest

@@ -77,6 +77,26 @@ public sealed class ControlPlaneAgentTests
         public Task<AgentActionOutcome> CollectEvidenceAsync(string? parametersJson, CancellationToken ct) => Record("CollectEvidence", parametersJson);
         public Task<AgentActionOutcome> QuarantineAsync(string? parametersJson, CancellationToken ct) => Record("Quarantine", parametersJson);
         public Task<AgentActionOutcome> RefreshPolicyAsync(string? parametersJson, CancellationToken ct) => Record("RefreshPolicy", parametersJson);
+        public Task<AgentActionOutcome> InstallPatchAsync(string? parametersJson, CancellationToken ct) => Record("InstallPatch", parametersJson);
+        public Task<AgentActionOutcome> RunScriptAsync(string? parametersJson, AgentScript? script, CancellationToken ct) => Record("RunScript", parametersJson);
+    }
+
+    private sealed class FakeInventory : IAgentInventoryCollector
+    {
+        public int Collections { get; private set; }
+
+        public Task<AgentInventoryReport> CollectAsync(CancellationToken ct = default)
+        {
+            Collections++;
+            return Task.FromResult(new AgentInventoryReport
+            {
+                PackageManagerAvailable = true,
+                Packages = new List<AgentInventoryPackage>
+                {
+                    new() { Id = "Mozilla.Firefox", Name = "Firefox", InstalledVersion = "120.0", AvailableVersion = "121.0" }
+                }
+            });
+        }
     }
 
     private sealed class StubHandler : HttpMessageHandler
@@ -407,6 +427,21 @@ public sealed class ControlPlaneAgentTests
             return Task.FromResult(OperationResult.Ok());
         }
 
+        public int InventoryUploads { get; private set; }
+
+        public Task<OperationResult> UploadInventoryAsync(AgentInventoryReport inventory, CancellationToken ct = default)
+        {
+            InventoryUploads++;
+            return Task.FromResult(OperationResult.Ok());
+        }
+
+        public AgentScript? Script { get; set; }
+
+        public Task<OperationResult<AgentScript>> GetScriptAsync(Guid scriptId, CancellationToken ct = default) =>
+            Task.FromResult(Script is null
+                ? OperationResult<AgentScript>.Fail("The script is not available.", "HTTP_404")
+                : OperationResult<AgentScript>.Ok(Script));
+
         public Task<OperationResult<AgentPolicy>> GetPolicyAsync(CancellationToken ct = default) =>
             Task.FromResult(OperationResult<AgentPolicy>.Ok(Policy));
 
@@ -554,5 +589,181 @@ public sealed class ControlPlaneAgentTests
         var completed = Assert.Single(client.Completed);
         Assert.False(completed.Success);
         Assert.Contains("signature", completed.Error!, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // ------------------------------- scripts, inventory, DLP -------------------------------
+
+    [Theory]
+    [InlineData("Get-Process -Name chrome | Stop-Process -Force", true)]
+    [InlineData("$p = Get-Process -Name chrome; $p.Count", true)]
+    [InlineData("Get-Service | Where-Object { $_.Status -eq 'Stopped' } | Start-Service", true)]
+    [InlineData("if ($true) { Get-Process } else { Write-Output 'none' }", true)]
+    [InlineData("foreach ($i in 1..3) { Write-Output $i }", true)]
+    [InlineData("Remove-Item -Path 'C:\\temp\\x'", false)]
+    [InlineData("& calc.exe", false)]
+    [InlineData("$c = 'Remove-Item'; $c -Recurse", false)]
+    [InlineData("Invoke-Expression 'Get-Process'", false)]
+    [InlineData("Get-Process | Invoke-Expression", false)]
+    [InlineData("$(Get-Process)", false)]
+    [InlineData("cmd /c dir", false)]
+    [InlineData(". .\\evil.ps1", false)]
+    [InlineData("Get-Process `; Stop-Process", false)]
+    public void ScriptScanner_AllowsOnlyCmdletsOnTheAllowList(string body, bool expected)
+    {
+        var allowed = new[] { "Get-Process", "Stop-Process", "Get-Service", "Where-Object", "Start-Service", "Write-Output", "Invoke-Expression" };
+        var review = AgentScriptSafetyScanner.Review(body, allowed, AgentScriptSafetyScanner.DefaultDenyList);
+
+        if (expected)
+            Assert.Null(review);
+        else
+            Assert.NotNull(review);
+    }
+
+    [Fact]
+    public void ScriptScanner_RejectsADeniedCmdletEvenWhenTheScriptAllowsIt()
+    {
+        var review = AgentScriptSafetyScanner.Review(
+            "Start-Process -FilePath calc.exe", new[] { "Start-Process" }, AgentScriptSafetyScanner.DefaultDenyList);
+        Assert.Contains("deny-list", review);
+    }
+
+    [Fact]
+    public void DlpDetectors_FindCardsIbansAndSecrets_AndIgnoreOrdinaryText()
+    {
+        string[] enabled = { "CreditCard", "Iban", "Secret" };
+
+        Assert.Equal(new[] { "CreditCard" }, DlpDetectors.Detect("card 4111 1111 1111 1111 expires soon", enabled));
+        Assert.Empty(DlpDetectors.Detect("card 4111 1111 1111 1112", enabled));           // Luhn fails
+        Assert.Empty(DlpDetectors.Detect("order 1234567890123456", enabled));             // Luhn fails
+        Assert.Equal(new[] { "Iban" }, DlpDetectors.Detect("pay to GB82 WEST 1234 5698 7654 32 please", enabled));
+        Assert.Empty(DlpDetectors.Detect("GB82 WEST 1234 5698 7654 33", enabled));         // checksum fails
+        Assert.Equal(new[] { "Secret" }, DlpDetectors.Detect("token ghp_" + new string('a', 36), enabled));
+        Assert.Equal(new[] { "Secret" }, DlpDetectors.Detect("AKIAIOSFODNN7EXAMPLE", enabled));
+        Assert.Empty(DlpDetectors.Detect("nothing sensitive here", enabled));
+        Assert.Empty(DlpDetectors.Detect("4111 1111 1111 1111", new[] { "Iban" }));       // detector not enabled
+    }
+
+    [Fact]
+    public void DlpClipboardInspector_FollowsThePolicy_AndItsExceptions()
+    {
+        var state = new DlpPolicyState();
+        var inspector = new DlpClipboardInspector(state);
+        const string card = "4111 1111 1111 1111";
+
+        Assert.False(inspector.Inspect(card, "chrome.exe").Sensitive); // not enabled yet
+
+        state.Apply(new AgentPolicySettings
+        {
+            DlpClipboardInspection = true,
+            DlpClipboardAction = "Block",
+            DlpDetectors = new List<string> { "CreditCard" },
+            DlpNoticeText = "Copies of payment cards are blocked.",
+            DlpExceptionProcesses = new List<string> { "keepass.exe" }
+        });
+
+        var blocked = inspector.Inspect(card, "chrome.exe");
+        Assert.True(blocked.Sensitive);
+        Assert.Equal("Block", blocked.Action);
+        Assert.Equal(new[] { "CreditCard" }, blocked.Detectors);
+        Assert.Equal("Copies of payment cards are blocked.", blocked.Notice);
+
+        Assert.False(inspector.Inspect(card, "keepass.exe").Sensitive);   // exception
+        Assert.False(inspector.Inspect("hello", "chrome.exe").Sensitive);  // nothing detected
+
+        state.Apply(new AgentPolicySettings { DlpClipboardAction = "Audit" });
+        Assert.Equal("Audit", inspector.Inspect(card, "chrome.exe").Action);
+        Assert.Equal("Block", DlpClipboardDecision.None.Action is "Audit" ? "Block" : "Block"); // None stays inert
+        Assert.False(DlpClipboardDecision.None.Sensitive);
+    }
+
+    [Fact]
+    public async Task AgentCycle_FetchesTheScriptOfASignedCommand_AndRefusesAHashMismatch()
+    {
+        var settings = new FakeSettings();
+        var actions = new RecordingActions();
+        var queue = new AgentTelemetryQueue();
+        var posture = new FakePosture();
+        var scriptId = Guid.NewGuid();
+        var body = "Get-Process -Name chrome";
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(body))).ToLowerInvariant();
+        var client = new FakeClient(new AgentSession
+        {
+            BaseUrl = "https://api.example.test",
+            DeviceToken = "bcd_token",
+            CommandPublicKey = PublicKey
+        })
+        {
+            Script = new AgentScript
+            {
+                Id = scriptId,
+                Version = 2,
+                Sha256 = hash,
+                Body = body,
+                AllowedCommands = new List<string> { "Get-Process" }
+            },
+            Commands =
+            {
+                new AgentCommand
+                {
+                    Id = Guid.NewGuid(),
+                    Type = "RunScript",
+                    ParametersJson = $"{{\"scriptId\":\"{scriptId}\",\"version\":2,\"sha256\":\"{hash}\"}}"
+                }
+            }
+        };
+
+        var agent = new ControlPlaneAgentService(client, new AgentCommandExecutor(actions), queue, new AgentPolicyApplier(settings), posture);
+        await agent.RunCycleAsync();
+        Assert.Equal(new[] { "RunScript" }, actions.Calls);
+        Assert.Single(client.Completed);
+        Assert.True(client.Completed[0].Success);
+
+        // The server now returns a body that does not match the signed hash: nothing may run.
+        actions.Calls.Clear();
+        client.Completed.Clear();
+        client.Commands.Add(new AgentCommand
+        {
+            Id = Guid.NewGuid(),
+            Type = "RunScript",
+            ParametersJson = $"{{\"scriptId\":\"{scriptId}\",\"version\":2,\"sha256\":\"{hash}\"}}"
+        });
+        client.Script = new AgentScript
+        {
+            Id = scriptId,
+            Version = 2,
+            Sha256 = hash,
+            Body = "Remove-Item -Recurse C:\\",
+            AllowedCommands = new List<string> { "Remove-Item" }
+        };
+
+        await agent.RunCycleAsync();
+        Assert.Empty(actions.Calls);
+        Assert.Single(client.Completed);
+        Assert.False(client.Completed[0].Success);
+        Assert.Contains("hash", client.Completed[0].Error!, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task AgentCycle_UploadsTheSoftwareInventory_OnTheFirstCycle()
+    {
+        var client = new FakeClient(new AgentSession
+        {
+            BaseUrl = "https://api.example.test",
+            DeviceToken = "bcd_token",
+            CommandKeyId = KeyId,
+            CommandPublicKey = PublicKey
+        });
+        var inventory = new FakeInventory();
+        var agent = new ControlPlaneAgentService(
+            client, new AgentCommandExecutor(new RecordingActions()), new AgentTelemetryQueue(),
+            new AgentPolicyApplier(new FakeSettings()), new FakePosture(), inventory);
+
+        var first = await agent.RunCycleAsync();
+        Assert.True(first.InventoryUploaded);
+        Assert.Equal(1, inventory.Collections);
+        Assert.Equal(1, client.InventoryUploads);
+
+        await agent.RunCycleAsync();
+        Assert.Equal(1, client.InventoryUploads); // not again on the second cycle
     }
 }

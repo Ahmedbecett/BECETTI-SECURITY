@@ -67,6 +67,27 @@ builder.Services.AddHostedService<ConnectorDispatcher>();
 builder.Services.AddSingleton<TelemetryRetentionService>();
 builder.Services.AddHostedService<TelemetryRetentionService>();
 
+// Patch orchestration, reviewed scripts, compliance evidence, cloud posture, single sign-on and
+// account security.
+builder.Services.AddScoped<PatchOrchestrationService>();
+builder.Services.AddScoped<ScriptCatalogService>();
+builder.Services.AddScoped<ComplianceEvidenceService>();
+builder.Services.AddSingleton<EvidenceSchedulerService>();
+builder.Services.AddHostedService<EvidenceSchedulerHostedService>();
+builder.Services.AddScoped<CloudPostureService>();
+builder.Services.AddHttpClient("cloud", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(20);
+});
+builder.Services.AddHttpClient("sso", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddSingleton<SsoDiscoveryCache>();
+builder.Services.AddScoped<SsoService>();
+builder.Services.AddScoped<AccountSecurityService>();
+builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+
 // OpenAPI document (always available at /swagger/v1/swagger.json; the UI is opt-in).
 builder.Services.AddSwaggerGen(options =>
 {

@@ -19,8 +19,14 @@ public sealed class CommandCreateResult
 /// </summary>
 public sealed class RemoteCommandService
 {
-    public static readonly string[] Types = { "Isolate", "Release", "Scan", "CollectEvidence", "Quarantine", "RefreshPolicy" };
-    private static readonly string[] Destructive = { "Isolate", "Quarantine", "CollectEvidence" };
+    public static readonly string[] Types =
+    {
+        "Isolate", "Release", "Scan", "CollectEvidence", "Quarantine", "RefreshPolicy",
+        "InstallPatch", "RunScript"
+    };
+
+    // Changes the endpoint's software or runs reviewed code: an explicit confirmation is required.
+    private static readonly string[] Destructive = { "Isolate", "Quarantine", "CollectEvidence", "InstallPatch", "RunScript" };
     private static readonly JsonSerializerOptions Compact = new() { WriteIndented = false };
 
     private readonly AppDbContext _db;

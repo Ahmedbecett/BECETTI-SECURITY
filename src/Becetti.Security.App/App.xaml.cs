@@ -167,7 +167,10 @@ public partial class App : Application
         services.AddSingleton<IAgentPostureCollector, WindowsAgentPostureCollector>();
         services.AddSingleton<IAgentCommandActions, WindowsAgentCommandActions>();
         services.AddSingleton<AgentCommandExecutor>();
+        services.AddSingleton<IAgentInventoryCollector, WindowsAgentInventoryCollector>();
         services.AddSingleton<ControlPlaneAgentService>();
+        services.AddSingleton<DlpPolicyState>();
+        services.AddSingleton<DlpClipboardInspector>();
 
         services.AddHttpClient<ICloudService, CloudService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IBecettiAiService, BecettiAiService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
@@ -406,6 +409,70 @@ public partial class App : Application
         }
     }
 
+    /// <summary>
+    /// Applies the tenant's DLP policy to clipboard content. This is the only DLP channel the
+    /// endpoint enforces: the content itself is never stored or uploaded - only which detector
+    /// matched, the process that owned the foreground window, and what the policy did.
+    /// </summary>
+    private static async Task ApplyClipboardDataPolicyAsync(string text, Services.NotificationService notifications)
+    {
+        try
+        {
+            var process = ForegroundProcessName();
+            var decision = Services.GetRequiredService<DlpClipboardInspector>().Inspect(text, process);
+            if (!decision.Sensitive)
+                return;
+
+            var client = Services.GetRequiredService<IControlPlaneClient>();
+            if (client.IsEnrolled)
+            {
+                Services.GetRequiredService<ControlPlaneAgentService>().Telemetry.Enqueue(new AgentTelemetryEvent
+                {
+                    EventType = "dlp.clipboard",
+                    Severity = decision.Detectors.Contains("Secret", StringComparer.OrdinalIgnoreCase) ? "High" : "Medium",
+                    Title = "Sensitive data copied to the clipboard",
+                    Detail = $"detectors={string.Join(',', decision.Detectors)}; process={process ?? "unknown"}; " +
+                             $"action={decision.Action}; characters={text.Length}",
+                    OccurredAt = DateTimeOffset.UtcNow
+                });
+            }
+
+            var notice = string.IsNullOrWhiteSpace(decision.Notice)
+                ? "Your organization's data policy recorded this copy."
+                : decision.Notice;
+            if (decision.Action == "Block")
+                Windows.ApplicationModel.DataTransfer.Clipboard.Clear();
+            await notifications.NotifyCriticalAsync("BECETTI SECURITY - data policy", notice);
+        }
+        catch (Exception ex)
+        {
+            LogSwallowed("ClipboardDataPolicy", ex);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    /// <summary>Name of the process that owned the foreground window (the usual source of a copy).</summary>
+    private static string? ForegroundProcessName()
+    {
+        try
+        {
+            var window = GetForegroundWindow();
+            if (window == IntPtr.Zero)
+                return null;
+            GetWindowThreadProcessId(window, out var processId);
+            return processId == 0 ? null : System.Diagnostics.Process.GetProcessById((int)processId).ProcessName + ".exe";
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static Services.BehavioralMouseProbe? _mouseProbe;
 
     private static void WireAdvancedSecurityGuards(ISettingsService settings, Services.NotificationService notifications, Microsoft.UI.Dispatching.DispatcherQueue uiQueue)
@@ -472,6 +539,7 @@ public partial class App : Application
                     {
                         var text = await pkg.GetTextAsync();
                         clipboardGuard.ObserveClipboardText(text);
+                        await ApplyClipboardDataPolicyAsync(text, notifications);
                     }
                 }
                 catch

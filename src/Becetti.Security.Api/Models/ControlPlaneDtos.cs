@@ -267,6 +267,25 @@ public sealed class PolicySettingsDto
 
     public bool? UploadTelemetry { get; set; }
     public bool? UploadPosture { get; set; }
+
+    // Data loss prevention. In this release the endpoint enforces the clipboard/paste channel
+    // only; removable media, cloud upload and browser coverage are not enforced and are not
+    // offered here, so nothing claims coverage that does not exist.
+    public bool? DlpClipboardInspection { get; set; }
+
+    /// <summary>Audit (report only) | Block (report and clear the clipboard).</summary>
+    [RegularExpression("^(Audit|Block)$", ErrorMessage = "DlpClipboardAction must be Audit or Block.")]
+    public string? DlpClipboardAction { get; set; }
+
+    /// <summary>CreditCard | Iban | Secret.</summary>
+    public List<string>? DlpDetectors { get; set; }
+
+    /// <summary>Notice shown to the user when the policy acts (transparent enforcement).</summary>
+    [MaxLength(500)]
+    public string? DlpNoticeText { get; set; }
+
+    /// <summary>Process names the clipboard policy does not apply to (e.g. "keepass.exe").</summary>
+    public List<string>? DlpExceptionProcesses { get; set; }
 }
 
 public sealed class UpsertPolicyRequest

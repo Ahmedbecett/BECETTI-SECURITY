@@ -27,6 +27,27 @@ public sealed class PolicyService
 
     public static string Serialize(PolicySettingsDto settings) => JsonSerializer.Serialize(settings, Json);
 
+    /// <summary>Returns null when the settings are acceptable, otherwise the reason they are not.</summary>
+    public static string? ValidateSettings(PolicySettingsDto settings)
+    {
+        if (settings.DlpDetectors is { Count: > 8 } detectors)
+            return "At most 8 DLP detectors can be listed.";
+        if (settings.DlpDetectors is not null &&
+            settings.DlpDetectors.Any(d => !AllowedDetectors.Contains(d)))
+            return "DLP detectors must be one of: " + string.Join(", ", AllowedDetectors) + ".";
+        if (settings.DlpExceptionProcesses is { Count: > 50 })
+            return "At most 50 DLP process exceptions can be listed.";
+        if (settings.DlpExceptionProcesses is not null &&
+            settings.DlpExceptionProcesses.Any(p => string.IsNullOrWhiteSpace(p) || p.Length > 128 ||
+                                                    p.Any(c => !(char.IsLetterOrDigit(c) || c is '.' or '_' or '-' or ' '))))
+            return "A DLP process exception must be a process name such as keepass.exe.";
+        if (settings.DlpClipboardInspection == true && settings.DlpDetectors is { Count: 0 })
+            return "Clipboard inspection needs at least one detector.";
+        return null;
+    }
+
+    public static readonly string[] AllowedDetectors = { "CreditCard", "Iban", "Secret" };
+
     public static PolicySettingsDto Deserialize(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))

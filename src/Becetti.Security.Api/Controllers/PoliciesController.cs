@@ -74,6 +74,10 @@ public sealed class PoliciesController : TenantControllerBase
         if (await Db.DevicePolicies.AnyAsync(p => p.OrganizationId == Tenant.OrganizationId && p.Name == name, ct))
             return Conflict(new { error = "A policy with this name already exists." });
 
+        var settingsError = PolicyService.ValidateSettings(request.Settings);
+        if (settingsError is not null)
+            return BadRequest(new { error = settingsError });
+
         var now = DateTimeOffset.UtcNow;
         var policy = new DevicePolicy
         {
@@ -111,6 +115,10 @@ public sealed class PoliciesController : TenantControllerBase
         if (!string.Equals(policy.Name, name, StringComparison.Ordinal) &&
             await Db.DevicePolicies.AnyAsync(p => p.OrganizationId == Tenant.OrganizationId && p.Name == name, ct))
             return Conflict(new { error = "A policy with this name already exists." });
+
+        var settingsError = PolicyService.ValidateSettings(request.Settings);
+        if (settingsError is not null)
+            return BadRequest(new { error = settingsError });
 
         policy.Name = name;
         policy.SettingsJson = PolicyService.Serialize(request.Settings);

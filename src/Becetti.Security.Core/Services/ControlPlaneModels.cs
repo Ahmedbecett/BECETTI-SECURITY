@@ -131,6 +131,41 @@ public sealed class AgentPolicySettings
     public int? HeartbeatSeconds { get; set; }
     public bool? UploadTelemetry { get; set; }
     public bool? UploadPosture { get; set; }
+
+    // Data loss prevention: the clipboard/paste channel only.
+    public bool? DlpClipboardInspection { get; set; }
+    public string? DlpClipboardAction { get; set; }
+    public List<string>? DlpDetectors { get; set; }
+    public string? DlpNoticeText { get; set; }
+    public List<string>? DlpExceptionProcesses { get; set; }
+}
+
+/// <summary>One package reported by the endpoint's package manager.</summary>
+public sealed class AgentInventoryPackage
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string InstalledVersion { get; set; } = string.Empty;
+    public string AvailableVersion { get; set; } = string.Empty;
+}
+
+/// <summary>Software inventory the endpoint uploads to the control plane.</summary>
+public sealed class AgentInventoryReport
+{
+    public bool PackageManagerAvailable { get; set; } = true;
+    public List<AgentInventoryPackage> Packages { get; set; } = new();
+}
+
+/// <summary>An approved script fetched for a signed RunScript command.</summary>
+public sealed class AgentScript
+{
+    public Guid Id { get; set; }
+    public int Version { get; set; }
+    public string Sha256 { get; set; } = string.Empty;
+    public string Body { get; set; } = string.Empty;
+    public int TimeoutSeconds { get; set; } = 120;
+    public int MaxOutputChars { get; set; } = 8000;
+    public List<string> AllowedCommands { get; set; } = new();
 }
 
 public sealed class AgentCommand

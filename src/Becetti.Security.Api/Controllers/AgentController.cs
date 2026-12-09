@@ -26,19 +26,22 @@ public sealed class AgentController : ControllerBase
     private readonly PolicyService _policies;
     private readonly RemoteCommandService _commands;
     private readonly CommandSigner _signer;
+    private readonly PatchOrchestrationService _patches;
 
     public AgentController(
         AppDbContext db,
         TelemetryService telemetry,
         PolicyService policies,
         RemoteCommandService commands,
-        CommandSigner signer)
+        CommandSigner signer,
+        PatchOrchestrationService patches)
     {
         _db = db;
         _telemetry = telemetry;
         _policies = policies;
         _commands = commands;
         _signer = signer;
+        _patches = patches;
     }
 
     /// <summary>
@@ -296,6 +299,9 @@ public sealed class AgentController : ControllerBase
         if (result.Command is null)
             return StatusCode(result.StatusCode, new { error = result.Error });
 
+        // A patch command's outcome is also the ring's result row (and may trigger a rollback).
+        await _patches.RecordResultAsync(device, result.Command, request, ct);
+
         _db.AuditLogs.Add(new AuditLog
         {
             OrganizationId = device.OrganizationId,
@@ -305,6 +311,73 @@ public sealed class AgentController : ControllerBase
         });
         await _db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    /// <summary>Replaces this endpoint's software inventory with what the local package manager reports.</summary>
+    [HttpPost("inventory")]
+    [Authorize(AuthenticationSchemes = DeviceAuthenticationHandler.SchemeName)]
+    public async Task<ActionResult<InventoryResponse>> Inventory([FromBody] InventoryUploadRequest request, CancellationToken ct)
+    {
+        var device = await GetCurrentDeviceAsync(ct);
+        if (device is null)
+            return Unauthorized();
+
+        var packages = request.Packages
+            .Where(p => !string.IsNullOrWhiteSpace(p.Id))
+            .Select(p => new InventoryPackageInput
+            {
+                Id = p.Id.Trim(),
+                Name = p.Name.Trim(),
+                InstalledVersion = p.InstalledVersion.Trim(),
+                AvailableVersion = p.AvailableVersion.Trim()
+            })
+            .ToList();
+        var json = System.Text.Json.JsonSerializer.Serialize(packages, new System.Text.Json.JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+        var inventory = await _db.DeviceInventories.FirstOrDefaultAsync(i => i.DeviceRecordId == device.Id, ct);
+        if (inventory is null)
+        {
+            inventory = new DeviceInventory { OrganizationId = device.OrganizationId, DeviceRecordId = device.Id };
+            _db.DeviceInventories.Add(inventory);
+        }
+
+        inventory.CollectedAt = DateTimeOffset.UtcNow;
+        inventory.PackageManagerAvailable = request.PackageManagerAvailable;
+        inventory.PackageCount = packages.Count;
+        inventory.OutdatedCount = packages.Count(p => !string.IsNullOrWhiteSpace(p.AvailableVersion));
+        inventory.PackagesJson = json.Length <= 200000 ? json : json[..200000];
+
+        await _db.SaveChangesAsync(ct);
+        return Ok(ToInventoryResponse(inventory, device.DeviceName));
+    }
+
+    /// <summary>
+    /// Body of an approved script. The signed RunScript command pins the SHA-256 of this exact
+    /// body, so fetching it cannot change what runs.
+    /// </summary>
+    [HttpGet("scripts/{scriptId:guid}")]
+    [Authorize(AuthenticationSchemes = DeviceAuthenticationHandler.SchemeName)]
+    public async Task<ActionResult<AgentScriptDto>> Script(Guid scriptId, CancellationToken ct)
+    {
+        var device = await GetCurrentDeviceAsync(ct);
+        if (device is null)
+            return Unauthorized();
+
+        var script = await _db.ManagedScripts.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == scriptId && s.OrganizationId == device.OrganizationId && s.Status == "Approved", ct);
+        if (script is null)
+            return NotFound(new { error = "The script is not available for this endpoint." });
+
+        return Ok(new AgentScriptDto
+        {
+            Id = script.Id,
+            Version = script.Version,
+            Sha256 = script.Sha256,
+            Body = script.Body,
+            TimeoutSeconds = script.TimeoutSeconds,
+            MaxOutputChars = script.MaxOutputChars,
+            AllowedCommands = ScriptCatalogService.ReadAllowedCommands(script.AllowedCommandsJson)
+        });
     }
 
     /// <summary>Looks hashes up in the shared Threat Cloud (anonymous counts only).</summary>
@@ -330,6 +403,18 @@ public sealed class AgentController : ControllerBase
             .ToListAsync(ct);
         return indicators.Select(ThreatIntelController.ToResponse).ToList();
     }
+
+    private static InventoryResponse ToInventoryResponse(DeviceInventory inventory, string deviceName) => new()
+    {
+        DeviceRecordId = inventory.DeviceRecordId,
+        DeviceName = deviceName,
+        CollectedAt = inventory.CollectedAt,
+        PackageCount = inventory.PackageCount,
+        OutdatedCount = inventory.OutdatedCount,
+        PackageManagerAvailable = inventory.PackageManagerAvailable,
+        Packages = System.Text.Json.JsonSerializer.Deserialize<List<InventoryPackageInput>>(
+            inventory.PackagesJson, new System.Text.Json.JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? new List<InventoryPackageInput>()
+    };
 
     private static AgentCommandDto ToAgentCommand(RemoteCommand command) => new()
     {
