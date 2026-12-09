@@ -120,6 +120,7 @@ th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spa
 td.nowrap { white-space: nowrap; }
 tr:last-child td { border-bottom: 0; }
 .empty { color: var(--muted); padding: 14px 4px; }
+.muted { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
 
 .badge {
   display: inline-block;

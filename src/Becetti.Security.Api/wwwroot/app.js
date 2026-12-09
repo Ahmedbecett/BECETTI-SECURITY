@@ -39,6 +39,7 @@
     view: 'fleet',
     authMode: 'login',
     mfaPrompt: false,
+    ssoMode: false,
     enrollmentSecret: null,
     alertStatus: '',
     alertSeverity: '',
@@ -288,7 +289,8 @@
       }
     };
 
-    const form = h('form', { onsubmit: submit },
+    const useSso = isLogin && state.ssoMode;
+    const form = useSso ? ssoPanel() : h('form', { onsubmit: submit },
       field('E-mail', email),
       field('Password', password),
       !isLogin ? field('Organization name', organization) : null,
@@ -300,10 +302,130 @@
         h('div', { class: 'brand', text: 'BECETTI SECURITY' }),
         h('h1', { text: isLogin ? 'Sign in to the console' : 'Create your organization' }),
         h('div', { class: 'tabs' },
-          h('button', { type: 'button', class: isLogin ? 'on' : '', text: 'Sign in', onclick: () => { state.authMode = 'login'; state.mfaPrompt = false; render(); } }),
-          h('button', { type: 'button', class: isLogin ? '' : 'on', text: 'New organization', onclick: () => { state.authMode = 'register'; render(); } })),
+          h('button', { type: 'button', class: isLogin ? 'on' : '', text: 'Sign in', onclick: () => { state.authMode = 'login'; state.ssoMode = false; state.mfaPrompt = false; render(); } }),
+          h('button', { type: 'button', class: isLogin ? '' : 'on', text: 'New organization', onclick: () => { state.authMode = 'register'; state.ssoMode = false; render(); } })),
         form,
+        isLogin && !useSso ? h('div', { class: 'actions mt-3' },
+          h('button', { type: 'button', text: 'Use single sign-on', onclick: () => { state.ssoMode = true; state.mfaPrompt = false; render(); } })) : null,
         h('div', { id: 'notice', class: 'mt-3' })));
+  }
+
+  // ------------------------------- single sign-on -------------------------------
+
+  /** The identity provider this server is configured for decides who may sign in; see /api/v1/auth/sso. */
+  function ssoPanel() {
+    const email = input({ type: 'email', required: true, autocomplete: 'username', placeholder: 'you@company.com' });
+    const choices = h('div', { class: 'mt-3' });
+
+    const discover = async event => {
+      event.preventDefault();
+      clear(choices);
+      try {
+        const result = await api('/api/v1/auth/sso/discover?email=' + encodeURIComponent(email.value.trim()), { anonymous: true });
+        const organizations = (result && result.organizations) || [];
+        if (!organizations.length) {
+          notify('error', 'No organization requires single sign-on for this e-mail address.');
+          return;
+        }
+        const buttons = organizations.flatMap(organization => ssoButtons(organization));
+        // Nothing to choose between: go straight to the provider.
+        if (buttons.length === 1) {
+          buttons[0].click();
+          return;
+        }
+        choices.appendChild(h('p', { class: 'muted', text: 'Choose how to sign in:' }));
+        choices.appendChild(h('div', { class: 'actions' }, buttons));
+      } catch (error) {
+        fail(error);
+      }
+    };
+
+    return h('div', null,
+      h('p', { class: 'muted', text: 'Sign in with the identity provider your organization uses.' }),
+      h('form', { onsubmit: discover },
+        field('Work e-mail', email),
+        h('div', { class: 'actions mt-3' },
+          h('button', { class: 'primary', type: 'submit', text: 'Continue' }),
+          h('button', { type: 'button', text: 'Use a password', onclick: () => { state.ssoMode = false; render(); } }))),
+      choices);
+  }
+
+  function ssoButtons(organization) {
+    const buttons = [];
+    if (organization.saml) {
+      buttons.push(h('button', {
+        type: 'button',
+        text: 'Continue with SAML · ' + organization.name,
+        onclick: () => startSaml(organization.organizationId)
+      }));
+    }
+    if (organization.openIdConnect) {
+      buttons.push(h('button', {
+        type: 'button',
+        text: 'Continue with OpenID Connect · ' + organization.name,
+        onclick: () => startOidc(organization.organizationId)
+      }));
+    }
+    return buttons;
+  }
+
+  async function startOidc(organizationId) {
+    try {
+      const redirectUri = window.location.origin + '/';
+      const start = await api('/api/v1/auth/sso/start?organizationId=' + encodeURIComponent(organizationId) +
+        '&redirectUri=' + encodeURIComponent(redirectUri), { anonymous: true });
+      window.location.assign(start.authorizeUrl);
+    } catch (error) {
+      fail(error);
+    }
+  }
+
+  async function startSaml(organizationId) {
+    try {
+      const returnUrl = window.location.origin + '/';
+      const start = await api('/api/v1/auth/saml/start?organizationId=' + encodeURIComponent(organizationId) +
+        '&returnUrl=' + encodeURIComponent(returnUrl), { anonymous: true });
+      window.location.assign(start.redirectUrl);
+    } catch (error) {
+      fail(error);
+    }
+  }
+
+  /**
+   * A provider sent the browser back with a code (OpenID Connect) or a one-time ticket (SAML).
+   * Both are exchanged for this API's own tokens and removed from the address bar.
+   */
+  async function completeSsoReturn() {
+    const params = new URLSearchParams(window.location.search);
+    const ticket = params.get('saml_ticket');
+    const code = params.get('code');
+    const ssoState = params.get('state');
+    const providerError = params.get('error_description') || params.get('error');
+    if (!ticket && !(code && ssoState) && !providerError) return false;
+
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+    if (providerError) {
+      state.ssoMode = true;
+      notify('error', 'The identity provider refused the sign-in: ' + providerError);
+      return false;
+    }
+
+    try {
+      const tokens = ticket
+        ? await api('/api/v1/auth/saml/redeem', { method: 'POST', body: { ticket }, anonymous: true })
+        : await api('/api/v1/auth/sso/callback', { method: 'POST', body: { code, state: ssoState }, anonymous: true });
+      state.mfaPrompt = false;
+      state.ssoMode = false;
+      storeTokens(tokens);
+      await bootstrap();
+    } catch (error) {
+      state.ssoMode = true;
+      fail(error);
+      render();
+    }
+    return true;
   }
 
   // ------------------------------- shell -------------------------------
@@ -400,12 +522,13 @@
     }
   }
 
-  function render() {
+  function render(keepNotice) {
     const root = document.getElementById('app');
     clear(root);
     root.className = '';
     root.appendChild(state.accessToken ? shell() : authScreen());
-    if (state.accessToken) loadView();
+    drawNotice();
+    if (state.accessToken) loadView(keepNotice === true);
   }
 
   async function bootstrap() {
@@ -476,7 +599,7 @@
     const online = devices.filter(d => Date.now() - new Date(d.lastSeenAt).getTime() < 15 * 60000).length;
     const isolated = devices.filter(d => d.isolated).length;
     const alerts = devices.reduce((sum, d) => sum + (d.openAlerts || 0), 0);
-    const updates = devices.filter(d => d.updateAvailable).length;
+    const updates = devices.filter(d => d.updateAvailable || (d.status && d.status.appUpdateAvailable)).length;
 
     const rows = devices.map(d => {
       const s = d.status || {};
@@ -488,7 +611,9 @@
           h('div', { class: 'badges' },
             isOnline ? badge('online', 'ok') : badge('offline', 'bad'),
             d.isolated ? badge('isolated', 'bad') : null,
-            d.updateAvailable ? badge('update', 'warn') : null)),
+            d.updateAvailable ? badge('update', 'warn') : null,
+            s.appUpdateAvailable ? badge('app → ' + (s.latestAppVersion || '?'), 'warn') : null,
+            s.outdatedPackages ? badge(s.outdatedPackages + ' outdated', 'warn') : null)),
         d.platform || '—',
         d.appVersion || '—',
         score === null || score === undefined ? '—' : badge(score + '/100', score >= 80 ? 'ok' : score >= 50 ? 'warn' : 'bad'),
@@ -496,7 +621,7 @@
           badge('AV'), onOff(pick(s.antivirusEnabled, p.antivirusEnabled)),
           badge('RTP'), onOff(pick(s.realTimeProtection, p.realTimeProtection)),
           badge('FW'), onOff(pick(s.firewallEnabled, p.firewallEnabled)),
-          badge('BitLocker'), onOff(pick(s.bitLockerEnabled, p.bitLockerEnabled))),
+          badge('Disk enc.'), onOff(pick(s.bitLockerEnabled, pick(s.diskEncryptionEnabled, p.bitLockerEnabled)))),
         fmtAgo(s.lastScanAt || p.lastScanUtc),
         d.openAlerts ? badge(String(d.openAlerts), 'bad') : '0',
         d.appliedPolicyVersion === null || d.appliedPolicyVersion === undefined
@@ -1003,6 +1128,33 @@ spec:
       }
     };
 
+    const newOrgName = input({ placeholder: 'Acme Managed Services', minlength: 2 });
+    const newOrgParent = h('select', null,
+      h('option', { value: '', text: 'None (top level)' }),
+      state.organizations.map(o => h('option', { value: o.id, text: o.name })));
+    const createOrganization = async event => {
+      event.preventDefault();
+      const name = newOrgName.value.trim();
+      if (name.length < 2) {
+        notify('error', 'An organization name needs at least 2 characters.');
+        return;
+      }
+      try {
+        const created = await api('/api/v1/organizations', {
+          method: 'POST',
+          body: { name, parentOrganizationId: newOrgParent.value || null }
+        });
+        state.organizations = await api('/api/v1/organizations');
+        state.organizationId = created.id;
+        sessionStorage.setItem(STORAGE.organization, state.organizationId);
+        state.enrollmentSecret = null;
+        state.notice = { kind: 'ok', text: `Organization "${created.name}" created. You are its owner.` };
+        render(true);
+      } catch (error) {
+        fail(error);
+      }
+    };
+
     return h('div', null,
       h('div', { class: 'card' },
         h('h2', { text: 'Organization' }),
@@ -1029,11 +1181,18 @@ spec:
           field('Name', keyName),
           field('Scopes', keyScopes),
           h('div', { class: 'field' }, h('button', { type: 'submit', text: 'Create key' }))) : null,
-        createdKey));
+        createdKey),
+      h('div', { class: 'card' },
+        h('h2', { text: 'New organization' }),
+        h('p', { class: 'muted', text: 'Creates another tenant under this account. A parent is only accepted when you administer it.' }),
+        h('form', { class: 'grid', onsubmit: createOrganization },
+          field('Name', newOrgName),
+          field('Parent organization', newOrgParent),
+          h('div', { class: 'field' }, h('button', { type: 'submit', text: 'Create organization' })))));
   }
 
   // ------------------------------- start -------------------------------
 
   if (state.accessToken) bootstrap();
-  else render();
+  else completeSsoReturn().then(handled => { if (!handled) render(); }, () => render());
 })();

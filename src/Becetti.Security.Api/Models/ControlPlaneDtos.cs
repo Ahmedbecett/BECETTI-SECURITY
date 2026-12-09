@@ -79,6 +79,18 @@ public sealed class AgentStatusReportDto
     public bool? PackageManagerAvailable { get; set; }
     [Range(0, 100000)] public int? OutdatedPackages { get; set; }
 
+    /// <summary>Full-disk encryption on platforms that do not call it BitLocker (FileVault on macOS).</summary>
+    public bool? DiskEncryptionEnabled { get; set; }
+
+    /// <summary>Whether a newer app release than the one running was found at the last check.</summary>
+    public bool? AppUpdateAvailable { get; set; }
+
+    /// <summary>The newest published app version at the last successful check.</summary>
+    [MaxLength(64)] public string? LatestAppVersion { get; set; }
+
+    /// <summary>When the endpoint last checked for an app update successfully.</summary>
+    public DateTimeOffset? LastUpdateCheckAt { get; set; }
+
     public string ToJson() => JsonSerializer.Serialize(this, Json);
 
     /// <summary>Stored JSON is never trusted: a malformed row reads as "no status".</summary>

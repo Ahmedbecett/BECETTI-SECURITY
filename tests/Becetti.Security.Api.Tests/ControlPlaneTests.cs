@@ -1129,6 +1129,7 @@ public sealed class ControlPlaneTests : IClassFixture<BecettiApiFactory>
 
         var lastScan = DateTimeOffset.UtcNow.AddHours(-3);
         var verified = DateTimeOffset.UtcNow.AddDays(-1);
+        var checkedAt = DateTimeOffset.UtcNow.AddMinutes(-20);
         using var beat = await DeviceAsync(client, HttpMethod.Post, "/api/v1/agent/heartbeat", deviceToken, new
         {
             deviceName = "WIN-STATUS-001",
@@ -1145,7 +1146,11 @@ public sealed class ControlPlaneTests : IClassFixture<BecettiApiFactory>
                 lastScanAt = lastScan,
                 lastVerifiedScanAt = verified,
                 packageManagerAvailable = true,
-                outdatedPackages = 3
+                outdatedPackages = 3,
+                diskEncryptionEnabled = true,
+                appUpdateAvailable = true,
+                latestAppVersion = "1.3.1.0",
+                lastUpdateCheckAt = checkedAt
             }
         });
         Assert.Equal(HttpStatusCode.OK, beat.StatusCode);
@@ -1159,6 +1164,10 @@ public sealed class ControlPlaneTests : IClassFixture<BecettiApiFactory>
         Assert.True(status.GetProperty("realTimeProtection").GetBoolean());
         Assert.False(status.GetProperty("bitLockerEnabled").GetBoolean());
         Assert.Equal(3, status.GetProperty("outdatedPackages").GetInt32());
+        Assert.True(status.GetProperty("diskEncryptionEnabled").GetBoolean());
+        Assert.True(status.GetProperty("appUpdateAvailable").GetBoolean());
+        Assert.Equal("1.3.1.0", status.GetProperty("latestAppVersion").GetString());
+        Assert.True(status.GetProperty("lastUpdateCheckAt").GetDateTimeOffset() > DateTimeOffset.UtcNow.AddHours(-1));
         Assert.True(status.GetProperty("lastScanAt").GetDateTimeOffset() > DateTimeOffset.UtcNow.AddHours(-4));
         Assert.True(status.GetProperty("lastVerifiedScanAt").GetDateTimeOffset() > DateTimeOffset.UtcNow.AddDays(-2));
         Assert.False(device.GetProperty("updateAvailable").GetBoolean()); // nothing is published yet

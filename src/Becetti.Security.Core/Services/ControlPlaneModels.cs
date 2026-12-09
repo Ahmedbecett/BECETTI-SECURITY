@@ -75,6 +75,15 @@ public sealed class AgentStatusReport
     // Update state
     public bool? PackageManagerAvailable { get; set; }
     public int? OutdatedPackages { get; set; }
+
+    /// <summary>Whether a newer app release than the one running was found at the last check.</summary>
+    public bool? AppUpdateAvailable { get; set; }
+
+    /// <summary>The newest published app version at the last successful check.</summary>
+    public string? LatestAppVersion { get; set; }
+
+    /// <summary>When the endpoint last checked for an app update successfully (null until one did).</summary>
+    public DateTimeOffset? LastUpdateCheckAt { get; set; }
 }
 
 public sealed class AgentTelemetryEvent

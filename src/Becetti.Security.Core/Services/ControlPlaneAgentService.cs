@@ -39,6 +39,7 @@ public sealed class ControlPlaneAgentService
     private readonly IAgentPluginService? _plugins;
     private readonly AgentBrandingState? _branding;
     private readonly ISettingsService? _settings;
+    private readonly IAppUpdaterService? _updater;
 
     private AgentStatusReport? _status;
 
@@ -57,7 +58,8 @@ public sealed class ControlPlaneAgentService
         IAgentInventoryCollector? inventory = null,
         IAgentPluginService? plugins = null,
         AgentBrandingState? branding = null,
-        ISettingsService? settings = null)
+        ISettingsService? settings = null,
+        IAppUpdaterService? updater = null)
     {
         _client = client;
         _executor = executor;
@@ -68,6 +70,7 @@ public sealed class ControlPlaneAgentService
         _plugins = plugins;
         _branding = branding;
         _settings = settings;
+        _updater = updater;
     }
 
     /// <summary>The endpoint status last sent with a heartbeat (null until something was measured).</summary>
@@ -123,6 +126,31 @@ public sealed class ControlPlaneAgentService
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 notes.Add("The software inventory could not be read: " + ex.Message);
+            }
+        }
+
+        // The app update state is measured with the inventory: once every 24 cycles. A check that
+        // fails leaves the last known state alone (LastUpdateCheckAt is the last SUCCESSFUL check).
+        if (_updater is not null && (_cycles - 1) % 24 == 0)
+        {
+            try
+            {
+                var release = await _updater.CheckLatestGitHubReleaseAsync(ct).ConfigureAwait(false);
+                if (release.Success && release.Value is { } info)
+                {
+                    _status ??= new AgentStatusReport();
+                    _status.AppUpdateAvailable = info.IsUpdateAvailable;
+                    _status.LatestAppVersion = info.LatestVersion;
+                    _status.LastUpdateCheckAt = DateTimeOffset.UtcNow;
+                }
+                else
+                {
+                    notes.Add("The app update state could not be checked: " + release.Message);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                notes.Add("The app update state could not be checked: " + ex.Message);
             }
         }
 

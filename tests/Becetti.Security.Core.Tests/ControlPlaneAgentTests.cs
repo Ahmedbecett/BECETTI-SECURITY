@@ -101,6 +101,28 @@ public sealed class ControlPlaneAgentTests
         }
     }
 
+    private sealed class FakeUpdater : IAppUpdaterService
+    {
+        public int Checks { get; private set; }
+        public OperationResult<AppReleaseInfo> Result { get; set; } =
+            OperationResult<AppReleaseInfo>.Ok(new AppReleaseInfo
+            {
+                CurrentVersion = "1.3.0.0",
+                LatestVersion = "1.3.1.0",
+                LatestTag = "v1.3.1.0",
+                IsUpdateAvailable = true
+            }, "Update available.");
+
+        public string GetCurrentVersion() => "1.3.0.0";
+        public bool IsRunningPackaged() => false;
+
+        public Task<OperationResult<AppReleaseInfo>> CheckLatestGitHubReleaseAsync(CancellationToken ct = default)
+        {
+            Checks++;
+            return Task.FromResult(Result);
+        }
+    }
+
     private sealed class StubHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, string, HttpResponseMessage> _responder;
@@ -1043,6 +1065,60 @@ public sealed class ControlPlaneAgentTests
         Assert.Equal(1, posture.Collections);
         Assert.Equal(1, inventory.Collections);
         Assert.Same(status, client.LastStatus);
+    }
+
+    [Fact]
+    public async Task AgentCycle_CarriesTheAppUpdateState_WithTheInventory()
+    {
+        var client = new FakeClient(new AgentSession
+        {
+            BaseUrl = "https://api.example.test",
+            DeviceToken = "bcd_token",
+            CommandKeyId = KeyId,
+            CommandPublicKey = PublicKey
+        });
+        var updater = new FakeUpdater();
+        var agent = new ControlPlaneAgentService(
+            client, new AgentCommandExecutor(new RecordingActions()), new AgentTelemetryQueue(),
+            new AgentPolicyApplier(new FakeSettings()), new FakePosture(), null, null, null, null, updater);
+
+        await agent.RunCycleAsync();
+
+        var status = client.LastStatus;
+        Assert.NotNull(status);
+        Assert.True(status!.AppUpdateAvailable);
+        Assert.Equal("1.3.1.0", status.LatestAppVersion);
+        Assert.NotNull(status.LastUpdateCheckAt);
+        Assert.Equal(1, updater.Checks);
+
+        await agent.RunCycleAsync();
+        Assert.Equal(1, updater.Checks); // not on every cycle
+    }
+
+    [Fact]
+    public async Task AgentCycle_KeepsTheLastKnownUpdateState_WhenTheCheckFails()
+    {
+        var client = new FakeClient(new AgentSession
+        {
+            BaseUrl = "https://api.example.test",
+            DeviceToken = "bcd_token",
+            CommandKeyId = KeyId,
+            CommandPublicKey = PublicKey
+        });
+        var updater = new FakeUpdater
+        {
+            Result = OperationResult<AppReleaseInfo>.Fail("GitHub Releases API returned HTTP 404.", "GITHUB_HTTP_ERROR")
+        };
+        var agent = new ControlPlaneAgentService(
+            client, new AgentCommandExecutor(new RecordingActions()), new AgentTelemetryQueue(),
+            new AgentPolicyApplier(new FakeSettings()), new FakePosture(), null, null, null, null, updater);
+
+        var report = await agent.RunCycleAsync();
+
+        // Nothing was measured, so nothing is claimed.
+        Assert.True(client.LastStatus is null || client.LastStatus.AppUpdateAvailable is null);
+        Assert.Null(client.LastStatus?.LastUpdateCheckAt);
+        Assert.Contains(report.Notes, note => note.Contains("app update state", StringComparison.OrdinalIgnoreCase));
     }
 
     private sealed class NoopPluginService : IAgentPluginService
