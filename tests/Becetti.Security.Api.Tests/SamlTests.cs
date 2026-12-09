@@ -113,7 +113,12 @@ public sealed class TestIdentityProvider : IDisposable
     private TestIdentityProvider(string pkcs8Base64, string certificateBase64)
     {
         _key = RSA.Create();
-        _key.ImportPkcs8PrivateKey(Convert.FromBase64String(pkcs8Base64), out _);
+        var keyBytes = Convert.FromBase64String(pkcs8Base64);
+        // The fixture is base64-encoded PEM; WithAnotherKey supplies raw PKCS#8 DER.
+        if (keyBytes.AsSpan().StartsWith("-----BEGIN"u8))
+            _key.ImportFromPem(Encoding.ASCII.GetString(keyBytes));
+        else
+            _key.ImportPkcs8PrivateKey(keyBytes, out _);
         _certificate = new X509Certificate2(Convert.FromBase64String(certificateBase64));
     }
 

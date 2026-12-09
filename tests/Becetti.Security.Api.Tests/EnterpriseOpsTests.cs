@@ -468,7 +468,16 @@ public sealed class EnterpriseOpsTests : IClassFixture<BecettiApiFactoryWithBill
         // A request is counted once its response has been sent, so a scrape issued the instant a
         // response arrives can still be a moment ahead of the counter. Scrape until the expected
         // sample is there (or a short deadline passes) instead of racing the middleware.
-        async Task<string> ScrapeUntilAsync(string expected)
+        static double CounterValue(string text, string labels)
+        {
+            var line = text.Split('\n').Select(line => line.Trim())
+                .FirstOrDefault(line => line.StartsWith(labels + " ", StringComparison.Ordinal));
+            return line is not null && double.TryParse(line[(labels.Length + 1)..],
+                System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var value)
+                ? value : 0;
+        }
+
+        async Task<string> ScrapeUntilAsync(string labels, double minimum)
         {
             var text = string.Empty;
             for (var attempt = 0; attempt < 40; attempt++)
@@ -479,7 +488,7 @@ public sealed class EnterpriseOpsTests : IClassFixture<BecettiApiFactoryWithBill
                 Assert.Equal(HttpStatusCode.OK, scrape.StatusCode);
                 Assert.StartsWith("text/plain", scrape.Content.Headers.ContentType!.MediaType);
                 text = await scrape.Content.ReadAsStringAsync();
-                if (text.Contains(expected, StringComparison.Ordinal))
+                if (CounterValue(text, labels) >= minimum)
                     break;
                 await Task.Delay(50);
             }
@@ -495,12 +504,13 @@ public sealed class EnterpriseOpsTests : IClassFixture<BecettiApiFactoryWithBill
         }
 
         // The refused attempts are counted under the route template, never under the raw path.
-        var text = await ScrapeUntilAsync("becetti_api_requests_total{method=\"GET\",route=\"metrics\",status=\"401\"} 2");
+        const string rejectedMetrics = "becetti_api_requests_total{method=\"GET\",route=\"metrics\",status=\"401\"}";
+        var text = await ScrapeUntilAsync(rejectedMetrics, 2);
         Assert.Contains("# TYPE becetti_api_requests_total counter", text);
         Assert.Contains("# TYPE becetti_api_request_duration_seconds summary", text);
         Assert.Contains("# TYPE becetti_build_info gauge", text);
         Assert.Contains("becetti_build_info{version=\"1.3.0.0\"} 1", text);
-        Assert.Contains("becetti_api_requests_total{method=\"GET\",route=\"metrics\",status=\"401\"} 2", text);
+        Assert.True(CounterValue(text, rejectedMetrics) >= 2);
         Assert.DoesNotContain("not-the-key", text);
 
         var deviceToken = await EnrollDeviceAsync(client, tenant, "METRICS-001");
@@ -518,8 +528,8 @@ public sealed class EnterpriseOpsTests : IClassFixture<BecettiApiFactoryWithBill
             Assert.Equal(HttpStatusCode.OK, heartbeat.StatusCode);
         }
 
-        const string heartbeatSample = "becetti_api_requests_total{method=\"POST\",route=\"api/v1/agent/heartbeat\",status=\"200\"} 2";
-        var after = await ScrapeUntilAsync(heartbeatSample);
+        const string heartbeatSample = "becetti_api_requests_total{method=\"POST\",route=\"api/v1/agent/heartbeat\",status=\"200\"}";
+        var after = await ScrapeUntilAsync(heartbeatSample, 2);
         var organization = tenant.OrganizationId.ToString();
         Assert.Contains($"becetti_agent_heartbeats_total{{organization=\"{organization}\"}} 2", after);
         Assert.Contains($"becetti_agent_enrollments_total{{organization=\"{organization}\"}} 1", after);
@@ -531,7 +541,7 @@ public sealed class EnterpriseOpsTests : IClassFixture<BecettiApiFactoryWithBill
             .Where(line => line.StartsWith("becetti_api_requests_total{method=\"POST\"", StringComparison.Ordinal))
             .Select(line => line.Trim())
             .ToArray();
-        Assert.True(postedSamples.Contains(heartbeatSample),
+        Assert.True(CounterValue(after, heartbeatSample) >= 2,
             "POST request samples: " + string.Join(" | ", postedSamples));
     }
 

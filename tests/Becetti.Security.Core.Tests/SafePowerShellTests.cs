@@ -18,7 +18,7 @@ public sealed class SafePowerShellTests
 
         var output = await SafePowerShell.RunAsync("Write-Output 'BECETTI-OK'", TimeSpan.FromSeconds(30), CancellationToken.None);
 
-        Assert.Equal("BECETTI-OK", output.Trim());
+        Assert.True(output.Trim() == "BECETTI-OK", $"Unexpected output: '{output}'. {await DiagnoseAsync()}");
     }
 
     // The exact class of bug -EncodedCommand eliminates: quotes, braces and
@@ -33,7 +33,7 @@ public sealed class SafePowerShellTests
         var script = "$s = 'a\"b{c}$d'; Write-Output $s";
         var output = await SafePowerShell.RunAsync(script, TimeSpan.FromSeconds(30), CancellationToken.None);
 
-        Assert.Equal("a\"b{c}$d", output.Trim());
+        Assert.True(output.Trim() == "a\"b{c}$d", $"Unexpected output: '{output}'. {await DiagnoseAsync()}");
     }
 
     [Fact]
@@ -71,4 +71,31 @@ public sealed class SafePowerShellTests
         Assert.Equal(string.Empty, await SafePowerShell.RunAsync("   ", TimeSpan.FromSeconds(1), CancellationToken.None));
         Assert.Equal(string.Empty, await SafePowerShell.RunAsync(null!, TimeSpan.FromSeconds(1), CancellationToken.None));
     }
+    private static async Task<string> DiagnoseAsync()
+    {
+        try
+        {
+            using var process = new System.Diagnostics.Process
+            {
+                StartInfo = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "powershell.exe",
+                    Arguments = "-NoProfile -NonInteractive -Command \"Write-Output diagnostic\"",
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                }
+            };
+            process.Start();
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            try { await process.WaitForExitAsync(timeout.Token); }
+            catch (OperationCanceledException) { process.Kill(entireProcessTree: true); return "diagnostic process timed out"; }
+            return $"diagnostic exit={process.ExitCode}; stdout={await stdout}; stderr={await stderr}";
+        }
+        catch (Exception ex) { return $"diagnostic exception: {ex.GetType().Name}: {ex.Message}"; }
+    }
+
 }

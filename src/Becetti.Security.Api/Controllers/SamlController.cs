@@ -25,7 +25,6 @@ public sealed class SamlController : ControllerBase
 
     /// <summary>Service provider metadata to register with the identity provider.</summary>
     [HttpGet("metadata")]
-    [Produces("application/samlmetadata+xml")]
     public IActionResult Metadata()
     {
         var metadata = _saml.Metadata();
