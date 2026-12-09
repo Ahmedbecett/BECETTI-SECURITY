@@ -1118,6 +1118,83 @@ public sealed class ControlPlaneTests : IClassFixture<BecettiApiFactory>
         }
     }
 
+    // ------------------------------- heartbeat status -------------------------------
+
+    [Fact]
+    public async Task Heartbeat_CarriesTheMeasuredStatus_AndTheFleetShowsIt()
+    {
+        using var client = _factory.CreateClient();
+        var tenant = await RegisterAsync(client);
+        var (deviceToken, deviceRecordId) = await EnrollDeviceAsync(client, tenant, "WIN-STATUS-001");
+
+        var lastScan = DateTimeOffset.UtcNow.AddHours(-3);
+        var verified = DateTimeOffset.UtcNow.AddDays(-1);
+        using var beat = await DeviceAsync(client, HttpMethod.Post, "/api/v1/agent/heartbeat", deviceToken, new
+        {
+            deviceName = "WIN-STATUS-001",
+            platform = "Windows 11",
+            appVersion = "1.3.0.0",
+            status = new
+            {
+                securityScore = 82,
+                antivirusEnabled = true,
+                realTimeProtection = true,
+                firewallEnabled = true,
+                bitLockerEnabled = false,
+                isolated = false,
+                lastScanAt = lastScan,
+                lastVerifiedScanAt = verified,
+                packageManagerAvailable = true,
+                outdatedPackages = 3
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, beat.StatusCode);
+        Assert.Equal(0, (await beat.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("openAlerts").GetInt32());
+
+        var fleet = await ReadAsync(client, "/api/v1/fleet", tenant.Token);
+        var device = fleet.EnumerateArray().Single(d => d.GetProperty("deviceRecordId").GetGuid() == deviceRecordId);
+        var status = device.GetProperty("status");
+        Assert.Equal(82, status.GetProperty("securityScore").GetInt32());
+        Assert.True(status.GetProperty("antivirusEnabled").GetBoolean());
+        Assert.True(status.GetProperty("realTimeProtection").GetBoolean());
+        Assert.False(status.GetProperty("bitLockerEnabled").GetBoolean());
+        Assert.Equal(3, status.GetProperty("outdatedPackages").GetInt32());
+        Assert.True(status.GetProperty("lastScanAt").GetDateTimeOffset() > DateTimeOffset.UtcNow.AddHours(-4));
+        Assert.True(status.GetProperty("lastVerifiedScanAt").GetDateTimeOffset() > DateTimeOffset.UtcNow.AddDays(-2));
+        Assert.False(device.GetProperty("updateAvailable").GetBoolean()); // nothing is published yet
+
+        // A newer published release makes the device out of date.
+        var (db, scope) = await OpenDatabaseAsync();
+        using (scope)
+        {
+            db.ReleaseVersions.Add(new ReleaseVersion { Version = "1.4.0.0", Channel = "stable" });
+            await db.SaveChangesAsync();
+        }
+
+        fleet = await ReadAsync(client, "/api/v1/fleet", tenant.Token);
+        device = fleet.EnumerateArray().Single(d => d.GetProperty("deviceRecordId").GetGuid() == deviceRecordId);
+        Assert.True(device.GetProperty("updateAvailable").GetBoolean());
+
+        // An alert the device raised is counted back to it at the next heartbeat.
+        using var upload = await DeviceAsync(client, HttpMethod.Post, "/api/v1/agent/telemetry", deviceToken, new
+        {
+            events = new[] { CriticalEvent("status-alert-1") }
+        });
+        Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
+        using var second = await DeviceAsync(client, HttpMethod.Post, "/api/v1/agent/heartbeat", deviceToken, new { });
+        Assert.Equal(1, (await second.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("openAlerts").GetInt32());
+
+        // A heartbeat without a status clears what was shown: the endpoint reported none.
+        fleet = await ReadAsync(client, "/api/v1/fleet", tenant.Token);
+        device = fleet.EnumerateArray().Single(d => d.GetProperty("deviceRecordId").GetGuid() == deviceRecordId);
+        Assert.Equal(JsonValueKind.Null, device.GetProperty("status").ValueKind);
+
+        // Values outside what a measurement can be are refused.
+        using var invalid = await DeviceAsync(client, HttpMethod.Post, "/api/v1/agent/heartbeat", deviceToken,
+            new { status = new { securityScore = 500 } });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
+
     // ------------------------------- platform endpoints -------------------------------
 
     [Fact]

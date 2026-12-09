@@ -16,7 +16,7 @@ public interface IControlPlaneClient
     AgentSession? Session { get; }
 
     Task<OperationResult<AgentSession>> EnrollAsync(AgentEnrollment enrollment, CancellationToken ct = default);
-    Task<OperationResult<AgentHeartbeatResponse>> HeartbeatAsync(string deviceName, string platform, string appVersion, CancellationToken ct = default);
+    Task<OperationResult<AgentHeartbeatResponse>> HeartbeatAsync(string deviceName, string platform, string appVersion, AgentStatusReport? status = null, CancellationToken ct = default);
     Task<OperationResult<AgentTelemetryBatchResponse>> UploadTelemetryAsync(IReadOnlyList<AgentTelemetryEvent> events, CancellationToken ct = default);
     Task<OperationResult> UploadPostureAsync(AgentPostureReport posture, CancellationToken ct = default);
     Task<OperationResult> UploadInventoryAsync(AgentInventoryReport inventory, CancellationToken ct = default);
@@ -124,8 +124,8 @@ public sealed class ControlPlaneClient : IControlPlaneClient
         }
     }
 
-    public Task<OperationResult<AgentHeartbeatResponse>> HeartbeatAsync(string deviceName, string platform, string appVersion, CancellationToken ct = default) =>
-        SendAsync<AgentHeartbeatResponse>(HttpMethod.Post, "/api/v1/agent/heartbeat", new { deviceName, platform, appVersion }, ct);
+    public Task<OperationResult<AgentHeartbeatResponse>> HeartbeatAsync(string deviceName, string platform, string appVersion, AgentStatusReport? status = null, CancellationToken ct = default) =>
+        SendAsync<AgentHeartbeatResponse>(HttpMethod.Post, "/api/v1/agent/heartbeat", new { deviceName, platform, appVersion, status }, ct);
 
     public Task<OperationResult<AgentTelemetryBatchResponse>> UploadTelemetryAsync(IReadOnlyList<AgentTelemetryEvent> events, CancellationToken ct = default) =>
         SendAsync<AgentTelemetryBatchResponse>(HttpMethod.Post, "/api/v1/agent/telemetry", new { events }, ct);

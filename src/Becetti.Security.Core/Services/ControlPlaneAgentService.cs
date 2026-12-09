@@ -38,6 +38,9 @@ public sealed class ControlPlaneAgentService
     private readonly IAgentInventoryCollector? _inventory;
     private readonly IAgentPluginService? _plugins;
     private readonly AgentBrandingState? _branding;
+    private readonly ISettingsService? _settings;
+
+    private AgentStatusReport? _status;
 
     private int _appliedPolicyVersion = -1;
     private int _heartbeatSeconds = 300;
@@ -53,7 +56,8 @@ public sealed class ControlPlaneAgentService
         IAgentPostureCollector posture,
         IAgentInventoryCollector? inventory = null,
         IAgentPluginService? plugins = null,
-        AgentBrandingState? branding = null)
+        AgentBrandingState? branding = null,
+        ISettingsService? settings = null)
     {
         _client = client;
         _executor = executor;
@@ -63,7 +67,14 @@ public sealed class ControlPlaneAgentService
         _inventory = inventory;
         _plugins = plugins;
         _branding = branding;
+        _settings = settings;
     }
+
+    /// <summary>The endpoint status last sent with a heartbeat (null until something was measured).</summary>
+    public AgentStatusReport? Status => _status;
+
+    /// <summary>Alerts the control plane had open for this device at the last heartbeat.</summary>
+    public int OpenAlerts { get; private set; }
 
     /// <summary>Endpoint events waiting to be uploaded (producers call <see cref="AgentTelemetryQueue.Enqueue"/>).</summary>
     public AgentTelemetryQueue Telemetry => _telemetry;
@@ -79,9 +90,46 @@ public sealed class ControlPlaneAgentService
             return new AgentCycleReport { Notes = new[] { "This endpoint is not enrolled." } };
 
         var appVersion = typeof(ControlPlaneAgentService).Assembly.GetName().Version?.ToString(4) ?? "0.0.0.0";
-        var heartbeat = await _client.HeartbeatAsync(Environment.MachineName, RuntimeInformation.OSDescription, appVersion, ct).ConfigureAwait(false);
+
+        // Measure before the heartbeat, so the status it carries is this cycle's, not the last one's.
+        _cycles++;
+        var postureDue = _uploadPosture && (_cycles - 1) % 12 == 0;
+        var inventoryDue = _inventory is not null && (_cycles - 1) % 24 == 0;
+
+        // A collector that fails must not stop the endpoint from checking in.
+        AgentPostureReport? posture = null;
+        if (postureDue)
+        {
+            try
+            {
+                posture = await _posture.CollectAsync(ct).ConfigureAwait(false);
+                posture.AppVersion ??= appVersion;
+                RememberPosture(posture);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                notes.Add("The security posture could not be measured: " + ex.Message);
+            }
+        }
+
+        AgentInventoryReport? inventory = null;
+        if (inventoryDue)
+        {
+            try
+            {
+                inventory = await _inventory!.CollectAsync(ct).ConfigureAwait(false);
+                RememberInventory(inventory);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                notes.Add("The software inventory could not be read: " + ex.Message);
+            }
+        }
+
+        var heartbeat = await _client.HeartbeatAsync(Environment.MachineName, RuntimeInformation.OSDescription, appVersion, _status, ct).ConfigureAwait(false);
         if (!heartbeat.Success || heartbeat.Value is null)
             return new AgentCycleReport { Notes = new[] { heartbeat.Message } };
+        OpenAlerts = heartbeat.Value.OpenAlerts;
 
         // ---- Central policy ----
         var policyChanges = Array.Empty<string>();
@@ -183,12 +231,9 @@ public sealed class ControlPlaneAgentService
 
         // ---- Posture (first cycle, then every twelfth) ----
         var postureUploaded = false;
-        _cycles++;
-        if (_uploadPosture && (_cycles - 1) % 12 == 0)
+        if (posture is not null)
         {
-            var report = await _posture.CollectAsync(ct).ConfigureAwait(false);
-            report.AppVersion ??= appVersion;
-            var result = await _client.UploadPostureAsync(report, ct).ConfigureAwait(false);
+            var result = await _client.UploadPostureAsync(posture, ct).ConfigureAwait(false);
             postureUploaded = result.Success;
             if (!result.Success)
                 notes.Add("Posture was not accepted: " + result.Message);
@@ -196,10 +241,9 @@ public sealed class ControlPlaneAgentService
 
         // ---- Software inventory (first cycle, then every 24th) ----
         var inventoryUploaded = false;
-        if (_inventory is not null && (_cycles - 1) % 24 == 0)
+        if (inventory is not null)
         {
-            var report = await _inventory.CollectAsync(ct).ConfigureAwait(false);
-            var result = await _client.UploadInventoryAsync(report, ct).ConfigureAwait(false);
+            var result = await _client.UploadInventoryAsync(inventory, ct).ConfigureAwait(false);
             inventoryUploaded = result.Success;
             if (!result.Success)
                 notes.Add("The software inventory was not accepted: " + result.Message);
@@ -242,6 +286,26 @@ public sealed class ControlPlaneAgentService
             PluginsApplied = pluginsApplied,
             Notes = notes
         };
+    }
+
+    private void RememberPosture(AgentPostureReport posture)
+    {
+        _status ??= new AgentStatusReport();
+        _status.SecurityScore = posture.SecurityScore;
+        _status.AntivirusEnabled = posture.AntivirusEnabled;
+        _status.RealTimeProtection = posture.RealTimeProtection;
+        _status.FirewallEnabled = posture.FirewallEnabled;
+        _status.BitLockerEnabled = posture.BitLockerEnabled;
+        _status.Isolated = posture.Isolated;
+        _status.LastScanAt = posture.LastScanUtc;
+        _status.LastVerifiedScanAt = _settings?.Current.LastVerifiedScan;
+    }
+
+    private void RememberInventory(AgentInventoryReport inventory)
+    {
+        _status ??= new AgentStatusReport();
+        _status.PackageManagerAvailable = inventory.PackageManagerAvailable;
+        _status.OutdatedPackages = inventory.PackageManagerAvailable ? inventory.Packages.Count : null;
     }
 
     /// <summary>

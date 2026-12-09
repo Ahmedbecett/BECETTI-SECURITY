@@ -55,6 +55,46 @@ public sealed class AgentHeartbeatRequest
     [MaxLength(128)] public string? DeviceName { get; set; }
     [MaxLength(64)] public string? Platform { get; set; }
     [MaxLength(32)] public string? AppVersion { get; set; }
+
+    /// <summary>What the endpoint measured since the last full posture upload (null when nothing was).</summary>
+    public AgentStatusReportDto? Status { get; set; }
+}
+
+/// <summary>
+/// The compact endpoint status that travels with every heartbeat: security state, last scan and
+/// update state. A null field was not measured. Display only - never used for authorization.
+/// </summary>
+public sealed class AgentStatusReportDto
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    [Range(0, 100)] public int? SecurityScore { get; set; }
+    public bool? AntivirusEnabled { get; set; }
+    public bool? RealTimeProtection { get; set; }
+    public bool? FirewallEnabled { get; set; }
+    public bool? BitLockerEnabled { get; set; }
+    public bool Isolated { get; set; }
+    public DateTimeOffset? LastScanAt { get; set; }
+    public DateTimeOffset? LastVerifiedScanAt { get; set; }
+    public bool? PackageManagerAvailable { get; set; }
+    [Range(0, 100000)] public int? OutdatedPackages { get; set; }
+
+    public string ToJson() => JsonSerializer.Serialize(this, Json);
+
+    /// <summary>Stored JSON is never trusted: a malformed row reads as "no status".</summary>
+    public static AgentStatusReportDto? FromJson(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return null;
+        try
+        {
+            return JsonSerializer.Deserialize<AgentStatusReportDto>(json, Json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 }
 
 public sealed class AgentHeartbeatResponse
@@ -66,6 +106,9 @@ public sealed class AgentHeartbeatResponse
     public int PolicyVersion { get; set; }
 
     public int PendingCommands { get; set; }
+
+    /// <summary>Alerts this device still has open on the control plane (New or Acknowledged).</summary>
+    public int OpenAlerts { get; set; }
 }
 
 // ------------------------------- Agent: telemetry & posture -------------------------------
@@ -494,6 +537,13 @@ public sealed class FleetDeviceResponse
     public PostureResponse? Posture { get; set; }
     public int OpenAlerts { get; set; }
     public List<Guid> Groups { get; set; } = new();
+
+    /// <summary>Status from the device's last heartbeat (null when it reported none).</summary>
+    public AgentStatusReportDto? Status { get; set; }
+    public DateTimeOffset? StatusReportedAt { get; set; }
+
+    /// <summary>True when a newer stable release than the device's app version is published.</summary>
+    public bool UpdateAvailable { get; set; }
 }
 
 public sealed class AlertDetailResponse : AlertResponse

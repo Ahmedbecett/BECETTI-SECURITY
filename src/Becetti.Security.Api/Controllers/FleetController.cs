@@ -62,6 +62,12 @@ public sealed class FleetController : TenantControllerBase
             .Where(p => p.OrganizationId == organizationId)
             .ToDictionaryAsync(p => p.Id, ct);
 
+        var latestRelease = await Db.ReleaseVersions.AsNoTracking()
+            .Where(r => r.Channel == "stable")
+            .OrderByDescending(r => r.PublishedAt)
+            .Select(r => r.Version)
+            .FirstOrDefaultAsync(ct);
+
         var result = devices.Select(device =>
         {
             var groups = groupsByDevice.GetValueOrDefault(device.Id) ?? new List<Guid>();
@@ -84,7 +90,11 @@ public sealed class FleetController : TenantControllerBase
                 EffectivePolicyVersion = effective?.Version ?? 0,
                 Posture = posture is null ? null : TelemetryService.ToResponse(posture),
                 OpenAlerts = alertCounts.GetValueOrDefault(device.Id, 0),
-                Groups = groups
+                Groups = groups,
+                Status = AgentStatusReportDto.FromJson(device.StatusJson),
+                StatusReportedAt = device.StatusReportedAt,
+                UpdateAvailable = latestRelease is not null &&
+                                  UpdatesController.CompareVersions(latestRelease, device.AppVersion) > 0
             };
         }).ToList();
 

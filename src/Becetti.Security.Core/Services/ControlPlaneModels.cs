@@ -47,6 +47,34 @@ public sealed class AgentHeartbeatResponse
     public bool Isolated { get; set; }
     public int PolicyVersion { get; set; }
     public int PendingCommands { get; set; }
+
+    /// <summary>Alerts the control plane still has open for this device (New or Acknowledged).</summary>
+    public int OpenAlerts { get; set; }
+}
+
+/// <summary>
+/// The compact endpoint status that travels with every heartbeat: what the agent measured since
+/// the last full posture upload. A null field was not measured; nothing here is ever assumed.
+/// </summary>
+public sealed class AgentStatusReport
+{
+    // Security state
+    public int? SecurityScore { get; set; }
+    public bool? AntivirusEnabled { get; set; }
+    public bool? RealTimeProtection { get; set; }
+    public bool? FirewallEnabled { get; set; }
+    public bool? BitLockerEnabled { get; set; }
+    public bool Isolated { get; set; }
+
+    /// <summary>When the antivirus product reports its last scan finished.</summary>
+    public DateTimeOffset? LastScanAt { get; set; }
+
+    /// <summary>When this endpoint last completed one of its own verified scans (null until one ran).</summary>
+    public DateTimeOffset? LastVerifiedScanAt { get; set; }
+
+    // Update state
+    public bool? PackageManagerAvailable { get; set; }
+    public int? OutdatedPackages { get; set; }
 }
 
 public sealed class AgentTelemetryEvent

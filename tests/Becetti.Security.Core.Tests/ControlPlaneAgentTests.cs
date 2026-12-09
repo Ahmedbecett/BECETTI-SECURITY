@@ -85,11 +85,12 @@ public sealed class ControlPlaneAgentTests
     private sealed class FakeInventory : IAgentInventoryCollector
     {
         public int Collections { get; private set; }
+        public AgentInventoryReport? Report { get; set; }
 
         public Task<AgentInventoryReport> CollectAsync(CancellationToken ct = default)
         {
             Collections++;
-            return Task.FromResult(new AgentInventoryReport
+            return Task.FromResult(Report ?? new AgentInventoryReport
             {
                 PackageManagerAvailable = true,
                 Packages = new List<AgentInventoryPackage>
@@ -405,13 +406,21 @@ public sealed class ControlPlaneAgentTests
         public Task<OperationResult<AgentSession>> EnrollAsync(AgentEnrollment enrollment, CancellationToken ct = default) =>
             Task.FromResult(OperationResult<AgentSession>.Ok(Session!));
 
-        public Task<OperationResult<AgentHeartbeatResponse>> HeartbeatAsync(string deviceName, string platform, string appVersion, CancellationToken ct = default) =>
-            Task.FromResult(OperationResult<AgentHeartbeatResponse>.Ok(new AgentHeartbeatResponse
+        public AgentStatusReport? LastStatus { get; private set; }
+        public int Heartbeats { get; private set; }
+
+        public Task<OperationResult<AgentHeartbeatResponse>> HeartbeatAsync(string deviceName, string platform, string appVersion, AgentStatusReport? status = null, CancellationToken ct = default)
+        {
+            LastStatus = status;
+            Heartbeats++;
+            return Task.FromResult(OperationResult<AgentHeartbeatResponse>.Ok(new AgentHeartbeatResponse
             {
                 ServerTime = DateTimeOffset.UtcNow,
                 PolicyVersion = HeartbeatPolicyVersion,
-                PendingCommands = Commands.Count
+                PendingCommands = Commands.Count,
+                OpenAlerts = 2
             }));
+        }
 
         public Task<OperationResult<AgentTelemetryBatchResponse>> UploadTelemetryAsync(IReadOnlyList<AgentTelemetryEvent> events, CancellationToken ct = default)
         {
@@ -494,11 +503,12 @@ public sealed class ControlPlaneAgentTests
     private sealed class FakePosture : IAgentPostureCollector
     {
         public int Collections { get; private set; }
+        public AgentPostureReport? Report { get; set; }
 
         public Task<AgentPostureReport> CollectAsync(CancellationToken ct = default)
         {
             Collections++;
-            return Task.FromResult(new AgentPostureReport { SecurityScore = 91, AntivirusEnabled = true });
+            return Task.FromResult(Report ?? new AgentPostureReport { SecurityScore = 91, AntivirusEnabled = true });
         }
     }
 
@@ -968,6 +978,71 @@ public sealed class ControlPlaneAgentTests
 
         await agent.RunCycleAsync();
         Assert.Equal(1, client.BrandingRequests); // not on every cycle
+    }
+
+    [Fact]
+    public async Task AgentCycle_SendsMeasuredStatusWithEveryHeartbeat()
+    {
+        var client = new FakeClient(new AgentSession
+        {
+            BaseUrl = "https://api.example.test",
+            DeviceToken = "bcd_token",
+            CommandKeyId = KeyId,
+            CommandPublicKey = PublicKey
+        });
+        var lastScan = DateTimeOffset.UtcNow.AddHours(-4);
+        var verified = DateTimeOffset.UtcNow.AddDays(-1);
+        var posture = new FakePosture
+        {
+            Report = new AgentPostureReport
+            {
+                SecurityScore = 71,
+                AntivirusEnabled = true,
+                RealTimeProtection = true,
+                FirewallEnabled = false,
+                BitLockerEnabled = true,
+                LastScanUtc = lastScan
+            }
+        };
+        var inventory = new FakeInventory
+        {
+            Report = new AgentInventoryReport
+            {
+                PackageManagerAvailable = true,
+                Packages = new List<AgentInventoryPackage>
+                {
+                    new() { Id = "Mozilla.Firefox", AvailableVersion = "121.0" },
+                    new() { Id = "7zip.7zip" }
+                }
+            }
+        };
+        var settings = new PluginSettings(Path.Combine(Path.GetTempPath(), "becetti-status-" + Guid.NewGuid().ToString("N")));
+        settings.Current.LastVerifiedScan = verified;
+        var agent = new ControlPlaneAgentService(
+            client, new AgentCommandExecutor(new RecordingActions()), new AgentTelemetryQueue(),
+            new AgentPolicyApplier(new FakeSettings()), posture, inventory, null, null, settings);
+
+        await agent.RunCycleAsync();
+
+        var status = client.LastStatus;
+        Assert.NotNull(status);
+        Assert.Equal(71, status!.SecurityScore);
+        Assert.True(status.AntivirusEnabled);
+        Assert.True(status.RealTimeProtection);
+        Assert.False(status.FirewallEnabled);
+        Assert.True(status.BitLockerEnabled);
+        Assert.Equal(lastScan, status.LastScanAt);
+        Assert.Equal(verified, status.LastVerifiedScanAt);
+        Assert.True(status.PackageManagerAvailable);
+        Assert.Equal(2, status.OutdatedPackages);
+        Assert.Equal(2, agent.OpenAlerts); // what the control plane has open for this device
+
+        // The next heartbeat carries the same measured status without measuring again.
+        await agent.RunCycleAsync();
+        Assert.Equal(2, client.Heartbeats);
+        Assert.Equal(1, posture.Collections);
+        Assert.Equal(1, inventory.Collections);
+        Assert.Same(status, client.LastStatus);
     }
 
     private sealed class NoopPluginService : IAgentPluginService

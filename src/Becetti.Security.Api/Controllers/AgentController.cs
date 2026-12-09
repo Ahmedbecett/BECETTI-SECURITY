@@ -173,9 +173,15 @@ public sealed class AgentController : ControllerBase
             device.AppVersion = request.AppVersion.Trim();
         device.LastSeenAt = now;
 
+        // The status is what the endpoint measured; an endpoint that reports none has none.
+        device.StatusJson = request.Status?.ToJson();
+        device.StatusReportedAt = request.Status is null ? null : now;
+
         var policy = await _policies.GetEffectivePolicyAsync(device, ct);
         var pending = await _db.RemoteCommands.CountAsync(
             c => c.DeviceRecordId == device.Id && c.Status == "Pending" && c.ExpiresAt > now, ct);
+        var openAlerts = await _db.Alerts.CountAsync(
+            a => a.DeviceRecordId == device.Id && (a.Status == "New" || a.Status == "Acknowledged"), ct);
 
         await _db.SaveChangesAsync(ct);
         return new AgentHeartbeatResponse
@@ -183,7 +189,8 @@ public sealed class AgentController : ControllerBase
             ServerTime = now,
             Isolated = device.Isolated,
             PolicyVersion = policy?.Version ?? 0,
-            PendingCommands = pending
+            PendingCommands = pending,
+            OpenAlerts = openAlerts
         };
     }
 

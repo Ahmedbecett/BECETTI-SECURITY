@@ -215,6 +215,12 @@ public sealed class Device
     public int? AppliedPolicyVersion { get; set; }
     public DateTimeOffset? AppliedPolicyAt { get; set; }
 
+    /// <summary>Compact status from the last heartbeat (JSON, display only).</summary>
+    [MaxLength(4000)]
+    public string? StatusJson { get; set; }
+
+    public DateTimeOffset? StatusReportedAt { get; set; }
+
     public User User { get; set; } = null!;
     public Organization Organization { get; set; } = null!;
 }
