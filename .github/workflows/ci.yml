@@ -243,7 +243,11 @@ jobs:
           for db in becetti_from_migrations becetti_from_model; do
             pg_dump --schema-only --no-owner --no-privileges -h localhost -U becetti "$db" 2>> /tmp/schema-check.log \
               | grep -v '^--' | grep -v '^[[:space:]]*$' \
-              | awk '/__EFMigrationsHistory/ { skip = 1; next } skip && /^\);/ { skip = 0; next } !skip' \
+              | awk '
+                  /CREATE TABLE .*__EFMigrationsHistory/ { inblock = 1; next }
+                  inblock { if (/^\);/) inblock = 0; next }
+                  /__EFMigrationsHistory/ { next }
+                  { print }' \
               | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/[;,]$//' | sort > "/tmp/$db.norm" || fail "dumping $db"
           done
           if ! diff -u /tmp/becetti_from_migrations.norm /tmp/becetti_from_model.norm > /tmp/schema.diff; then
@@ -258,7 +262,10 @@ jobs:
       # The step above spends its annotation budget on the first lines of the diff; this
       # step continues it so a long diff is not cut off after eight lines. The history
       # table (__EFMigrationsHistory) exists only in the migration database, so the whole
-      # CREATE TABLE block is dropped above, not just the line that names it.
+      # CREATE TABLE block is dropped above, not just the line that names it. The block
+      # state ends at the closing ");" of that table; every later line that merely mentions
+      # the table (its primary key, for example) is dropped on its own, so nothing after it
+      # is swallowed.
       - name: Show the rest of the schema diff
         if: failure()
         run: |
