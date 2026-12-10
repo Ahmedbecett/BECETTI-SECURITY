@@ -31,6 +31,8 @@ class LogHealthEngine(HostEngine):
 
     LOGS = ["/var/log/syslog", "/var/log/messages", "/var/log/auth.log", "/var/log/secure",
             "/var/log/kern.log", "/var/log/dpkg.log"]
+    #: The investigation window the retention policy must cover.
+    RETENTION_TARGET_DAYS = 90
 
     def collect(self, ctx) -> HostReport:
         report = HostReport()
@@ -79,6 +81,44 @@ class LogHealthEngine(HostEngine):
                 evidence={"hours_since_write": age},
                 source_ref={"origin": path, "key": "mtime"}, confidence=55,
             ))
+
+        # ---- rotation gaps and retention, measured from the rotated files ----
+        for base in found:
+            rotated = sorted(base.parent.glob(base.name + ".*"))
+            if len(rotated) < 2:
+                if rotated:
+                    oldest_days = (now - min(p.stat().st_mtime for p in rotated)) / 86400
+                    if oldest_days < self.RETENTION_TARGET_DAYS:
+                        report.findings.append(self.finding(
+                            rule_id="log-retention-short", rule_name="Retention shorter than policy",
+                            severity="low",
+                            title=f"{base.name} keeps {oldest_days:.0f} days of history",
+                            description=(f"The investigation window is {self.RETENTION_TARGET_DAYS} "
+                                         "days; anything older than the last rotation is gone."),
+                            subject=str(base), technique="T1070.002", tactic="defense-evasion",
+                            evidence={"days_kept": round(oldest_days, 1),
+                                      "target_days": self.RETENTION_TARGET_DAYS,
+                                      "rotated_files": len(rotated)},
+                            source_ref={"origin": str(base), "check": "rotation-history"},
+                            confidence=60,
+                        ))
+                continue
+            # A gap means one numbered generation is missing between the newest and oldest.
+            suffixes = {p.name.rsplit(".", 1)[-1] for p in rotated}
+            numbered = sorted(int(s) for s in suffixes if s.isdigit())
+            if numbered and numbered != list(range(1, max(numbered) + 1)):
+                missing = sorted(set(range(1, max(numbered) + 1)) - set(numbered))
+                report.findings.append(self.finding(
+                    rule_id="log-rotation-gap", rule_name="Rotated generation missing",
+                    severity="medium", title=f"{base.name} is missing rotation {missing}",
+                    description=("A numbered generation is absent from the rotation chain, so a "
+                                 "period of records no longer exists. Deletion and aggressive "
+                                 "rotation look the same from here."),
+                    subject=str(base), technique="T1070.002", tactic="defense-evasion",
+                    evidence={"present": numbered, "missing": missing},
+                    source_ref={"origin": str(base.parent), "check": "rotation-chain"},
+                    confidence=65,
+                ))
         report.artifacts = [str(p) for p in found]
         return report
 
@@ -139,6 +179,54 @@ class DiskHealthEngine(HostEngine):
                     evidence={"used_percent": pct, "free_bytes": usage.free},
                     source_ref={"origin": target, "key": "statvfs"}, confidence=90,
                 ))
+        # ---- inode exhaustion (filesystem can be "empty" and still full) ----
+        res = run(["df", "-Pi"], timeout=20)
+        if res["ok"]:
+            for line in res["stdout"].splitlines()[1:]:
+                parts = line.split()
+                if len(parts) < 6:
+                    continue
+                fs, iused, ifree, ipct, mount = parts[0], parts[1], parts[2], parts[3], parts[5]
+                if not ipct.endswith("%"):
+                    continue
+                try:
+                    pct = int(ipct.rstrip("%"))
+                except ValueError:
+                    continue
+                if pct >= 90:
+                    report.findings.append(self.finding(
+                        rule_id="inode-exhaustion", rule_name="Inode table nearly full",
+                        severity="high", title=f"{mount} has {pct}% of inodes used",
+                        description=("A filesystem with no free inodes cannot create files even "
+                                     "with free space. Logging stops silently at this point."),
+                        subject=mount, technique="T1499", tactic="impact",
+                        evidence={"mount": mount, "inodes_used_pct": pct,
+                                  "used": iused, "free": ifree, "device": fs},
+                        source_ref={"origin": "df -Pi", "key": mount}, confidence=90,
+                    ))
+
+        # ---- SMART wear, only where the device exposes it ---------------------
+        if tool("smartctl"):
+            for dev in sorted(Path("/dev").glob("sd*"))[:6]:
+                res = run(["smartctl", "-A", str(dev)], timeout=15)
+                if not res["ok"]:
+                    continue
+                for line in res["stdout"].splitlines():
+                    if "Wearout" in line or "Percentage used" in line or "Wear_Leveling" in line:
+                        numbers = [int(x) for x in re.findall(r"\b(\d{1,3})\b", line)]
+                        if numbers and max(numbers) >= 90:
+                            report.findings.append(self.finding(
+                                rule_id="disk-wear", rule_name="SSD wear near end of life",
+                                severity="medium", title=f"{dev.name} shows {max(numbers)}% wear",
+                                description=("The device is close to its endurance limit, and a "
+                                             "failing disk loses the evidence this console relies on."),
+                                subject=str(dev), technique="T1499", tactic="impact",
+                                evidence={"device": str(dev), "smart_line": line.strip()[:200]},
+                                source_ref={"origin": f"smartctl -A {dev}", "key": "wear"},
+                                confidence=75,
+                            ))
+        else:
+            report.metric("smart_tool", "not_installed")
         report.detail = f"{report.observations} mounted filesystems measured"
         return report
 
@@ -211,6 +299,60 @@ class PackageInventoryEngine(HostEngine):
             r, c = self._windows()
             rows += r
             commands.append(c)
+        # ---- update posture, read from the manager (never performed) --------
+        if tool("apt"):
+            up = run(["apt", "list", "--upgradable"], timeout=120)
+            upgradable = [ln for ln in up["stdout"].splitlines()
+                          if "/" in ln and not ln.startswith("Listing")]
+            held = [ln for ln in upgradable if "[held]" in ln]
+            security = [ln for ln in upgradable if "security" in ln.lower()]
+            report.metric("upgradable", len(upgradable))
+            report.metric("held", len(held))
+            if len(upgradable) - len(held) > 0:
+                report.findings.append(self.finding(
+                    rule_id="update-pending", rule_name="Upgrades available and not applied",
+                    severity="medium" if security else "low",
+                    title=f"{len(upgradable) - len(held)} packages can be upgraded"
+                          + (f" ({len(security)} from a security suite)" if security else ""),
+                    description=("Pending upgrades are the largest predictable exposure on a "
+                                 "server. This engine never installs them; it reports the gap so "
+                                 "the operator can schedule it."),
+                    subject=f"{len(upgradable)} packages", technique="T1200", tactic="initial-access",
+                    evidence={"upgradable": len(upgradable), "security": len(security),
+                              "sample": [ln.split()[0] for ln in upgradable[:8]]},
+                    source_ref={"origin": "apt list --upgradable", "check": "pending"},
+                    confidence=85,
+                ))
+            for line in held[:10]:
+                report.findings.append(self.finding(
+                    rule_id="update-held", rule_name="Package held below the available version",
+                    severity="high", title=f"Held package: {line.split()[0]}",
+                    description=("A package pinned with hold cannot receive security fixes. "
+                                 "Holds are usually deliberate and usually forgotten."),
+                    subject=line.split()[0], technique="T1562.001", tactic="defense-evasion",
+                    evidence={"line": line.strip()[:200]},
+                    source_ref={"origin": "apt list --upgradable", "check": "held"}, confidence=80,
+                ))
+            # Repository freshness: how old is the package index we are reading?
+            lists = Path("/var/lib/apt/lists")
+            if lists.exists():
+                newest = max((p.stat().st_mtime for p in lists.glob("*_Packages*")), default=0)
+                if newest:
+                    age_days = (time.time() - newest) / 86400
+                    report.metric("index_age_days", round(age_days, 1))
+                    if age_days > 30:
+                        report.findings.append(self.finding(
+                            rule_id="update-repo-stale", rule_name="Package index is stale",
+                            severity="medium",
+                            title=f"Package lists were last updated {age_days:.0f} days ago",
+                            description=("An old index hides new advisories: the host looks "
+                                         "patched because it is not being told about updates."),
+                            subject="/var/lib/apt/lists", technique="T1562.001",
+                            tactic="defense-evasion",
+                            evidence={"index_age_days": round(age_days, 1)},
+                            source_ref={"origin": "/var/lib/apt/lists", "key": "mtime"},
+                            confidence=75,
+                        ))
         report.observations = len(rows)
         report.metric("packages", len(rows))
         sources = {}
@@ -304,6 +446,27 @@ class VulnMatchEngine(HostEngine):
                 evidence={"cve": adv["cve"], "affected_version": adv.get("affected_version"),
                           "nvd": adv.get("url"), "advisory": adv.get("advisory_source")},
                 source_ref={"origin": str(feed_path), "key": adv["cve"]}, confidence=45,
+            ))
+        # -- advisory names an affected range that our inventory cannot resolve --
+        # The match above proves the product family is installed. It does not prove
+        # the build. Until the build is resolved the exposure is unverified, and
+        # saying so is more useful than claiming "vulnerable" or "clean".
+        unresolved = [adv for adv in hits if adv.get("affected_version")]
+        if unresolved:
+            report.findings.append(self.finding(
+                rule_id="advisory-build-unknown", rule_name="Advisory build not resolvable",
+                severity="low",
+                title=f"{len(unresolved)} advisories name a build this host cannot confirm",
+                description=("The affected version ranges are published, but the installed "
+                             "product does not expose a build number to compare against. "
+                             "Check the build by hand before closing these CVEs."),
+                subject=", ".join(sorted({adv['product'] for adv in unresolved})[:4]),
+                technique="T1190", tactic="initial-access",
+                evidence={"count": len(unresolved),
+                          "cves": [adv["cve"] for adv in unresolved[:10]],
+                          "sample_versions": [adv.get("affected_version") for adv in unresolved[:5]]},
+                source_ref={"origin": str(feed_path), "check": "version-attribution"},
+                confidence=40,
             ))
         report.observations = len(advisories)
         report.detail = (f"{len(advisories)} advisories × {len(inventory)} installed packages "

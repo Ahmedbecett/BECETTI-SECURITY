@@ -35,6 +35,11 @@ BRUTEFORCE_THRESHOLD = 8
 BRUTEFORCE_WINDOW_MIN = 10
 #: Cap how many individual explicit-credential / service events we surface per sweep.
 MAX_EVENTS_PER_SIGNAL = 5
+#: Password spray: one source failing against many accounts with few tries each.
+SPRAY_ACCOUNT_THRESHOLD = 10
+SPRAY_MAX_FAILURES_PER_ACCOUNT = 3
+#: A successful logon this soon after a burst against the same account.
+BURST_SUCCESS_WINDOW_MIN = 15
 #: Bulk account creation: N new accounts inside WINDOW.
 ACCOUNT_CREATE_THRESHOLD = 3
 ACCOUNT_CREATE_WINDOW_MIN = 30
@@ -177,6 +182,8 @@ def _field(event: Event, *names: str) -> str:
 def _analyse(events: list[Event]) -> list[Finding]:
     findings: list[Finding] = []
     failures: dict[tuple[str, str], list[Event]] = defaultdict(list)
+    successes: dict[str, list[Event]] = defaultdict(list)
+    by_source: dict[str, dict[str, list[Event]]] = defaultdict(lambda: defaultdict(list))
     created: list[Event] = []
 
     for event in events:
@@ -202,6 +209,12 @@ def _analyse(events: list[Event]) -> list[Finding]:
             account = _field(event, "TargetUserName", "SubjectUserName") or "unknown"
             source_ip = _field(event, "IpAddress", "SourceAddress", "WorkstationName")
             failures[(account, source_ip)].append(event)
+            by_source[source_ip or "local"][account].append(event)
+
+        elif eid == "4624":
+            account = _field(event, "TargetUserName", "SubjectUserName") or "unknown"
+            if account.lower() not in ("-", "anonymous logon", "system", "local service", "network service"):
+                successes[account].append(event)
 
         elif eid == "4720":
             created.append(event)
@@ -271,6 +284,63 @@ def _analyse(events: list[Event]) -> list[Finding]:
                 event_ids=[e.id for e in best[:20]], confidence=90,
                 ts=last.ts or utcnow(),
             ))
+
+    # --- password spray: one source, many accounts, few tries each --------------
+    for source, accounts in by_source.items():
+        if source in ("", "local", "-", "127.0.0.1", "::1"):
+            continue
+        targeted = {a: evs for a, evs in accounts.items() if a.lower() not in ("", "unknown", "-")}
+        if len(targeted) >= SPRAY_ACCOUNT_THRESHOLD and \
+                all(len(evs) <= SPRAY_MAX_FAILURES_PER_ACCOUNT for evs in targeted.values()):
+            sample = [e for evs in list(targeted.values())[:5] for e in evs[:1]]
+            findings.append(Finding(
+                engine="eventlog", rule_id="eventlog:bruteforce-spray",
+                rule_name="Password spray from one source",
+                severity="high",
+                title=f"{len(targeted)} accounts failed from {source} with <= "
+                      f"{SPRAY_MAX_FAILURES_PER_ACCOUNT} tries each",
+                description=("One source failed against many distinct accounts, never enough per "
+                             "account to trip a lockout. That is the shape of password spraying, "
+                             "not of a user forgetting a password."),
+                technique_ids=["T1110.003"], tactic="Credential Access",
+                host=sample[0].host if sample else "", subject=f"spray ← {source}",
+                evidence={"source": source, "accounts": len(targeted),
+                          "max_tries": SPRAY_MAX_FAILURES_PER_ACCOUNT,
+                          "sample_accounts": sorted(targeted)[:12]},
+                source_ref={"origin": sample[0].origin, "line": sample[0].line} if sample else {},
+                event_ids=[e.id for e in sample[:10]], confidence=85,
+                ts=(sample[0].ts or utcnow()) if sample else utcnow(),
+            ))
+
+    # --- success immediately after a burst for the same account ----------------
+    for account, events in successes.items():
+        bursts = [evs for (acct, _src), evs in failures.items() if acct == account and evs]
+        if not bursts:
+            continue
+        latest_burst = max((e.ts for evs in bursts for e in evs if e.ts), default=None)
+        if latest_burst is None:
+            continue
+        for event in events:
+            if not event.ts:
+                continue
+            delta_min = (event.ts - latest_burst).total_seconds() / 60
+            if 0 <= delta_min <= BURST_SUCCESS_WINDOW_MIN:
+                findings.append(Finding(
+                    engine="eventlog", rule_id="eventlog:bruteforce-success",
+                    rule_name="Successful logon right after failed-logon burst",
+                    severity="critical",
+                    title=f"'{account}' logged on {delta_min:.0f} min after a failure burst",
+                    description=("The account failed repeatedly and then succeeded inside the "
+                                 "attack window. Treat the credentials as compromised."),
+                    technique_ids=["T1110", "T1078"], tactic="Credential Access",
+                    host=event.host, subject=account,
+                    evidence={"account": account, "minutes_after_burst": round(delta_min, 1),
+                              "window_minutes": BURST_SUCCESS_WINDOW_MIN,
+                              "burst_last": str(latest_burst)},
+                    source_ref={"origin": event.origin, "line": event.line},
+                    event_ids=[event.id], confidence=90, ts=event.ts,
+                ))
+                break
 
     # --- bulk account creation -------------------------------------------------
     if len(created) >= ACCOUNT_CREATE_THRESHOLD:

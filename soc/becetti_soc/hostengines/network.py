@@ -10,6 +10,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ..config import PATHS
 from .base import (PLATFORM, IS_ROOT, HostEngine, HostReport, engine, is_private_ip, read_text,
                    run, tool)
 from ..models import utcnow
@@ -163,10 +164,25 @@ class ArpGuardEngine(HostEngine):
     priority = 52
     est_seconds = 0.2
 
+    #: Virtual interfaces whose MAC/IP pairs legitimately repeat.
+    VIRTUAL = ("docker", "veth", "br-", "virbr", "tun", "tap", "lxc", "lo")
+
+    def _gateway(self) -> tuple[str, str]:
+        """Default gateway IP from /proc/net/route and its MAC from the neigh table."""
+        res = run(["ip", "route", "show", "default"], timeout=8)
+        gw = ""
+        m = re.search(r"default\s+via\s+([0-9.]+)", res["stdout"])
+        if m:
+            gw = m.group(1)
+        return gw, ""
+
     def collect(self, ctx) -> HostReport:
         report = HostReport()
         entries = []
         by_mac: dict[str, list[str]] = {}
+        gw_ip, _ = self._gateway()
+        gw_mac = ""
+        gw_flags = ""
         for line in read_text("/proc/net/arp").splitlines()[1:]:
             parts = line.split()
             if len(parts) < 6:
@@ -174,8 +190,12 @@ class ArpGuardEngine(HostEngine):
             ip, _, flags, mac, _, device = parts[:6]
             if mac == "00:00:00:00:00:00":
                 continue
+            if any(device.startswith(v) for v in self.VIRTUAL):
+                continue
             entries.append({"ip": ip, "mac": mac, "device": device, "flags": flags})
             by_mac.setdefault(mac.lower(), []).append(ip)
+            if ip == gw_ip:
+                gw_mac, gw_flags = mac, flags
         report.observations = len(entries)
         report.metric("neighbours", len(entries))
         report.metric("devices", len({e["device"] for e in entries}))
@@ -191,6 +211,42 @@ class ArpGuardEngine(HostEngine):
                     evidence={"mac": mac, "ips": ips},
                     source_ref={"origin": "/proc/net/arp", "key": "HW address"}, confidence=65,
                 ))
+        # ---- gateway churn: proved against the previous observation ----------
+        import json
+        state_file = PATHS.ensure_state() / "arp-gateway.json"
+        previous = {}
+        if state_file.exists():
+            try:
+                previous = json.loads(state_file.read_text("utf-8"))
+            except (json.JSONDecodeError, OSError):
+                previous = {}
+        if gw_ip and gw_mac:
+            if previous.get(gw_ip) and previous[gw_ip] != gw_mac:
+                report.findings.append(self.finding(
+                    rule_id="gateway-flap", rule_name="Default gateway MAC changed",
+                    severity="high",
+                    title=f"Gateway {gw_ip} changed MAC {previous[gw_ip]} → {gw_mac}",
+                    description=("The hardware address answering for the default gateway changed "
+                                 "between sweeps. Failover routers and MAC randomisation do this; "
+                                 "ARP poisoning also does, and it looks identical from here."),
+                    subject=gw_ip, technique="T1557.002", tactic="collection",
+                    evidence={"gateway": gw_ip, "previous_mac": previous[gw_ip],
+                              "current_mac": gw_mac},
+                    source_ref={"origin": "/proc/net/arp", "key": gw_ip}, confidence=75,
+                ))
+            previous[gw_ip] = gw_mac
+            state_file.write_text(json.dumps(previous, indent=1), encoding="utf-8")
+        elif gw_ip and gw_flags == "0x0":
+            report.findings.append(self.finding(
+                rule_id="gateway-incomplete", rule_name="Gateway entry is incomplete",
+                severity="medium", title=f"Default gateway {gw_ip} has no resolved MAC",
+                description=("The route exists but the neighbour entry is unused/incomplete, so "
+                             "traffic to the gateway is not being answered."),
+                subject=gw_ip, technique="T1557.002", tactic="collection",
+                evidence={"gateway": gw_ip, "flags": gw_flags},
+                source_ref={"origin": "/proc/net/arp", "key": gw_ip}, confidence=70,
+            ))
+        report.metric("gateway", gw_ip or "none")
         if not entries:
             report.state = "degraded"
             report.degraded_reason = "Neighbour table is empty (isolated network namespace)."
@@ -432,14 +488,18 @@ class TlsAuditEngine(HostEngine):
                     evidence={"mode": mode, "owner_uid": st.st_uid, "size": st.st_size},
                     source_ref={"origin": str(key), "key": "st_mode"}, confidence=95,
                 ))
-            if st.st_size < 400:
+            # Per-algorithm minimum size: an ed25519 private key really is ~400 bytes,
+            # an RSA 3072 key is ~2.4 KB. One global threshold would flag valid keys.
+            minimum = 300 if "ed25519" in key.name else 1200 if "ecdsa" in key.name else 1600
+            if st.st_size < minimum:
                 report.findings.append(self.finding(
                     rule_id="tiny-key", rule_name="Suspiciously small host key",
-                    severity="medium", title=f"{key.name} is only {st.st_size} bytes",
-                    description="Real key material is larger; a truncated or placeholder key is suspicious.",
+                    severity="medium",
+                    title=f"{key.name} is {st.st_size} bytes (expected >= {minimum})",
+                    description="A truncated or placeholder key cannot be the real one.",
                     subject=str(key), technique="T1552.004", tactic="credential-access",
-                    evidence={"size": st.st_size},
-                    source_ref={"origin": str(key), "key": "size"}, confidence=50,
+                    evidence={"size": st.st_size, "expected_min": minimum},
+                    source_ref={"origin": str(key), "key": "size"}, confidence=60,
                 ))
         # Certificate expiry, using the real openssl parser.
         cert_dir = Path("/etc/ssl/certs")
@@ -470,6 +530,24 @@ class TlsAuditEngine(HostEngine):
                 evidence={"days_remaining": days},
                 source_ref={"origin": path, "check": "openssl x509 -enddate"}, confidence=90,
             ))
+        # ---- trust store: a CA the distribution did not ship ------------------
+        bundle = Path("/etc/ssl/certs/ca-certificates.crt")
+        local_dir = Path("/usr/local/share/ca-certificates")
+        if local_dir.is_dir():
+            for extra in sorted(p for p in local_dir.rglob("*") if p.is_file()):
+                checked += 1
+                report.findings.append(self.finding(
+                    rule_id="root-injected", rule_name="Locally installed root CA",
+                    severity="high" if not bundle.exists() else "medium",
+                    title=f"Custom root CA present: {extra.name}",
+                    description=("A certificate in the local trust store is not part of the "
+                                 "distribution bundle. Legitimate for an internal PKI, and the "
+                                 "standard way to intercept TLS. Verify who added it."),
+                    subject=str(extra), technique="T1553.004", tactic="defense-evasion",
+                    evidence={"path": str(extra), "size": extra.stat().st_size,
+                              "vendor_bundle_present": bundle.exists()},
+                    source_ref={"origin": str(local_dir), "key": extra.name}, confidence=70,
+                ))
         report.observations = checked
         report.metric("artefacts", checked)
         report.metric("expiring", len(expiring))

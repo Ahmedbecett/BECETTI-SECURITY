@@ -18,7 +18,8 @@ Invariants
     * every ``host`` row with an engine id resolves to a registered engine
     * no ``planned`` row claims an engine id (planned engines cannot fire)
     * a row whose engine is ``not_installed``/``error`` reported zero findings
-    * rows flagged ``reconstructed`` are exactly the ones from the missing brief range
+    * rows flagged ``reconstructed`` are exactly the ones from the missing brief range,
+      and each of those rows has an authored spec entry (see ``becetti_soc.spec``)
 """
 
 from __future__ import annotations
@@ -62,11 +63,21 @@ def audit(failures: list[str]) -> None:
         if item.status == catalog.STATUS_HOST and item.engine_id in CORE:
             if REGISTRY.get(item.engine_id) is None:
                 failures.append(f"{item.id}: core engine {item.engine_id} missing")
-    # Reconstruction flags must match the truncated range of the brief.
+    # Provenance flags must match the truncated range of the brief, and every such
+    # row must carry a real authored spec (no placeholder rows left).
+    from becetti_soc import spec
     for item in catalog.ITEMS:
         expected = 36 <= item.number <= 75
         if item.reconstructed != expected:
             failures.append(f"{item.id}: reconstructed flag is {item.reconstructed}, expected {expected}")
+        if expected:
+            entry = spec.get(item.number)
+            if entry is None:
+                failures.append(f"{item.id}: no authored spec for this row")
+            elif len(entry.get("detections", [])) < 1:
+                failures.append(f"{item.id}: authored spec has no detection rules")
+    for problem in spec.validate():
+        failures.append(f"spec: {problem}")
 
 
 def runtime_states(no_sweep: bool) -> None:
@@ -164,10 +175,13 @@ def main() -> int:
             )
         lines += [
             "",
-            "† Items 36-72 of the delivered specification were truncated in the brief (the text",
-            "  jumps from item 35 to item 73). Categories 4 and 5 are therefore a documented",
-            "  reconstruction that preserves the 15-per-category layout; they are labelled",
-            "  `reconstructed` in the console and in `/api/catalog`.",
+            "† Items 36-75 were truncated in the delivered brief (the text jumps from item 35",
+            "  to item 73). Those 40 rows now carry an **authored** specification — purpose in",
+            "  English and Arabic, real data sources, detection rule ids with severity,",
+            "  acceptance tests and stated limits — written in `becetti_soc/spec` and rendered",
+            "  to `ENGINE-SPEC.md`. The `†` is provenance, not a placeholder: it marks text that",
+            "  was written here rather than quoted from the brief. `scripts/gen_spec.py --check`",
+            "  fails if the spec quotes a rule id that the named engine does not implement.",
             "",
             "`not_installed` rows state the platform or tooling they need and produce **zero**",
             "findings. `planned` rows have no engine at all, by design.",

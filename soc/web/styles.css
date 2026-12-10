@@ -730,3 +730,20 @@ table.mtx .deps { color: var(--c-muted); font: 11px var(--mono); }
 .contract .sev-bars { display: grid; gap: 6px; }
 .contract .sev-bars .r { display: grid; grid-template-columns: 74px 1fr 40px; gap: 10px; align-items: center; }
 .contract .sev-bars .b { height: 8px; border-radius: 4px; }
+
+/* ---- authored specification panel (items 36-75) ------------------------- */
+.contract .spec-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 4px;
+}
+@media (max-width: 1100px) { .contract .spec-grid { grid-template-columns: 1fr; } }
+.contract .spec-grid h4 {
+  margin: 16px 0 6px; font-size: 11px; letter-spacing: .09em; text-transform: uppercase;
+  color: var(--c-accent);
+}
+.contract .spec-grid h4:first-child { margin-top: 0; }
+.contract .spec-grid p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.6; color: var(--c-text); }
+.contract .spec-list { margin: 0; padding-inline-start: 18px; font-size: 12.5px; line-height: 1.65; }
+.contract .spec-list li { margin-bottom: 3px; color: var(--c-text); }
+.contract .spec-list li::marker { color: var(--c-muted); }
+.contract .spec-grid .mtx-wrap { max-height: 280px; overflow: auto; margin-bottom: 4px; }
+.contract .spec-grid table.mtx td { vertical-align: top; }

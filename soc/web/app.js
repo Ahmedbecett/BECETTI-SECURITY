@@ -36,7 +36,11 @@
       contract_coverage: "Contract coverage", host_coverage: "Host-engine coverage",
       status_col: "Status", class_col: "Engine class", category_col: "Category", deps_col: "Dependencies",
       findings_col: "Findings", runtime_col: "Runtime", run_now: "Run this engine now", back: "Back to matrix",
-      spec_note: "Item", not_specified: "reconstructed — items 36-72 were missing from the brief",
+      spec_note: "Item", not_specified: "authored here — items 36-75 were missing from the brief",
+      spec: "Specification", spec_purpose: "Purpose", spec_inputs: "Real data sources",
+      spec_detections: "Detection rules", spec_acceptance: "Acceptance tests", spec_limits: "Stated limits",
+      spec_source: "Provenance", spec_authored: "authored in becetti_soc/spec (the brief had no text for this row)",
+      no_spec: "This row predates the authored specification; its body comes from the delivered brief.",
       run_result: "Live execution result", install_hint: "Install hint", no_runtime: "No runtime — this row is not executed by the SOC host.",
     },
     ar: {
@@ -67,7 +71,11 @@
       contract_coverage: "تغطية العقد", host_coverage: "تغطية محركات المضيف",
       status_col: "الحالة", class_col: "صنف المحرك", category_col: "الفئة", deps_col: "المتطلبات",
       findings_col: "الاكتشافات", runtime_col: "التنفيذ", run_now: "تشغيل هذا المحرك الآن", back: "رجوع للمصفوفة",
-      spec_note: "البند", not_specified: "معاد بناؤه — البنود ٣٦-٧٢ كانت ناقصة في الموجز",
+      spec_note: "البند", not_specified: "مكتوب هنا — البنود ٣٦-٧٥ كانت ناقصة في الموجز",
+      spec: "المواصفة", spec_purpose: "الغرض", spec_inputs: "مصادر البيانات الحقيقية",
+      spec_detections: "قواعد الكشف", spec_acceptance: "اختبارات القبول", spec_limits: "الحدود المعلنة",
+      spec_source: "المصدر", spec_authored: "مكتوبة في becetti_soc/spec — الموجز لم يحتوِ نصًا لهذا البند",
+      no_spec: "هذا البند أقدم من المواصفة المكتوبة؛ نصه مأخوذ من الموجز المسلم.",
       run_result: "نتيجة التنفيذ الحية", install_hint: "خطوات التثبيت", no_runtime: "لا يوجد تنفيذ — هذا البند لا يشغّله مضيف SOC.",
     },
   };
@@ -1299,6 +1307,45 @@
     $$("tr[data-item]").forEach((tr) => { tr.onclick = () => navigate(`contract/${tr.dataset.item}`); });
   }
 
+  function specPanel(row) {
+    const s = row.spec;
+    if (!s) return `<div class="panel"><div class="panel-h"><h3>${t("spec")}</h3></div>
+      <div class="panel-b"><div class="hintline">${esc(t("no_spec"))}</div></div></div>`;
+    const ar = state.lang === "ar";
+    const list = (arr) => arr.map((x) => `<li>${esc(x)}</li>`).join("");
+    return `<div class="panel">
+      <div class="panel-h"><h3>${t("spec")}</h3><div class="sp"></div>
+        <span class="tag">${esc(s.platform)}</span>
+        <span class="small" style="color:var(--c-muted)">${esc(t("spec_source"))}: ${esc(s.source || "authored")}</span></div>
+      <div class="panel-b">
+        <div class="hintline">${esc(t("spec_authored"))}</div>
+        <div style="height:12px"></div>
+        <div class="spec-grid">
+          <div>
+            <h4>${t("spec_purpose")}</h4>
+            <p>${esc(ar && s.purpose_ar ? s.purpose_ar : s.purpose)}</p>
+            ${s.purpose_ar && !ar ? `<p class="mono2" style="color:var(--c-muted)">${esc(s.purpose_ar)}</p>` : ""}
+            <h4>${t("spec_inputs")}</h4>
+            <ul class="spec-list">${list(s.inputs)}</ul>
+            <h4>${t("spec_limits")}</h4>
+            <ul class="spec-list">${list(s.limits)}</ul>
+          </div>
+          <div>
+            <h4>${t("spec_detections")}</h4>
+            <div class="mtx-wrap"><table class="mtx"><thead><tr>
+              <th>${t("rule")}</th><th>${t("severity")}</th><th>${t("spec_detections")}</th></tr></thead>
+              <tbody>${s.detections.map((d) => `<tr>
+                <td class="mono2">${esc(d.rule_id)}</td>
+                <td><span class="sevdot ${esc(d.severity)}"><i></i>${esc(d.severity)}</span></td>
+                <td>${esc(d.condition)}</td></tr>`).join("")}</tbody></table></div>
+            <h4>${t("spec_acceptance")}</h4>
+            <ul class="spec-list">${list(s.acceptance)}</ul>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
   function renderContractItem(itemId) {
     const view = $("#view");
     const data = state.catalog;
@@ -1341,6 +1388,8 @@
               </div>` : `<div class="hintline">${esc(t("no_runtime"))}</div>`}
           </div>
         </div>
+
+        ${specPanel(row)}
 
         <div class="panel">
           <div class="panel-h"><h3>${t("findings_col")}</h3><div class="sp"></div>

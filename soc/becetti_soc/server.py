@@ -40,6 +40,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .config import PATHS, SETTINGS
 from . import catalog
+from .spec import SPEC
 from .engines import REGISTRY
 from .models import Finding, iso, utcnow
 from .orchestrator import ORCHESTRATOR
@@ -53,6 +54,21 @@ STATIC_TYPES = {
     ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2",
     ".ico": "image/x-icon",
 }
+
+
+def _spec_payload(number: int) -> dict | None:
+    """The authored specification for one row, or None when the brief supplied it."""
+    entry = SPEC.get(number)
+    if entry is None:
+        return None
+    return {
+        **entry,
+        "source": "authored",
+        "detections": [
+            {"rule_id": rid, "severity": sev, "condition": cond}
+            for rid, sev, cond in entry.get("detections", [])
+        ],
+    }
 
 
 class SocHandler(BaseHTTPRequestHandler):
@@ -494,6 +510,7 @@ class SocHandler(BaseHTTPRequestHandler):
                 "command": result.command, "error": result.error,
                 "finished_at": iso(result.finished_at),
             }
+            row["spec"] = _spec_payload(item.number)
             row["findings"] = per_engine.get(item.engine_id, 0) if item.engine_id else 0
             row["by_severity"] = dict(sev_by_engine.get(item.engine_id, {})) if item.engine_id else {}
             # Effective status: the contract status, narrowed by what the host proved.
@@ -514,6 +531,11 @@ class SocHandler(BaseHTTPRequestHandler):
             100 * summary["executed"] / max(1, summary["total"]), 1)
         summary["host_coverage"] = round(
             100 * summary["executed"] / max(1, summary["host"]), 1)
+        summary["authored_spec"] = {
+            "items": len(SPEC),
+            "range": [min(SPEC), max(SPEC)],
+            "detections": sum(len(v.get("detections", [])) for v in SPEC.values()),
+        }
         return {
             "summary": summary,
             "categories": catalog.CATEGORIES,
@@ -529,6 +551,7 @@ class SocHandler(BaseHTTPRequestHandler):
         for row in payload["items"]:
             if row["id"] == item_id:
                 row["sibling_engines"] = [i.id for i in catalog.BY_ENGINE.get(item.engine_id, [])]
+                row["spec"] = _spec_payload(item.number)
                 result = next((r for r in STORE.engine_list() if r.engine_id == item.engine_id), None)
                 row["probe"] = result.to_dict() if result else None
                 return row

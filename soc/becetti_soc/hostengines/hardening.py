@@ -154,6 +154,7 @@ class SuidAuditEngine(HostEngine):
     def collect(self, ctx) -> HostReport:
         report = HostReport()
         suid, sgid = [], []
+        seen_inodes: set[tuple[int, int]] = set()
         for root in self.ROOTS:
             base = Path(root)
             if not base.exists():
@@ -167,6 +168,11 @@ class SuidAuditEngine(HostEngine):
                             continue
                         if not stat.S_ISREG(st.st_mode):
                             continue
+                        # usrmerge makes /bin and /usr/bin the same file: dedupe by inode.
+                        key = (st.st_dev, st.st_ino)
+                        if key in seen_inodes:
+                            continue
+                        seen_inodes.add(key)
                         if st.st_mode & stat.S_ISUID:
                             suid.append((str(entry), oct(stat.S_IMODE(st.st_mode)), st.st_uid))
                         elif st.st_mode & stat.S_ISGID:
@@ -200,6 +206,30 @@ class SuidAuditEngine(HostEngine):
                 evidence={"mode": mode, "owner_uid": uid},
                 source_ref={"origin": path, "key": "st_uid"}, confidence=55,
             ))
+        # ---- sudoers: the other half of the escalation surface ---------------
+        sudoers = [Path("/etc/sudoers")]
+        if Path("/etc/sudoers.d").is_dir():
+            sudoers += sorted(p for p in Path("/etc/sudoers.d").iterdir() if p.is_file())
+        for path in sudoers:
+            if not path.is_file():
+                continue
+            report.observations += 1
+            for lineno, line in enumerate(read_text(path).splitlines(), start=1):
+                stripped = line.strip()
+                if not stripped or stripped.startswith("#"):
+                    continue
+                if re.search(r"NOPASSWD\s*:\s*ALL", stripped):
+                    report.findings.append(self.finding(
+                        rule_id="sudo-nopasswd", rule_name="Passwordless root via sudo",
+                        severity="high", title="sudoers grants NOPASSWD: ALL",
+                        description=("Any process running as that user becomes root without a "
+                                     "password. It is the shortest escalation path on the host."),
+                        subject=str(path), technique="T1548.003",
+                        tactic="privilege-escalation",
+                        evidence={"line": lineno, "rule": stripped[:200]},
+                        source_ref={"origin": str(path), "line": lineno}, confidence=85,
+                    ))
+        report.metric("sudoers_files", len(sudoers))
         report.artifacts = [p for p, _, _ in suid[:10]]
         return report
 

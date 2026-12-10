@@ -94,18 +94,24 @@ in the catalogue, and every row carries the status the host can actually prove:
 
 | Status | Rows | Meaning |
 | :-- | --: | :-- |
-| `ok` / `degraded` / `not_installed` | **64** | a real engine executes in this repository (`soc/becetti_soc/hostengines`, 45 engines + the 8 telemetry engines) |
+| `ok` / `degraded` / `not_installed` | **65** | a real engine executes in this repository (`soc/becetti_soc/hostengines`, 47 engines + the 8 telemetry engines) |
 | `in-app` | **34** | implemented in the WinUI app (`src/Becetti.Security.Core/Services`), not run by the SOC host |
-| `planned` | **48** | no engine exists yet; such a row can never produce a finding |
+| `planned` | **47** | no engine exists yet; such a row can never produce a finding |
 
-94.1 % of the host-engine rows executed during the sweep that generated
+94.2 % of the host-engine rows executed during the sweep that generated
 [`soc/CATALOG.md`](soc/CATALOG.md); the 4 that did not are Defender (no Windows),
 ClamAV (not installed), WFP filters (Windows-only) and the host firewall audit (no
 nft/iptables on the box) — each reports its install hint instead of a verdict.
-The brief jumped from item 35 straight to item 73, so items 36-72 were never
-specified; categories 4 and 5 are a documented reconstruction (items 36-75) that
-preserves the 15-per-category layout, and all 40 of those rows are flagged
-`reconstructed` in the console, in `CATALOG.md` and in the API. Nothing in the
+The brief jumped from item 35 straight to item 73, so items 36-75 were never
+specified. Those 40 rows now carry a **written specification** —
+[`soc/ENGINE-SPEC.md`](soc/ENGINE-SPEC.md), authored in `soc/becetti_soc/spec`:
+purpose in English and Arabic, the real data source each engine reads, the
+detection rule ids with severity, the acceptance tests, and the limits the engine
+admits to. The `reconstructed` flag on those rows is now provenance, not a
+placeholder, and `soc/scripts/gen_spec.py` fails the build if the text quotes a
+rule id that the named engine does not implement. Item 37 (driver/module
+integrity) is no longer prose: it runs as `kernel_integrity` and reads
+`/proc/sys/kernel/tainted` and `/sys/module/*/taint`. Nothing in the
 matrix is hand-written: `soc/scripts/catalog_audit.py` regenerates it and fails
 the build when an invariant breaks (a planned row claiming an engine, a blocked
 engine that produced findings, a mismatch between the 150 rows and the registry).

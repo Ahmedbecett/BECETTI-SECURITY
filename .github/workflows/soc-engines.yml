@@ -63,6 +63,9 @@ jobs:
           assert not report["deferred"], report["deferred"]
           PY
 
+      - name: Authored specification (items 36-75) is backed by the code
+        run: python soc/scripts/gen_spec.py --check
+
       - name: Contract audit (150 rows, every invariant)
         shell: bash
         run: |
@@ -78,6 +81,9 @@ jobs:
           executed = sum(1 for i in items if i["effective"] in ("ok", "degraded"))
           print(f"executed {executed}/{summary['host']} host rows")
           assert executed >= 30, executed
+          # the 40 authored rows must be present and complete in the audit too
+          authored = [i for i in items if 36 <= i["number"] <= 75]
+          assert len(authored) == 40 and all(i["reconstructed"] for i in authored), authored[:3]
           blocked = [i for i in items if i["effective"] == "not_installed"]
           assert all(i["findings"] == 0 for i in blocked), blocked
           assert all(i["install_hint"] or i["detail"] for i in blocked), blocked
@@ -104,5 +110,7 @@ jobs:
           echo "-- 150-engine contract API"
           curl -sf http://127.0.0.1:8787/api/catalog | python3 -c \
             "import json,sys; d=json.load(sys.stdin); s=d['summary']; print(s['total'], s['host'], s['in_app'], s['planned'], s['executed']); assert len(d['items'])==150"
+          curl -sf http://127.0.0.1:8787/api/catalog/e037 | python3 -c \
+            "import json,sys; d=json.load(sys.stdin); s=d['spec']; assert s and s['purpose_ar'] and len(s['detections'])>=2; print('e037 spec:', s['detections'][0]['rule_id'], d['engine_id'])" 
           curl -sf -X POST http://127.0.0.1:8787/api/catalog/e001/run | head -c 300; echo
           kill $SERVER

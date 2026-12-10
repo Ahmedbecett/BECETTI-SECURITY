@@ -55,6 +55,23 @@ class ScoreEngine(HostEngine):
         report.metric("open_findings", len(findings))
         report.detail = (f"posture {posture.score}/100 ({posture.grade}), risk {risk.score}/100 "
                          f"({risk.level}) over {len(engines)} engines and {len(findings)} findings")
+        # A weighted factor with no measurement is a missing driver, not a zero: the
+        # grade is low because nobody looked, and that reason must be visible.
+        blind = [f for f in posture.factors
+                 if f.get("state") in ("not_installed", "pending") and f.get("weight", 0) > 0]
+        if blind:
+            report.findings.append(self.finding(
+                rule_id="score-driver-missing", rule_name="Posture driver has no measurement",
+                severity="medium",
+                title=f"{len(blind)} weighted posture driver(s) were never measured",
+                description=("These factors carry weight in the score but no engine produced a "
+                             "value, so the grade rests on absence rather than evidence."),
+                subject=", ".join(str(f.get("name") or f.get("engine")) for f in blind[:5]),
+                technique="T1562", tactic="defense-evasion",
+                evidence={"drivers": [{k: f.get(k) for k in ("name", "engine", "state", "weight")}
+                                      for f in blind[:10]]},
+                source_ref={"origin": "scoring.assess_posture", "key": "factors"}, confidence=90,
+            ))
         if posture.score < 62:
             failing = [f for f in posture.factors if f["state"] in ("not_installed", "error", "pending")]
             report.findings.append(self.finding(

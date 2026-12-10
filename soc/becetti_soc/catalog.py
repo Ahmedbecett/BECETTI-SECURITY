@@ -16,11 +16,14 @@ Two statuses are runtime *outcomes* layered on ``host`` rows and are reported by
 the engine itself rather than being stored here: ``not_installed`` (tooling or
 platform missing, with an install hint) and ``degraded``.
 
-Item numbers 36-72 of the delivered specification were truncated in the brief
-(the text jumped from item 35 to item 73).  Categories 4 and 5 below are a
-documented reconstruction that keeps the 15-per-category layout of the other
-eight categories; those rows carry ``reconstructed=True`` so the console can
-label them instead of pretending they were specified.
+Item numbers 36-75 of the delivered specification were truncated in the brief
+(the text jumped from item 35 to item 73).  Those 40 rows now carry an *authored*
+specification in ``becetti_soc.spec``: purpose (EN + AR), real data sources, the
+detection rules with severity, acceptance tests and the limits each engine
+admits to.  ``reconstructed=True`` is kept on them as the provenance flag — it
+means "the body of this row was written here, not quoted from the brief" — and
+the text is no longer a placeholder.  ``scripts/gen_spec.py`` checks that every
+rule id the spec quotes really exists in the engine that claims it.
 """
 
 from __future__ import annotations
@@ -162,8 +165,9 @@ def _items() -> list[CatalogItem]:
         ("/etc/pam.d",), STATUS_HOST, "pam_policy", "", "pwquality/cracklib enforcement.", "high")
     add(3, "WindowsHardeningEngine", "Windows hardening", "تقوية ويندوز",
         ("secedit", "registry"), STATUS_APP, "", "WindowsHardeningService", "", "high", True)
-    add(3, "DriverIntegrityEngine", "Driver integrity", "سلامة التعريفات",
-        ("sigcheck", "WinVerifyTrust"), STATUS_PLANNED, "", "", "Needs signature verification APIs; use Sysmon image-load events instead.", "high", True)
+    add(3, "DriverIntegrityEngine", "Driver / kernel-module integrity", "سلامة التعريفات",
+        ("/proc/sys/kernel/tainted", "/proc/modules", "/sys/module/*/taint", "Sysmon 6/7"),
+        STATUS_HOST, "kernel_integrity", "", "Linux taint bits; Windows path uses Sysmon image-load events.", "high", True)
     add(3, "SysmonSensorEngine", "Sysmon behavioural sensor", "مستشعر Sysmon",
         ("Sysmon",), STATUS_HOST, "sysmon", "", "", "critical", True)
     add(3, "EventLogEngine", "Windows Event Log", "سجل أحداث ويندوز",
@@ -181,7 +185,7 @@ def _items() -> list[CatalogItem]:
     add(3, "AppLockEngine", "Application lock", "قفل التطبيقات",
         ("Win32 hooks",), STATUS_APP, "", "AppLockService", "", "medium", True)
 
-    # ---- 4 · Identity & Access (reconstructed) ----------------------------
+    # ---- 4 · Identity & Access (authored, see becetti_soc/spec) -----------
     add(4, "AccountAuditEngine", "Account & sudo audit", "تدقيق الحسابات",
         ("/etc/passwd", "/etc/sudoers"), STATUS_HOST, "account_audit", "", "", "high", True)
     add(4, "PasswordBreachEngine", "Password breach check", "فحص تسريب الكلمات",
@@ -213,7 +217,7 @@ def _items() -> list[CatalogItem]:
     add(4, "EmailForensicsEngine", "Email forensics", "تحليل البريد",
         (".eml", "SPF/DKIM"), STATUS_APP, "", "EmailForensicsService", "", "high", True)
 
-    # ---- 5 · Data Protection & Resilience (reconstructed) ----------------
+    # ---- 5 · Data Protection & Resilience (authored, see becetti_soc/spec) ---
     add(5, "BackupAdvisorEngine", "Backup advisor", "مستشار النسخ الاحتياطي",
         ("VSS",), STATUS_APP, "", "BackupAdvisorService", "", "high", True)
     add(5, "PrivacyCleanerEngine", "Privacy cleaner", "منظّف الخصوصية",
