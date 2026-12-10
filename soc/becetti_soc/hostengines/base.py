@@ -233,6 +233,10 @@ class HostEngine(Engine):
     catalog_numbers: tuple[int, ...] = ()
     est_seconds: float = 0.4
     priority: int = 60                      # lower runs first
+    #: Engines that read the *result* of a sweep (posture, gaps, reports, case
+    #: hygiene) must run after the findings have been stored, otherwise they would
+    #: measure the previous sweep.  The orchestrator runs them in a second phase.
+    post_sweep: bool = False
     install_hint = ""
 
     # ------------------------------------------------------------------ probe

@@ -64,7 +64,7 @@ def audit(failures: list[str]) -> None:
                 failures.append(f"{item.id}: core engine {item.engine_id} missing")
     # Reconstruction flags must match the truncated range of the brief.
     for item in catalog.ITEMS:
-        expected = 36 <= item.number <= 72
+        expected = 36 <= item.number <= 75
         if item.reconstructed != expected:
             failures.append(f"{item.id}: reconstructed flag is {item.reconstructed}, expected {expected}")
 

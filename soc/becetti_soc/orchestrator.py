@@ -167,6 +167,8 @@ class Orchestrator:
             budget = float(os.environ.get("BECETTI_SOC_HOST_BUDGET", "60"))
             host_started = 0.0
             for engine in REGISTRY.all():
+                if getattr(engine, "post_sweep", False):
+                    continue                       # executed in phase 2 (after the upsert)
                 if engine.engine_id not in core_ids:
                     if host_started == 0.0:
                         host_started = time.time()
@@ -190,6 +192,18 @@ class Orchestrator:
                     report.errors.append(f"{result.engine_name}: {result.error[:300]}")
 
             fresh = STORE.upsert_findings(all_findings)
+
+            # Phase 2: engines that measure the outcome of the sweep now see it.
+            for engine in REGISTRY.all():
+                if not getattr(engine, "post_sweep", False):
+                    continue
+                result, findings = engine.safe_run(ctx)
+                report.engines.append(result.to_dict())
+                all_findings.extend(findings)
+                if result.error:
+                    report.errors.append(f"{result.engine_name}: {result.error[:300]}")
+            if any(getattr(e, "post_sweep", False) for e in REGISTRY.all()):
+                STORE.upsert_findings(all_findings)
             report.findings = len(all_findings)
             report.new_findings = len(fresh)
             report.finished_at = utcnow()

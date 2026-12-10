@@ -102,8 +102,10 @@ in the catalogue, and every row carries the status the host can actually prove:
 [`soc/CATALOG.md`](soc/CATALOG.md); the 4 that did not are Defender (no Windows),
 ClamAV (not installed), WFP filters (Windows-only) and the host firewall audit (no
 nft/iptables on the box) — each reports its install hint instead of a verdict.
-Items 36-72 of the brief were truncated (the text jumps 35 → 73); the 40 affected
-rows are flagged `reconstructed` in the console and in the API. Nothing in the
+The brief jumped from item 35 straight to item 73, so items 36-72 were never
+specified; categories 4 and 5 are a documented reconstruction (items 36-75) that
+preserves the 15-per-category layout, and all 40 of those rows are flagged
+`reconstructed` in the console, in `CATALOG.md` and in the API. Nothing in the
 matrix is hand-written: `soc/scripts/catalog_audit.py` regenerates it and fails
 the build when an invariant breaks (a planned row claiming an engine, a blocked
 engine that produced findings, a mismatch between the 150 rows and the registry).

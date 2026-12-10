@@ -33,6 +33,7 @@ class ScoreEngine(HostEngine):
     catalog_numbers = (74,)
     priority = 92
     est_seconds = 0.1
+    post_sweep = True
 
     def collect(self, ctx) -> HostReport:
         from ..scoring import assess_posture, assess_risk
@@ -79,6 +80,7 @@ class ReportEngine(HostEngine):
     catalog_numbers = (75,)
     priority = 94
     est_seconds = 1.0
+    post_sweep = True
 
     def collect(self, ctx) -> HostReport:
         from ..reporting import build_csv, build_html_report
@@ -129,6 +131,7 @@ class DetectionGapEngine(HostEngine):
     catalog_numbers = (135,)
     priority = 93
     est_seconds = 0.2
+    post_sweep = True
 
     #: The tactics the contract expects to have at least one telemetry source.
     EXPECTED = {
@@ -374,6 +377,7 @@ class CaseManagementEngine(HostEngine):
     catalog_numbers = (144,)
     priority = 99
     est_seconds = 0.2
+    post_sweep = True
 
     #: A finding acknowledged but untouched for a week is a stalled case.
     STALE_HOURS = 168
