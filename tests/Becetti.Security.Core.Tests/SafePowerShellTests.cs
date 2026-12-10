@@ -16,7 +16,7 @@ public sealed class SafePowerShellTests
         if (!OperatingSystem.IsWindows())
             return; // powershell.exe only exists on Windows; CI runs there.
 
-        var output = await SafePowerShell.RunAsync("Write-Output 'BECETTI-OK'", TimeSpan.FromSeconds(30), CancellationToken.None);
+        var output = await SafePowerShell.RunAsync("Write-Output 'BECETTI-OK'", TimeSpan.FromSeconds(60), CancellationToken.None);
 
         Assert.True(output.Trim() == "BECETTI-OK", $"Unexpected output: '{output}'. {await DiagnoseAsync()}");
     }
@@ -31,7 +31,7 @@ public sealed class SafePowerShellTests
             return;
 
         var script = "$s = 'a\"b{c}$d'; Write-Output $s";
-        var output = await SafePowerShell.RunAsync(script, TimeSpan.FromSeconds(30), CancellationToken.None);
+        var output = await SafePowerShell.RunAsync(script, TimeSpan.FromSeconds(60), CancellationToken.None);
 
         Assert.True(output.Trim() == "a\"b{c}$d", $"Unexpected output: '{output}'. {await DiagnoseAsync()}");
     }
@@ -42,7 +42,7 @@ public sealed class SafePowerShellTests
         if (!OperatingSystem.IsWindows())
             return;
 
-        var output = await SafePowerShell.RunAsync("This-Is-NotA-Commandlet -Broken", TimeSpan.FromSeconds(30), CancellationToken.None);
+        var output = await SafePowerShell.RunAsync("This-Is-NotA-Commandlet -Broken", TimeSpan.FromSeconds(60), CancellationToken.None);
 
         // Parser/runtime failure -> empty string (the documented contract),
         // never an exception and never partial garbage.

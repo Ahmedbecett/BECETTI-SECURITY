@@ -56,7 +56,7 @@ internal static class SafePowerShell
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeoutCts.CancelAfter(timeout);
 
-            var outTask = process.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+            var outTask = process.StandardOutput.ReadToEndAsync();
             // Drain stderr too (otherwise a chatty script can fill the pipe and
             // deadlock); the result is intentionally discarded — callers only
             // consume stdout, exactly as before.
