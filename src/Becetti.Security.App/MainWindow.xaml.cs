@@ -87,6 +87,7 @@ public sealed partial class MainWindow : Window
         ["ParentalControl"] = typeof(ParentalControlPage),
         ["GameMode"] = typeof(GamePerformanceModePage),
         ["Emergency"] = typeof(EmergencyCenterPage),
+        ["Terminal"] = typeof(PowerShellConsolePage),
         ["Privacy"] = typeof(PrivacyPage),
         ["History"] = typeof(HistoryPage),
         ["Updates"] = typeof(UpdatesPage),
@@ -260,6 +261,13 @@ public sealed partial class MainWindow : Window
             Subtitle = "Isolate host firewall immediately or export incident evidence bundle",
             Category = "Emergency",
             TargetTag = "Emergency"
+        });
+        _allPaletteItems.Add(new CommandPaletteItem
+        {
+            Title = "Terminal / PowerShell Console",
+            Subtitle = "Embedded Kali-style console inside the app (PowerShell/CMD) for live commands and diagnostics",
+            Category = "Tools",
+            TargetTag = "Terminal"
         });
         _allPaletteItems.Add(new CommandPaletteItem
         {

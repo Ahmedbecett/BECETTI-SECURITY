@@ -197,6 +197,7 @@ public partial class App : Application
         services.AddTransient<SecureVaultViewModel>();
         services.AddTransient<ParentalControlViewModel>();
         services.AddTransient<GamePerformanceModeViewModel>();
+        services.AddTransient<PowerShellConsoleViewModel>();
 
         Services = services.BuildServiceProvider();
 

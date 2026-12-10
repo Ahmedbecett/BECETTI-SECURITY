@@ -43,6 +43,9 @@
                         <NavigationViewItem x:Uid="NavEmergency" helpers:Loc.Uid="NavEmergency" Content="Emergency Center" Tag="Emergency">
                             <NavigationViewItem.Icon><FontIcon Glyph="&#xE7BA;" /></NavigationViewItem.Icon>
                         </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavTerminal" helpers:Loc.Uid="NavTerminal" Content="Terminal (PowerShell)" Tag="Terminal">
+                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE756;" /></NavigationViewItem.Icon>
+                        </NavigationViewItem>
                         <NavigationViewItem x:Uid="NavScan" helpers:Loc.Uid="NavScan" Content="Smart Scan" Tag="Scan">
                             <NavigationViewItem.Icon><FontIcon Glyph="&#xE721;" /></NavigationViewItem.Icon>
                         </NavigationViewItem>

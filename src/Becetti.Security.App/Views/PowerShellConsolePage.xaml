@@ -1,0 +1,169 @@
+<Page
+    x:Class="Becetti.Security.App.Views.PowerShellConsolePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:helpers="using:Becetti.Security.App.Helpers"
+    mc:Ignorable="d">
+
+    <Grid Background="{StaticResource AppBackgroundBrush}" Padding="32">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" MaxWidth="1100" HorizontalAlignment="Left">
+            <TextBlock Text="Terminal / PowerShell Console" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock
+                Text="Embedded console inside BECETTI SECURITY (PowerShell / CMD). Run diagnostic and security commands directly, like a Kali-style terminal."
+                Style="{StaticResource SectionSubtitleStyle}"
+                TextWrapping="Wrap" />
+        </StackPanel>
+
+        <InfoBar Grid.Row="1"
+                 Title="Error"
+                 Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                 Severity="Error"
+                 IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                 IsClosable="False"
+                 Margin="0,0,0,12"
+                 MaxWidth="1100"
+                 HorizontalAlignment="Left" />
+
+        <!-- Controls -->
+        <Border Grid.Row="2" Style="{StaticResource CardStyle}" MaxWidth="1100" HorizontalAlignment="Stretch" Margin="0,0,0,12">
+            <StackPanel Spacing="12">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="220" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Spacing="4">
+                        <TextBlock Text="Shell" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                        <ComboBox ItemsSource="{x:Bind ViewModel.ShellOptions}"
+                                  SelectedItem="{x:Bind ViewModel.SelectedShell, Mode=TwoWay}"
+                                  HorizontalAlignment="Stretch" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock Text="Working directory" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                        <TextBox Text="{x:Bind ViewModel.WorkingDirectory, Mode=TwoWay}"
+                                 PlaceholderText="C:\Users\..."
+                                 HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Command" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBox x:Name="CommandInput"
+                                 Grid.Column="0"
+                                 Text="{x:Bind ViewModel.CommandText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 PlaceholderText="Example: Get-MpComputerStatus | Select AntivirusEnabled,RealTimeProtectionEnabled"
+                                 FontFamily="Consolas"
+                                 AcceptsReturn="False"
+                                 KeyDown="CommandInput_KeyDown"
+                                 HorizontalAlignment="Stretch" />
+
+                        <Button Grid.Column="1"
+                                Content="Run"
+                                Command="{x:Bind ViewModel.RunCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                MinWidth="90" />
+                        <Button Grid.Column="2"
+                                Content="Stop"
+                                Command="{x:Bind ViewModel.StopCommand}"
+                                MinWidth="90" />
+                        <Button Grid.Column="3"
+                                Content="Clear"
+                                Command="{x:Bind ViewModel.ClearCommand}"
+                                MinWidth="90" />
+                        <Button Grid.Column="4"
+                                Content="Copy Output"
+                                Command="{x:Bind ViewModel.CopyOutputCommand}"
+                                MinWidth="110" />
+                    </Grid>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                    <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+                               Foreground="{StaticResource AccentGreenBrush}"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Bind ViewModel.ExitCodeText, Mode=OneWay}"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               VerticalAlignment="Center" />
+                    <ProgressRing IsActive="{x:Bind ViewModel.IsRunning, Mode=OneWay}"
+                                  Width="20" Height="20" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Output -->
+        <Border Grid.Row="3"
+                Style="{StaticResource CardStyle}"
+                MaxWidth="1100"
+                HorizontalAlignment="Stretch"
+                Padding="0"
+                Margin="0,0,0,8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Background="#111827" Padding="12,8" CornerRadius="8,8,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Console Output" Foreground="#9CDCFE" FontFamily="Consolas" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{x:Bind ViewModel.SelectedShell, Mode=OneWay}"
+                                   Foreground="#7EE787"
+                                   FontFamily="Consolas" />
+                    </Grid>
+                </Border>
+
+                <TextBox x:Name="OutputBox"
+                         Grid.Row="1"
+                         Text="{x:Bind ViewModel.OutputText, Mode=OneWay}"
+                         IsReadOnly="True"
+                         AcceptsReturn="True"
+                         TextWrapping="NoWrap"
+                         FontFamily="Consolas"
+                         FontSize="13"
+                         Background="#0B0F14"
+                         Foreground="#D6E7FF"
+                         BorderThickness="0"
+                         Padding="12"
+                         MinHeight="360"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+            </Grid>
+        </Border>
+
+        <!-- Footer hint -->
+        <TextBlock Grid.Row="4"
+                   MaxWidth="1100"
+                   Text="Tip: PowerShell examples: Get-Process | Select-Object -First 10   •   Get-NetTCPConnection   •   Get-MpComputerStatus   •   ipconfig /all"
+                   Foreground="{StaticResource TextSecondaryBrush}"
+                   FontSize="12"
+                   TextWrapping="Wrap" />
+    </Grid>
+</Page>

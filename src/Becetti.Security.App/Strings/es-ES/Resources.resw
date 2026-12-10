@@ -1291,4 +1291,7 @@ BECETTI SECURITY never simulates or fabricates detections.</value>
   <data name="DomainHosting_Subtitle.Text" xml:space="preserve">
     <value>DNS y Propagación Global · RDAP/WHOIS Oficial · Auditoría SSL/TLS y Cabeceras HTTP · SPF/DMARC/DKIM · IP/ASN/DNSBL/Puertos · Subdominios crt.sh</value>
   </data>
+  <data name="NavTerminal.Content" xml:space="preserve">
+    <value>Terminal (PowerShell)</value>
+  </data>
 </root>
