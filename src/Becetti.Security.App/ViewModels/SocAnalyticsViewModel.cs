@@ -80,6 +80,10 @@ public sealed class SocAnalyticsViewModel : ViewModelBase
     private string _antiInfostealerAlerts = "0";
     private string _antiInfostealerTargets = "0";
 
+    // Incident correlation
+    private string _incidentStories = "0";
+    private string _incidentCriticalHigh = "0";
+
     public SocAnalyticsViewModel(ISocAnalyticsService analytics)
     {
         _analytics = analytics;
@@ -159,6 +163,9 @@ public sealed class SocAnalyticsViewModel : ViewModelBase
     public string AntiInfostealerGuard { get => _antiInfostealerGuard; private set => SetProperty(ref _antiInfostealerGuard, value); }
     public string AntiInfostealerAlerts { get => _antiInfostealerAlerts; private set => SetProperty(ref _antiInfostealerAlerts, value); }
     public string AntiInfostealerTargets { get => _antiInfostealerTargets; private set => SetProperty(ref _antiInfostealerTargets, value); }
+
+    public string IncidentStories { get => _incidentStories; private set => SetProperty(ref _incidentStories, value); }
+    public string IncidentCriticalHigh { get => _incidentCriticalHigh; private set => SetProperty(ref _incidentCriticalHigh, value); }
 
     public async Task RefreshAsync()
     {
