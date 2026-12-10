@@ -135,18 +135,46 @@ class DiskHealthEngine(HostEngine):
     priority = 21
     est_seconds = 0.2
 
-    def collect(self, ctx) -> HostReport:
-        report = HostReport()
-        seen: set[str] = set()
+    #: Local Linux filesystems that are never worth measuring (pseudo-fs, cgroups).
+    PSEUDO_FS = frozenset({"proc", "sysfs", "cgroup", "cgroup2", "devpts", "mqueue",
+                           "overlay", "squashfs", "tracefs", "debugfs", "securityfs",
+                           "bpf", "autofs", "fusectl", "configfs", "pstore"})
+
+    def _mounts(self) -> list[tuple[str, str, str]]:
+        """(device, mountpoint, fstype) for the filesystems that carry data.
+
+        /proc/mounts is Linux-only. Windows has no mount table and no /proc, so
+        asking the OS for the drives is the equivalent - reading /proc there raised
+        GuardError and turned a healthy engine into 'error' on every Windows run.
+        """
+        if PLATFORM == "windows":
+            out: list[tuple[str, str, str]] = []
+            for letter in "CDEFGHIJKLMNOPQRSTUVWXYZ":
+                drive = f"{letter}:\\"
+                if Path(drive).exists():
+                    out.append((letter + ":", drive, "ntfs"))
+            return out
+        out = []
         for line in read_text("/proc/mounts").splitlines():
             parts = line.split()
             if len(parts) < 3:
                 continue
             device, target, fstype = parts[:3]
-            if fstype in ("proc", "sysfs", "cgroup", "cgroup2", "devpts", "mqueue", "tmpfs",
-                          "overlay", "squashfs", "tracefs", "debugfs", "securityfs", "bpf"):
-                if fstype != "tmpfs":
-                    continue
+            if fstype in self.PSEUDO_FS:
+                continue
+            out.append((device, target.replace("\\040", " "), fstype))
+        return out
+
+    def collect(self, ctx) -> HostReport:
+        report = HostReport()
+        seen: set[str] = set()
+        mounts = self._mounts()
+        if not mounts:
+            report.state = "degraded"
+            report.degraded_reason = ("no mount table readable on this platform, "
+                                      "so no capacity was measured")
+            return report
+        for device, target, fstype in mounts:
             if target in seen:
                 continue
             seen.add(target)
@@ -158,7 +186,7 @@ class DiskHealthEngine(HostEngine):
                 continue
             pct = round(100 * usage.used / usage.total, 1)
             report.observations += 1
-            report.metric(target.replace("/", "_") or "root", f"{pct}%")
+            report.metric(target.replace("/", "_").replace(":", "") or "root", f"{pct}%")
             if pct >= 95:
                 report.findings.append(self.finding(
                     rule_id="disk-critical", rule_name="Filesystem essentially full",
@@ -180,7 +208,8 @@ class DiskHealthEngine(HostEngine):
                     source_ref={"origin": target, "key": "statvfs"}, confidence=90,
                 ))
         # ---- inode exhaustion (filesystem can be "empty" and still full) ----
-        res = run(["df", "-Pi"], timeout=20)
+        # POSIX flag set: NTFS has no inode table and Windows has no df.
+        res = run(["df", "-Pi"], timeout=20) if PLATFORM != "windows" else {"ok": False}
         if res["ok"]:
             for line in res["stdout"].splitlines()[1:]:
                 parts = line.split()
@@ -229,6 +258,20 @@ class DiskHealthEngine(HostEngine):
             report.metric("smart_tool", "not_installed")
         report.detail = f"{report.observations} mounted filesystems measured"
         return report
+
+
+def _hostname() -> str:
+    """Node name, with the POSIX-only os.uname() guarded.
+
+    os.uname does not exist on Windows, where it raised AttributeError and failed
+    the whole package inventory (the SBOM write is best-effort, the inventory is
+    not).
+    """
+    try:
+        return os.uname().nodename          # type: ignore[attr-defined]
+    except (AttributeError, OSError):
+        import socket
+        return socket.gethostname()
 
 
 @engine
@@ -365,8 +408,9 @@ class PackageInventoryEngine(HostEngine):
         try:
             import json
             sbom = PATHS.ensure_state() / "sbom.json"
-            sbom.write_text(json.dumps({"generated": utcnow().isoformat(), "host": os.uname().nodename,
-                                        "packages": rows}, indent=0), encoding="utf-8")
+            sbom.write_text(json.dumps({"generated": utcnow().isoformat(),
+                                        "host": _hostname(), "packages": rows},
+                                       indent=0), encoding="utf-8")
             report.artifacts = [str(sbom)]
         except OSError:
             pass

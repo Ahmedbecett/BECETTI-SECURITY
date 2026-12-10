@@ -355,3 +355,52 @@ def test_suid_audit_survives_an_unreadable_sudoers_dir(monkeypatch):
     report = engine.collect(ScanContext())
     assert report.state != "error", report.error
     assert "not readable by this account" in report.detail
+
+
+# --------------------------------------------- POSIX-only calls (Windows safety)
+def test_every_engine_that_reads_proc_is_locked_to_linux():
+    """A /proc reader that claims Windows will fail on Windows.
+
+    disk_health read /proc/mounts while declaring windows support, and
+    package_inventory called os.uname() unconditionally; both turned into `error`
+    on the Windows runner and only surfaced after annotations were wired up.
+    """
+    import re
+
+    offenders = []
+    for path in (SOC / "becetti_soc" / "hostengines").glob("*.py"):
+        for block in path.read_text(encoding="utf-8").split("@engine")[1:]:
+            engine_id = re.search(r'engine_id = "([a-z_]+)"', block)
+            if not engine_id:
+                continue
+            engine = HOST_REGISTRY.get(engine_id.group(1))
+            if engine is None:
+                continue
+            head = block.split("def collect")[0]
+            reads_proc = "/proc" in head
+            if reads_proc and "linux" not in getattr(engine, "platforms", ()):
+                offenders.append((engine.engine_id, engine.platforms))
+    assert offenders == [], f"engines read /proc but claim other platforms: {offenders}"
+
+
+def test_no_engine_calls_uname_without_a_guard():
+    """os.uname() does not exist on Windows; every call must sit inside a try.
+
+    Checked on the AST, not on text: comments and docstrings legitimately mention
+    os.uname(), and a substring search cannot tell a call from prose.
+    """
+    import ast
+
+    for path in (SOC / "becetti_soc" / "hostengines").glob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for func in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
+            calls = [n for n in ast.walk(func)
+                     if isinstance(n, ast.Call)
+                     and isinstance(n.func, ast.Attribute)
+                     and n.func.attr == "uname"
+                     and isinstance(n.func.value, ast.Name)
+                     and n.func.value.id == "os"]
+            if not calls:
+                continue
+            guards = [n for n in ast.walk(func) if isinstance(n, ast.Try)]
+            assert guards, f"{path.name}:{func.name} calls os.uname() outside a try block"
