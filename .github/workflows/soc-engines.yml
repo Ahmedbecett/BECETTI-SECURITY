@@ -37,7 +37,39 @@ jobs:
         run: python soc/serve.py --probe
 
       - name: Verification suite (real detections)
-        run: python -m pytest soc/tests -q --durations=8
+        # Report per-test outcomes as annotations (one line per failure) so a red
+        # run is diagnosable from api.github.com alone. --durations=8 is not enough
+        # when the only visible signal is `pytest` exiting 1 on a Windows runner.
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m pytest soc/tests -q --durations=8 -rf \
+            --junitxml=pytest-report.xml 2>&1 | tee pytest-output.txt
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ] && [ -n "${GITHUB_ACTIONS:-}" ]; then
+            python - <<'PY'
+          import xml.etree.ElementTree as ET, glob, os
+          for path in glob.glob("pytest-report.xml"):
+              root = ET.parse(path).getroot()
+              for case in root.iter("testcase"):
+                  for bad in list(case.findall("failure")) + list(case.findall("error")):
+                      name = f"{case.get('classname','')}.{case.get('name','')}".replace("tests.", "", 1)
+                      msg = (bad.get("message") or "").strip().splitlines()
+                      text = " | ".join(msg[:3])[:600].replace("%", "%25").replace("\n", "%0A")
+                      print(f"::error file=soc/tests,title={name}::{text}", flush=True)
+          PY
+          fi
+          exit "$status"
+
+      - name: Upload pytest output (diagnostics)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-output-${{ matrix.os }}
+          path: |
+            pytest-output.txt
+            pytest-report.xml
+          if-no-files-found: ignore
 
       - name: Full sweep over the bundled real telemetry
         shell: bash
