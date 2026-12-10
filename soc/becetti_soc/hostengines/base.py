@@ -83,6 +83,15 @@ def guard(path: Path | str) -> Path:
     raise GuardError(f"refusing to read outside allowed roots: {p}")
 
 
+def within_allowed_roots(path: Path | str) -> bool:
+    """True when ``guard`` would accept this path (no exception, no I/O)."""
+    try:
+        guard(path)
+        return True
+    except GuardError:
+        return False
+
+
 def read_text(path: Path | str, limit: int = MAX_READ) -> str:
     """Read a real file, refusing paths outside the allowed roots."""
     p = guard(path)

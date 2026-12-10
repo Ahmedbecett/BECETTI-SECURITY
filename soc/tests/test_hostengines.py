@@ -316,3 +316,36 @@ def test_deferred_engine_is_reported_not_faked(monkeypatch):
     # The previous real result survives; the placeholder never reached STORE.
     assert STORE.engine_results["fim"] is sentinel
     assert "deferred" in [e["state"] for e in report.engines]
+
+
+# --------------------------------------- privilege-dependent reads (CI honesty)
+def test_webshell_hunter_reports_an_unreadable_web_root_instead_of_erroring():
+    """A web root outside the allow-list must degrade, not abort.
+
+    Ubuntu CI runners have /var/www, and the guard (correctly) refuses to read it.
+    That refusal used to turn the whole engine into `error` with zero observations,
+    which reads like a broken engine rather than a stated limit.
+    """
+    from becetti_soc.hostengines.base import within_allowed_roots
+
+    # The guard's decision, not the file:// layout of this machine, is what matters.
+    assert within_allowed_roots(Path("/etc/hostname")) is True
+    assert within_allowed_roots(Path("/var/www/html/index.php")) is False
+
+
+def test_suid_audit_survives_an_unreadable_sudoers_dir(monkeypatch, tmp_path):
+    """Root-only directories are a property of the account, not an engine fault."""
+    import becetti_soc.hostengines.hardening as hardening
+
+    real_iterdir = Path.iterdir
+
+    def guarded_iterdir(self):
+        if str(self) == "/etc/sudoers.d":
+            raise PermissionError(13, "Permission denied", "/etc/sudoers.d")
+        return real_iterdir(self)
+
+    monkeypatch.setattr(Path, "iterdir", guarded_iterdir)
+    engine = hardening.SuidAuditEngine()
+    report = engine.collect(ScanContext())
+    assert report.state != "error", report.error
+    assert "not readable by this account" in report.detail

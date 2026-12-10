@@ -208,8 +208,15 @@ class SuidAuditEngine(HostEngine):
             ))
         # ---- sudoers: the other half of the escalation surface ---------------
         sudoers = [Path("/etc/sudoers")]
-        if Path("/etc/sudoers.d").is_dir():
-            sudoers += sorted(p for p in Path("/etc/sudoers.d").iterdir() if p.is_file())
+        sudoers_skipped: list[str] = []
+        try:
+            if Path("/etc/sudoers.d").is_dir():
+                sudoers += sorted(p for p in Path("/etc/sudoers.d").iterdir() if p.is_file())
+        except PermissionError:
+            # /etc/sudoers.d is root-only on Debian. Not being able to list it is a
+            # property of the account running the sweep, not a failure of the check;
+            # it must be reported as a stated limit so the SUID result stays valid.
+            sudoers_skipped.append("/etc/sudoers.d (permission denied)")
         for path in sudoers:
             if not path.is_file():
                 continue
@@ -230,6 +237,9 @@ class SuidAuditEngine(HostEngine):
                         source_ref={"origin": str(path), "line": lineno}, confidence=85,
                     ))
         report.metric("sudoers_files", len(sudoers))
+        if sudoers_skipped:
+            report.metric("sudoers_skipped", len(sudoers_skipped))
+            report.detail += f"; {sudoers_skipped[0]} not readable by this account"
         report.artifacts = [p for p, _, _ in suid[:10]]
         return report
 
