@@ -142,11 +142,11 @@ public sealed class SyslogExportService : ISyslogExportService
                 timestamp = ev.Timestamp.ToString("o"),
                 host = Environment.MachineName,
                 app = config.AppName,
-                eventType = ev.EventType,
+                eventType = ev.Type,
                 severity = ev.Success ? 3 : 8,
                 success = ev.Success,
-                message = ev.Message,
-                details = ev.Details
+                message = ev.Summary,
+                details = ev.Detail
             };
             return JsonSerializer.Serialize(obj);
         }

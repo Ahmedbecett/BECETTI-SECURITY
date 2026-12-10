@@ -193,7 +193,12 @@ public sealed class IncidentCorrelationService : IIncidentCorrelationService
 
         if (request.QuarantineFile)
         {
-            var files = story.Evidence.Select(e => e.FilePath).Where(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var files = story.Evidence
+                .Select(e => e.FilePath)
+                .Where(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p!))
+                .Select(p => p!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
             if (files.Count == 0) results.Add(new ContainmentActionResult { Action = "Quarantine file", Success = false, Message = "No existing file path in this story." });
             foreach (var file in files)
             {

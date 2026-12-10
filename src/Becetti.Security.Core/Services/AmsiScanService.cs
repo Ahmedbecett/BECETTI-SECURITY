@@ -210,9 +210,8 @@ public sealed class AmsiScanService : IAmsiScanService
     {
         0 => "AMSI_RESULT_CLEAN",
         1 => "AMSI_RESULT_NOT_DETECTED",
-        0x8000 => "AMSI_RESULT_DETECTED (malware)",
-        32768 => "AMSI_RESULT_BLOCKED_BY_ADMIN_BEGIN",
-        _ when result >= 32768 => $"AMSI_RESULT_DETECTED ({result})",
+        32768 => "AMSI_RESULT_DETECTED (malware)",
+        _ when result > 32768 => $"AMSI_RESULT_DETECTED ({result})",
         _ => $"AMSI_RESULT_{result}"
     };
 

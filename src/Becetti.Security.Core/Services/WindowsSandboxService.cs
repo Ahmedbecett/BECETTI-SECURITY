@@ -40,8 +40,7 @@ public sealed class WindowsSandboxService : IWindowsSandboxService
                     return OperationResult<bool>.Ok(true, "Windows Sandbox is installed.");
 
                 return OperationResult<bool>.Ok(false,
-                    "Windows Sandbox is not available. Enable 'Windows Sandbox' in Windows Features (requires Windows 10/11 Pro/Enterprise/Education and virtualization). ",
-                    "SANDBOX_NOT_INSTALLED");
+                    "Windows Sandbox is not available. Enable 'Windows Sandbox' in Windows Features (requires Windows 10/11 Pro/Enterprise/Education and virtualization).");
             }
             catch (Exception ex)
             {
