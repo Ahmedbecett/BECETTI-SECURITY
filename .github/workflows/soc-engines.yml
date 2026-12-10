@@ -41,48 +41,96 @@ jobs:
 
       - name: Full sweep over the bundled real telemetry
         shell: bash
-        # This step used to assert `not report["deferred"]`, which is not what a
-        # sweep promises: host engines share a wall-clock budget so a live console
-        # can never stall, and a shared CI runner crosses it. The honest contract is
-        # the one enforced below - every engine either produced a real state
-        # (ok/degraded/not_installed/error) or is listed as deferred, nothing is
-        # skipped silently and nothing is faked. The budget is raised anyway so a
-        # normal run gets through the whole fleet in one tick.
+        # This step used to assert `not report["deferred"]`, which a budgeted sweep
+        # never promised. The contract enforced now is the honest one: every
+        # registered engine either produced a measured state
+        # (ok/degraded/not_installed/error) or is listed as deferred; the two sets
+        # are disjoint; coverage agrees; nothing is silently skipped.
+        #
+        # The whole report is written to the job summary and uploaded as an
+        # artifact, because when this step fails the runner logs are often not
+        # retrievable through the API and a bare "exit code 1" says nothing about
+        # which engine state was wrong.
         env:
           BECETTI_SOC_HOST_BUDGET: "600"
         run: |
           python - <<'PY'
-          import json, subprocess, sys
-          out = subprocess.run([sys.executable, "soc/serve.py", "--once"], capture_output=True, text=True)
-          print(out.stderr[-2000:] if out.returncode else "")
+          import json, os, subprocess, sys
+
+          out = subprocess.run([sys.executable, "soc/serve.py", "--once"],
+                               capture_output=True, text=True)
+          print(out.stderr[-3000:] if out.returncode else "")
           report = json.loads(out.stdout)
+          json.dump(report, open("sweep-report.json", "w"), indent=1, default=str)
+
+          engines = report["engines"]
+          states = {e["engine_id"]: e["state"] for e in engines}
+          deferred = list(report["deferred"])
+          accounted = {k for k, v in states.items()
+                       if v in ("ok", "degraded", "not_installed", "error")}
+          coverage = report["coverage"]
+
           print("sweep:", report["sweep_id"], "events:", report["events"],
                 "findings:", report["findings"], "risk:", report["risk"]["score"])
-          for e in report["engines"]:
-              print(f"  {e['engine_id']:<10} {e['state']:<14} records={e['records_in']:<6} findings={e['findings_out']} {e['duration_ms']}ms")
-          assert report["events"] > 10000, "ingest produced too few events"
-          assert report["findings"] > 0, "no real detections produced"
-          ok = {e["engine_id"] for e in report["engines"] if e["state"] == "ok"}
-          assert {"yara", "sigma", "sysmon", "eventlog", "zeek"} <= ok, ok
-          coverage = report["coverage"]
+          for e in engines:
+              print(f"  {e['engine_id']:<18} {e['state']:<14} "
+                    f"records={e['records_in']:<6} findings={e['findings_out']} {e['duration_ms']}ms")
           print("coverage:", coverage)
-          assert coverage["registered"] >= 45, coverage
-          assert coverage["executed"] >= 35, coverage
-          assert coverage["errors"] == 0, coverage
-          # Nothing silently skipped: every registered engine is accounted for as a
-          # real state or as an explicitly deferred one, and the sweep reports the
-          # deferred list rather than hiding it.
-          accounted = {e["engine_id"] for e in report["engines"]
-                       if e["state"] in ("ok", "degraded", "not_installed", "error")}
-          deferred = set(report["deferred"])
-          assert accounted | deferred == {e["engine_id"] for e in report["engines"]}, (
-              "an engine neither ran nor was declared deferred")
-          assert not (accounted & deferred), "an engine is both executed and deferred"
-          assert len(deferred) == coverage["deferred"], (deferred, coverage)
-          assert len(accounted) >= 45, sorted(accounted)
+
+          failures = []
+          def check(ok, message):
+              if not ok:
+                  failures.append(message)
+
+          check(report["events"] > 10000, f"ingest produced too few events ({report['events']})")
+          check(report["findings"] > 0, "no real detections produced")
+          core_ok = {k for k, v in states.items() if v == "ok"}
+          missing = {"yara", "sigma", "sysmon", "eventlog", "zeek"} - core_ok
+          check(not missing, f"core engines not ok: {sorted(missing)} "
+                             + str({k: states.get(k) for k in missing}))
+          check(coverage["registered"] >= 45, f"registered {coverage['registered']}")
+          check(coverage["executed"] >= 35, f"executed {coverage['executed']}")
+          check(coverage["errors"] == 0, f"engine errors: {coverage['errors']}")
+          check(accounted | set(deferred) == set(states),
+                f"an engine neither ran nor was declared deferred: "
+                f"{sorted(set(states) - accounted - set(deferred))}")
+          check(not (accounted & set(deferred)),
+                f"an engine is both executed and deferred: {sorted(accounted & set(deferred))}")
+          check(len(deferred) == coverage["deferred"],
+                f"deferred list ({len(deferred)}) != coverage.deferred ({coverage['deferred']})")
+          check(len(accounted) >= 45, f"only {len(accounted)} engines produced a measured state")
+
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as fh:
+                  fh.write("## SOC sweep\n\n")
+                  fh.write(f"- events: **{report['events']}** · findings: **{report['findings']}** "
+                           f"· risk: **{report['risk']['score']}**\n")
+                  fh.write(f"- coverage: `{coverage}`\n")
+                  fh.write(f"- deferred this tick: `{sorted(deferred)}`\n\n")
+                  fh.write("| engine | state | records | findings | ms |\n|---|---|---|---|---|\n")
+                  for e in engines:
+                      fh.write(f"| {e['engine_id']} | {e['state']} | {e['records_in']} "
+                               f"| {e['findings_out']} | {e['duration_ms']} |\n")
+                  if failures:
+                      fh.write("\n**Failures**\n\n" + "\n".join(f"- {f}" for f in failures) + "\n")
+
+          if failures:
+              print("SWEEP CHECK FAILED:")
+              for f in failures:
+                  print("  -", f)
+              sys.exit(1)
           if deferred:
               print("deferred this tick (budget):", sorted(deferred))
           PY
+
+      - name: Upload the sweep report (diagnostics)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sweep-report-${{ matrix.os }}
+          path: sweep-report.json
+          if-no-files-found: ignore
 
       - name: Authored specification (items 36-75) is backed by the code
         run: python soc/scripts/gen_spec.py --check
