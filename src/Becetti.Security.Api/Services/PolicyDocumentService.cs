@@ -189,7 +189,7 @@ public static class PolicyDocumentService
         var events = new List<ParsingEvent>();
         var parser = new Parser(new StringReader(text));
         while (parser.MoveNext())
-            events.Add(parser.Current);
+            events.Add(parser.Current!);
 
         var index = 0;
         while (index < events.Count && events[index] is not DocumentStart)

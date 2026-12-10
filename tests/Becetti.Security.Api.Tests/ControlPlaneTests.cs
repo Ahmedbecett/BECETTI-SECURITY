@@ -954,7 +954,7 @@ public sealed class ControlPlaneTests : IClassFixture<BecettiApiFactory>
         Assert.Equal("RefreshPolicy", offered[0].GetProperty("type").GetString());
 
         var history = await ReadAsync(client, "/api/v1/commands", tenant.Token);
-        Assert.Single(history.EnumerateArray().Where(c => c.GetProperty("status").GetString() == "Expired"));
+        Assert.Single(history.EnumerateArray(), c => c.GetProperty("status").GetString() == "Expired");
         Assert.Equal(3, history.GetArrayLength());
     }
 

@@ -63,7 +63,7 @@ public sealed class MegaSuiteServicesTests : IDisposable
 
         var incidents = LocalSiemService.CorrelateEvents(events);
 
-        var injection = Assert.Single(incidents.Where(i => i.RuleId == "SIEM-006"));
+        var injection = Assert.Single(incidents, i => i.RuleId == "SIEM-006");
         Assert.Equal(2, injection.EventCount);
         Assert.Equal("High", injection.Severity);
         Assert.Equal("T1055", injection.MitreTechniqueId);
@@ -80,7 +80,7 @@ public sealed class MegaSuiteServicesTests : IDisposable
             Message = "A user account was created.\nNew Account:\n  Account Name: ops-backup\n  Account Domain: WORKGROUP"
         };
         var ordinaryAlerts = LocalSiemService.CorrelateEvents(new[] { ordinary });
-        var creation = Assert.Single(ordinaryAlerts.Where(alert => alert.RuleId == "SIEM-007"));
+        var creation = Assert.Single(ordinaryAlerts, alert => alert.RuleId == "SIEM-007");
         Assert.Equal("Medium", creation.Severity);
         Assert.Equal("T1136", creation.MitreTechniqueId);
         Assert.DoesNotContain(ordinaryAlerts, alert => alert.RuleId == "SIEM-008");
@@ -91,8 +91,9 @@ public sealed class MegaSuiteServicesTests : IDisposable
             EventId = 4720,
             Message = "A user account was created.\nNew Account:\n  Account Name: support-cache$"
         };
-        var hiddenByName = Assert.Single(LocalSiemService.CorrelateEvents(new[] { hiddenStyle })
-            .Where(alert => alert.RuleId == "SIEM-008"));
+        var hiddenByName = Assert.Single(
+            LocalSiemService.CorrelateEvents(new[] { hiddenStyle }),
+            alert => alert.RuleId == "SIEM-008");
         Assert.Equal("Medium", hiddenByName.Severity);
 
         var registryWrite = new SiemEventEntry
@@ -101,8 +102,9 @@ public sealed class MegaSuiteServicesTests : IDisposable
             EventId = 13,
             Message = "TargetObject: HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\SpecialAccounts\\UserList\\quiet-user"
         };
-        var hiddenByRegistry = Assert.Single(LocalSiemService.CorrelateEvents(new[] { registryWrite })
-            .Where(alert => alert.RuleId == "SIEM-008"));
+        var hiddenByRegistry = Assert.Single(
+            LocalSiemService.CorrelateEvents(new[] { registryWrite }),
+            alert => alert.RuleId == "SIEM-008");
         Assert.Equal("High", hiddenByRegistry.Severity);
         Assert.Contains("SpecialAccounts", hiddenByRegistry.Evidence);
     }
@@ -126,7 +128,7 @@ public sealed class MegaSuiteServicesTests : IDisposable
             }
         };
 
-        var alert = Assert.Single(LocalSiemService.CorrelateEvents(events).Where(item => item.RuleId == "SIEM-009"));
+        var alert = Assert.Single(LocalSiemService.CorrelateEvents(events), item => item.RuleId == "SIEM-009");
         Assert.Equal("High", alert.Severity);
         Assert.Equal("T1098", alert.MitreTechniqueId);
         Assert.Contains("same collection window", alert.Evidence);

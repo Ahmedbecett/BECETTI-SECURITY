@@ -726,7 +726,7 @@ public sealed class OrchestrationTests : IClassFixture<BecettiApiFactory>
         Assert.Equal("Unknown", FindStatus(findings, "m365-audit-log"));
 
         // The token request carried the client credentials; every Graph call carried the token.
-        var tokenRequest = Assert.Single(_factory.CloudHandler.Requests.Where(r => r.Method == "POST"));
+        var tokenRequest = Assert.Single(_factory.CloudHandler.Requests, r => r.Method == "POST");
         Assert.Contains("grant_type=client_credentials", tokenRequest.Body);
         Assert.Contains("client_id=client-id", tokenRequest.Body);
         Assert.Contains("client_secret=client-secret", tokenRequest.Body);

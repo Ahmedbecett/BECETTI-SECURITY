@@ -511,7 +511,10 @@ public sealed class SamlService
         if (!AllowedSignatureMethods.Contains(signedXml.SignatureMethod ?? string.Empty, StringComparer.Ordinal))
             throw new SamlValidationException("The signature algorithm is not accepted.");
 
-        var references = signedXml.SignedInfo.References;
+        var signedInfo = signedXml.SignedInfo;
+        if (signedInfo is null)
+            throw new SamlValidationException("The signature element is malformed.");
+        var references = signedInfo.References;
         var reference = references.Count == 1 ? references[0] as Reference : null;
         if (reference is null || reference.Uri != "#" + assertionId)
             throw new SamlValidationException("The signature does not cover the assertion.");

@@ -295,8 +295,9 @@ public sealed class AutonomousDefenseViewModel : ViewModelBase
             }
 
             var unsealed = await _tpm.UnsealAsync(sealedResult.Value!);
-            TpmStatus = unsealed.Success && sealedResult.Value!.SequenceEqual(unsealed.Value!)
-                ? $"Seal/unseal round-trip OK ({sealedResult.Value.Length} bytes bound to this motherboard)."
+            var bound = sealedResult.Value!;
+            TpmStatus = unsealed.Success && unsealed.Value is { } roundtrip && bound.SequenceEqual(roundtrip)
+                ? $"Seal/unseal round-trip OK ({bound.Length} bytes bound to this motherboard)."
                 : unsealed.Message;
         }
         finally { IsBusy = false; }
