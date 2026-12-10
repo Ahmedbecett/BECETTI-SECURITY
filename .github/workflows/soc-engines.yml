@@ -37,19 +37,11 @@ jobs:
         run: python soc/serve.py --probe
 
       - name: Verification suite (real detections)
-        # Report per-test outcomes as annotations (one line per failure) so a red
-        # run is diagnosable from api.github.com alone: on the runner the only
-        # visible signal used to be `pytest` exiting 1.
-        shell: bash
-        run: |
-          set -o pipefail
-          python -m pytest soc/tests -q --durations=8 -rf \
-            --junitxml=pytest-report.xml 2>&1 | tee pytest-output.txt
-          status=${PIPESTATUS[0]}
-          if [ "$status" -ne 0 ]; then
-            python soc/scripts/pytest_annotate.py pytest-report.xml || true
-          fi
-          exit "$status"
+        # Runs pytest in-process (soc/scripts/run_tests_ci.py): identical on
+        # Windows and Linux, always writes a JUnit report, and emits one ::error
+        # check annotation per failing test so a red run is diagnosable from
+        # api.github.com alone.
+        run: python soc/scripts/run_tests_ci.py
 
       - name: Upload pytest output (diagnostics)
         if: always()
