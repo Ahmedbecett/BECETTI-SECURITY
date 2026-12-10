@@ -15,9 +15,11 @@
       "path": "samples/telemetry/zeek/",
       "kind": "zeek_json_logs",
       "upstream": "https://github.com/OTRF/Security-Datasets",
-      "dataset": "datasets/compound/apt29/day1/zeek/individual_zeek_logs (host NASHUA)",
+      "dataset": "datasets/compound/apt29/day1/zeek/NASHUA-zeek_logs.zip (host NASHUA)",
       "license": "MIT",
-      "transformation": "None (byte-identical copy)."
+      "records": 1725,
+      "files": "conn, dns, ssl, x509, files, smb_files, smb_mapping, dce_rpc, kerberos, dpd, notice, weird",
+      "transformation": "Zip extracted; each log stored as NASHUA_<log>.log, one JSON record per line, no field changes. The *.log name is force-included in .gitignore so a fresh clone has the same corpus."
     },
     {
       "path": "samples/telemetry/windows/security.evtx",

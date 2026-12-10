@@ -43,6 +43,10 @@ local-only/
 # Logs
 *.log
 logs/
+# ...except the captured Zeek corpus, which is the telemetry the network
+# engines verify against (it was silently excluded once, so a fresh clone lost
+# conn.log and three tests failed for a reason that had nothing to do with code).
+!soc/samples/telemetry/zeek/*.log
 
 # Python
 __pycache__/
