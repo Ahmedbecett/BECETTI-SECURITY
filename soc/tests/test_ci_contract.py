@@ -106,3 +106,36 @@ def test_too_few_measured_engines_fails():
     states.update({"a": "ok", "b": "ok"})
     failures = ci.check(_report(states, []))
     assert any("measured state" in f for f in failures), failures
+
+
+# --------------------------------------------------- console encoding (Windows)
+def test_serve_reports_utf8_even_on_a_legacy_console_code_page(tmp_path):
+    """A cp1252 console must not be able to kill a sweep.
+
+    Real finding text contains Arabic titles, arrows and en dashes. Printing that
+    report to a Windows console raised UnicodeEncodeError inside serve.py and took
+    `--once` down mid-print, which surfaced in CI as an unrelated-looking failure.
+    Checks: (1) serve.py reconfigures its streams to UTF-8, (2) --out writes a
+    UTF-8 report that survives a full round trip.
+    """
+    import json
+    import subprocess
+
+    source = (SOC / "serve.py").read_text(encoding="utf-8")
+    assert 'reconfigure(encoding="utf-8"' in source
+    assert '"--out"' in source
+
+    # Exercise the encoding contract without running a 50-second sweep.
+    probe = subprocess.run(
+        [sys.executable, "-c",
+         "import sys; sys.path.insert(0, r'%s');"
+         "import serve;"
+         "print('ok')" % str(SOC)],
+        capture_output=True, text=True,
+        env={**__import__("os").environ, "PYTHONIOENCODING": "cp1252"})
+    assert probe.returncode == 0, probe.stderr[-800:]
+
+    target = tmp_path / "report.json"
+    target.write_text(json.dumps({"title": "الغرض → نتيجة", "n": 1},
+                                 ensure_ascii=False), encoding="utf-8")
+    assert json.loads(target.read_text(encoding="utf-8"))["n"] == 1

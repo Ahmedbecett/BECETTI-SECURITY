@@ -18,6 +18,17 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from becetti_soc.engines import REGISTRY  # noqa: E402
+
+# Windows consoles default to a legacy code page (cp1252), and this host prints
+# real finding text - Arabic titles, en dashes, arrows, hashes. Writing that to a
+# cp1252 console raised UnicodeEncodeError and killed `--once` mid-report on a
+# Windows runner, which took the CI sweep down with an unrelated-looking error.
+# UTF-8 is the encoding the rest of the pipeline already assumes.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+    except (AttributeError, ValueError):        # very old interpreter / redirected
+        pass
 from becetti_soc.orchestrator import ORCHESTRATOR  # noqa: E402
 from becetti_soc.server import serve  # noqa: E402
 from becetti_soc.state import STORE  # noqa: E402
@@ -37,6 +48,8 @@ def main() -> int:
     parser.add_argument("--once", action="store_true", help="one sweep, print report, exit")
     parser.add_argument("--probe", action="store_true", help="probe engines and exit")
     parser.add_argument("--scan", nargs="+", default=None, help="multi-engine scan of real paths")
+    parser.add_argument("--out", default=None,
+                        help="one sweep, write the JSON report to this file, exit")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
 
@@ -59,6 +72,17 @@ def main() -> int:
         ORCHESTRATOR.boot()
         report = ORCHESTRATOR.sweep(full=True, auto_samples=True)
         print(json.dumps(report.to_dict(), indent=2, default=str, ensure_ascii=False))
+        return 0
+
+    if args.out:
+        # Same sweep, but the machine-readable report goes to a file instead of the
+        # console, so no terminal encoding can corrupt or truncate it.
+        ORCHESTRATOR.boot()
+        report = ORCHESTRATOR.sweep(full=True, auto_samples=True)
+        Path(args.out).write_text(
+            json.dumps(report.to_dict(), indent=2, default=str, ensure_ascii=False),
+            encoding="utf-8")
+        print(f"wrote {args.out} ({report.events} events, {report.findings} findings)")
         return 0
 
     serve(args.host, args.port, verbose=args.verbose)

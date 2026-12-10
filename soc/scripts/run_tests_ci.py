@@ -79,7 +79,11 @@ def main(argv: list[str]) -> int:
         status = pytest.main(args)
     text = buffer.getvalue()
     OUTPUT.write_text(text, encoding="utf-8")
-    print(text[-20000:])
+    # The console may be a legacy code page; the report must still print.
+    try:
+        print(text[-20000:])
+    except UnicodeEncodeError:
+        sys.stdout.write(text[-20000:].encode("ascii", "replace").decode("ascii"))
 
     code = int(status) if isinstance(status, int) else int(getattr(status, "value", 1))
     if code != 0:

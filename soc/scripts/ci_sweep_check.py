@@ -41,6 +41,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 SOC = Path(__file__).resolve().parent.parent
@@ -57,21 +58,27 @@ def emit(message: str, title: str = "SOC sweep") -> None:
 
 
 def run_sweep() -> dict:
-    out = subprocess.run([sys.executable, str(SOC / "serve.py"), "--once"],
-                         capture_output=True, text=True, cwd=str(SOC.parent))
-    if out.returncode != 0 or not out.stdout.strip():
-        tail = (out.stderr or out.stdout or "(no output)").strip()[-1500:]
-        emit(f"serve.py --once exited {out.returncode} without a report: {tail}",
-             title="SOC sweep: sweep did not complete")
-        raise SystemExit(1)
+    """Sweep into a temp file rather than through the console.
+
+    Reading the report from stdout depended on the runner's console encoding (a
+    cp1252 Windows console cannot encode the Arabic and typographic characters in
+    real finding text, and the process died mid-print). ``--out`` writes UTF-8
+    straight to disk; stdout is only a human-readable line.
+    """
+    handle, path = tempfile.mkstemp(suffix=".json", prefix="sweep-")
+    os.close(handle)
+    Path(path).unlink(missing_ok=True)
     try:
-        # A Windows console can prepend a BOM or emit CRLF; json handles the CRLF,
-        # the BOM needs stripping.
-        return json.loads(out.stdout.lstrip("\ufeff"))
-    except json.JSONDecodeError as exc:
-        emit(f"serve.py --once printed unparsable output: {exc}; first 500 chars: "
-             f"{out.stdout[:500]}", title="SOC sweep: bad report")
-        raise SystemExit(1)
+        out = subprocess.run([sys.executable, str(SOC / "serve.py"), "--out", path],
+                             capture_output=True, text=True, cwd=str(SOC.parent))
+        if out.returncode != 0 or not Path(path).exists():
+            tail = (out.stderr or out.stdout or "(no output)").strip()[-1500:]
+            emit(f"serve.py --out exited {out.returncode} without a report: {tail}",
+                 title="SOC sweep: sweep did not complete")
+            raise SystemExit(1)
+        return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    finally:
+        Path(path).unlink(missing_ok=True)
 
 
 def check(report: dict) -> list[str]:
