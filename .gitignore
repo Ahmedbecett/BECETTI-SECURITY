@@ -64,3 +64,7 @@ __pycache__/
 *.pyc
 catalog-audit.json
 CATALOG.ci.md
+
+# CI test artifacts (local runs produce these too)
+pytest-report.xml
+pytest-output.txt
