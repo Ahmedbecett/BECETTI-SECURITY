@@ -1491,4 +1491,64 @@ BECETTI SECURITY never simulates or fabricates detections.</value>
   <data name="SupportMailtoAddressLabel.Text" xml:space="preserve">
     <value>Manuelle Ersatzadresse: </value>
   </data>
+  <data name="NavPlatformAgent.Content" xml:space="preserve">
+    <value>SOC-Verbindung</value>
+  </data>
+  <data name="TitlePlatformAgent.Text" xml:space="preserve">
+    <value>SOC-Verbindung</value>
+  </data>
+  <data name="SubtitlePlatformAgent.Text" xml:space="preserve">
+    <value>Verbinden Sie dieses Gerät mit einer BECETTI-SOC-Plattform, damit Analysten sehen können, was hier passiert ist, und reagieren können. Nichts verlässt dieses Gerät, bevor Sie sich registrieren und die Meldung einschalten.</value>
+  </data>
+  <data name="PlatformAgentConsentBar.Title" xml:space="preserve">
+    <value>Meldung ist aus</value>
+  </data>
+  <data name="PlatformAgentConsentBar.Message" xml:space="preserve">
+    <value>Dieses Gerät ist registriert, aber die Meldung ist pausiert. Es wird nichts an Ihr SOC gesendet.</value>
+  </data>
+  <data name="PlatformAgentServerLabel.Text" xml:space="preserve">
+    <value>Plattformadresse</value>
+  </data>
+  <data name="PlatformAgentServerHint.Text" xml:space="preserve">
+    <value>Die Adresse, die Ihr SOC Ihnen gegeben hat. In der Produktion muss sie HTTPS sein; einfaches HTTP wird nur für einen lokalen Testserver akzeptiert.</value>
+  </data>
+  <data name="PlatformAgentUrlBox.PlaceholderText" xml:space="preserve">
+    <value>https://soc.example.com</value>
+  </data>
+  <data name="PlatformAgentSaveUrlButton.Content" xml:space="preserve">
+    <value>Speichern</value>
+  </data>
+  <data name="PlatformAgentEnrollLabel.Text" xml:space="preserve">
+    <value>Registrierung</value>
+  </data>
+  <data name="PlatformAgentCodeHint.Text" xml:space="preserve">
+    <value>Fügen Sie den Registrierungscode aus Ihrem SOC-Portal ein. Der Code ist einmalig verwendbar und läuft ab; fordern Sie einen neuen an, wenn er abgelehnt wird.</value>
+  </data>
+  <data name="PlatformAgentCodeBox.PlaceholderText" xml:space="preserve">
+    <value>Registrierungscode</value>
+  </data>
+  <data name="PlatformAgentEnrollButton.Content" xml:space="preserve">
+    <value>Dieses Gerät registrieren</value>
+  </data>
+  <data name="PlatformAgentUnenrollButton.Content" xml:space="preserve">
+    <value>Entfernen</value>
+  </data>
+  <data name="PlatformAgentReportingLabel.Text" xml:space="preserve">
+    <value>Meldung</value>
+  </data>
+  <data name="PlatformAgentToggleConsentButton.Content" xml:space="preserve">
+    <value>Meldung starten oder stoppen</value>
+  </data>
+  <data name="PlatformAgentSendNowButton.Content" xml:space="preserve">
+    <value>Wartende Ereignisse jetzt senden</value>
+  </data>
+  <data name="PlatformAgentCheckinButton.Content" xml:space="preserve">
+    <value>Beim SOC einchecken</value>
+  </data>
+  <data name="PlatformAgentActionsLabel.Text" xml:space="preserve">
+    <value>Von Ihrem SOC angeforderte Aktionen</value>
+  </data>
+  <data name="PlatformAgentActionsHint.Text" xml:space="preserve">
+    <value>Ihr SOC kann dieses Gerät bitten, einen Scan auszuführen, sich vom Netzwerk zu isolieren oder Beweise zu sammeln. Anfragen erscheinen hier und werden vom Agenten ausgeführt; nichts geschieht unbemerkt.</value>
+  </data>
 </root>

@@ -28,8 +28,20 @@
 # submission -> Packages -> drag and drop.
 
 param(
-    [string]$Version = "1.3.0.0"
+    [string]$Version = ""
 )
+
+# Derive the version from the package manifest when not passed explicitly, so a
+# local run cannot produce an artifact labelled with a stale release. CI always
+# passes -Version (from STORE_VERSION), so this only affects manual use.
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    $manifest = "src\Becetti.Security.App\Package.appxmanifest"
+    $identity = [regex]::Match((Get-Content $manifest -Raw), '<Identity\b[^>]*>', 'Singleline')
+    $m = [regex]::Match($identity.Value, 'Version="(?<major>\d+)\.(?<minor>\d+)\.(?<build>\d+)\.\d+"')
+    if (-not $m.Success) { throw "No -Version supplied and <Identity Version> could not be read from $manifest." }
+    $Version = "$($m.Groups['major'].Value).$($m.Groups['minor'].Value).$($m.Groups['build'].Value).0"
+    Write-Host "Version not supplied - using $Version from $manifest"
+}
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent

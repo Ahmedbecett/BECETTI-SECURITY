@@ -85,19 +85,26 @@ The Windows build/test and PostgreSQL migration checks passed in [this CI run](h
 
 ## Repository guide
 
-| Path | Purpose |
-| --- | --- |
-| [`src/Becetti.Security.App`](src/Becetti.Security.App) | Windows desktop application |
-| [`src/Becetti.Security.Core`](src/Becetti.Security.Core) | Endpoint services and shared security logic |
-| [`src/Becetti.Security.Api`](src/Becetti.Security.Api) | Management API and web console |
-| [`src/Becetti.Security.Enroll`](src/Becetti.Security.Enroll) | Headless enrollment utility |
-| [`tests`](tests) | Automated unit and integration tests |
-| [`observability`](observability) | Prometheus configuration and Grafana dashboards |
-| [`packaging`](packaging) and [`scripts`](scripts) | Packaging and deployment tools |
-| [`store`](store) | Store submission and listing materials |
+- `src/Becetti.Security.Core/` — Platform services, YARA orchestration, EDR/Hardening, MITRE ATT&CK, `abuse.ch` Threat Feeds, GeoIP Radar, Privacy Hardener, Auto-Updater, Localization (6 languages)
+- `src/Becetti.Security.App/` — WinUI 3 Obsidian Carbon & Cyber Sapphire desktop application + `.resw` catalogs (`en-US`, `ar-SA`, `fr-FR`, `es-ES`, `de-DE`, `tr-TR`)
+- `tests/Becetti.Security.Core.Tests/` — Comprehensive xUnit test suite covering Core engines, EDR, Hardening, Forensics, Localization parity, and Global Wave services
+- `backend/becetti-ai/` — Vercel-hosted BECETTI AI backend proxy + Official 6-language Global Website (`https://becetti-ai-backend.vercel.app`)
+- `packaging/winget/` — Official Winget package manifest
+- `platform/` — Multi-tenant SOC platform: API, console, migrations (see [`platform/docs/`](platform/docs/))
+
+### What is and is not built
+
+Two documents state the limits rather than leaving them to be discovered:
+
+- [`platform/docs/ENDPOINT-AGENT.md`](platform/docs/ENDPOINT-AGENT.md) — real-time event collection, and the agent capabilities that are **not** implemented (local ONNX triage, minifilter driver, update installation).
+- [`platform/docs/SANDBOX.md`](platform/docs/SANDBOX.md) — sample detonation, and why the execution engine is labelled `simulated`.
+- `observability/` — Prometheus configuration and Grafana dashboards for the control plane and fleet
+- `store/` — Microsoft Store listing art, trailers and submission materials
+
 
 For setup and limitations, see [Control plane](docs/CONTROL-PLANE.md), [Deployment](docs/DEPLOYMENT.md), [Service levels](docs/SLA.md), and [Store submission](docs/STORE-SUBMISSION.md). For vulnerability reporting, see [SECURITY.md](SECURITY.md).
 
 ## License
 
 Copyright © 2026 Ahmed Becetti. All rights reserved. See [LICENSE](LICENSE) for the applicable terms and third-party license information in [`THIRD-PARTY-LICENSES`](THIRD-PARTY-LICENSES).
+Please review [`SECURITY.md`](SECURITY.md) for vulnerability reporting guidelines, cryptographic standards, and the zero-simulation policy — including the one component that is honestly labelled simulated, and why.

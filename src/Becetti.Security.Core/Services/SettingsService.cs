@@ -71,6 +71,115 @@ public sealed class SettingsService : ISettingsService
         var json = JsonSerializer.Serialize(Current, JsonOptions);
         await File.WriteAllTextAsync(SettingsPath, json, ct).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Synchronous save for background workers. Writes through a temporary file
+    /// and swaps it in, so a crash mid-write cannot leave a truncated settings
+    /// file that resets the user's configuration on next launch.
+    /// </summary>
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(DataDirectory);
+            var json = JsonSerializer.Serialize(Current, JsonOptions);
+            var temp = SettingsPath + ".tmp";
+            File.WriteAllText(temp, json);
+            if (File.Exists(SettingsPath)) File.Replace(temp, SettingsPath, null);
+            else File.Move(temp, SettingsPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Losing a settings write is recoverable; crashing the agent is not.
+        }
+    }
+}
+
+/// <summary>
+/// DPAPI-protected secret storage for long-lived credentials such as the
+/// platform agent key. Values live in <c>secrets.dat</c> next to the settings
+/// file, encrypted with the current Windows user's key.
+/// </summary>
+public sealed class SecretStore : ISecretStore
+{
+    private readonly string _filePath;
+    private readonly string _entropy = "BECETTI-SECURITY-secrets-v1";
+    private readonly object _gate = new();
+
+    public SecretStore(string? dataDirectory = null)
+    {
+        var dir = dataDirectory ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "BecettiSecurity");
+        Directory.CreateDirectory(dir);
+        _filePath = Path.Combine(dir, "secrets.dat");
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatformGuard("windows")]
+    public bool ProtectionActive => OperatingSystem.IsWindows();
+
+    public string? Get(string name)
+    {
+        var all = ReadAll();
+        return all.TryGetValue(name, out var value) ? value : null;
+    }
+
+    public void Set(string name, string value)
+    {
+        lock (_gate)
+        {
+            var all = ReadAll();
+            all[name] = value;
+            WriteAll(all);
+        }
+    }
+
+    public void Delete(string name)
+    {
+        lock (_gate)
+        {
+            var all = ReadAll();
+            if (all.Remove(name)) WriteAll(all);
+        }
+    }
+
+    private Dictionary<string, string> ReadAll()
+    {
+        try
+        {
+            if (!File.Exists(_filePath)) return new Dictionary<string, string>();
+
+            var bytes = File.ReadAllBytes(_filePath);
+            if (ProtectionActive)
+            {
+                var entropy = Encoding.UTF8.GetBytes(_entropy);
+                bytes = ProtectedData.Unprotect(bytes, entropy, DataProtectionScope.CurrentUser);
+            }
+            var json = Encoding.UTF8.GetString(bytes);
+            return JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new Dictionary<string, string>();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException)
+        {
+            // A corrupt or undecryptable secret file means "not enrolled"; the
+            // agent reports that honestly rather than pretending to have a key.
+            return new Dictionary<string, string>();
+        }
+    }
+
+    private void WriteAll(Dictionary<string, string> all)
+    {
+        var json = JsonSerializer.Serialize(all);
+        var bytes = Encoding.UTF8.GetBytes(json);
+        if (ProtectionActive)
+        {
+            var entropy = Encoding.UTF8.GetBytes(_entropy);
+            bytes = ProtectedData.Protect(bytes, entropy, DataProtectionScope.CurrentUser);
+        }
+        var temp = _filePath + ".tmp";
+        File.WriteAllBytes(temp, bytes);
+        if (File.Exists(_filePath)) File.Replace(temp, _filePath, null);
+        else File.Move(temp, _filePath);
+    }
 }
 
 /// <summary>DPAPI-protected token storage.</summary>

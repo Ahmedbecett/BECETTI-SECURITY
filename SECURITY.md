@@ -9,7 +9,9 @@
 
 ## Security Architecture Commitments
 
-1. **Zero Simulation / Verifiable Telemetry**: Every detection, firewall rule, registry state, YARA scan result, and threat feed match comes directly from Windows APIs, official VirusTotal YARA x64 binaries, or live public threat intelligence feeds (`abuse.ch`).
+1. **Zero Simulation / Verifiable Telemetry (Windows endpoint agent)**: Every detection, firewall rule, registry state, YARA scan result, and threat feed match in `src/` comes directly from Windows APIs, official VirusTotal YARA x64 binaries, or live public threat intelligence feeds (`abuse.ch`).
+
+   This commitment is scoped to the endpoint agent, and the scope is stated because `platform/` genuinely contains one simulated component: the sample-detonation engine (`platform/docs/SANDBOX.md`). It is labelled `simulated` in the database, in the API response and on the console screen, and no detection verdict depends on it. Where a capability does not exist — local ONNX inference, a kernel minifilter, update installation — it is documented as absent in `platform/docs/ENDPOINT-AGENT.md` rather than described as working.
 2. **Encrypted Quarantine Vault**: Quarantined artifacts are encrypted at rest using **AES-256-GCM** with random nonces and SHA-256 integrity verification on restore.
 3. **Privacy-Preserving Password Checks**: Password breach checks use the **HaveIBeenPwned k-Anonymity model** — only the first 5 hex characters of the SHA-1 hash leave the device; raw passwords are never transmitted or stored.
 4. **No Embedded Cloud Secrets**: The BECETTI AI backend proxy holds provider API keys exclusively on server-side Vercel environment variables, never in the Windows MSIX binary or repository.

@@ -53,3 +53,19 @@ __pycache__/
 src/Becetti.Security.App/Native/yara/win-x64/*.exe
 src/Becetti.Security.App/Native/yara/win-x64/yara-build-info.json
 src/Becetti.Security.App/Native/yara/win-x64/COPYING
+
+# ------------------------------------------------ platform/ (Node SOC backend) --
+platform/node_modules/
+platform/.env
+platform/.env.*
+!platform/.env.example
+# PGlite data directories (local database state, never source)
+platform/.pgdata/
+platform/*.pgdata/
+**/pgdata/
+# Runtime output
+platform/coverage/
+platform/*.log
+platform/tmp/
+# Local databases and dumps
+*.dump

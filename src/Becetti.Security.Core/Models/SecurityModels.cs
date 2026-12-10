@@ -1022,3 +1022,34 @@ public sealed class IpReputationCheckRecord
         _ => "Unknown"
     };
 }
+
+/// <summary>
+/// A workspace (tenant) the signed-in user can work in.
+///
+/// A consultant or MSSP analyst belongs to several customers at once, so the
+/// desktop app must show which one is active. <see cref="ViaPartner"/> marks a
+/// workspace the user reaches through a provider rather than as its own staff —
+/// the difference matters because the user's rights inside it are lower.
+/// </summary>
+public sealed class WorkspaceSummary
+{
+    public string Id { get; init; } = string.Empty;
+    public string Slug { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public string? Plan { get; init; }
+
+    /// <summary>Effective role in this workspace (owner, admin, analyst, responder, viewer, auditor).</summary>
+    public string Role { get; init; } = string.Empty;
+
+    /// <summary>True when the current token is already scoped to this workspace.</summary>
+    public bool IsCurrent { get; init; }
+
+    /// <summary>True when access comes through a managing partner rather than membership.</summary>
+    public bool ViaPartner { get; init; }
+
+    public string? PartnerName { get; init; }
+
+    public string DisplayName => ViaPartner && !string.IsNullOrWhiteSpace(PartnerName)
+        ? $"{Name} — via {PartnerName}"
+        : Name;
+}

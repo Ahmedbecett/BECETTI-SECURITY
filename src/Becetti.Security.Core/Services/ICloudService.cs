@@ -25,6 +25,18 @@ public interface ICloudService
     /// <summary>Sends a real check-in for this installation (its stable local device id, name, platform and app version) so it appears on the multi-device dashboard.</summary>
     Task<OperationResult<DeviceSummary>> SendDeviceHeartbeatAsync(string deviceName, string platform, string appVersion, CancellationToken ct = default);
 
+    /// <summary>
+    /// Every workspace this account can work in. Required for any deployment where
+    /// one person covers several customers (a consultant or an MSSP analyst).
+    /// </summary>
+    Task<OperationResult<IReadOnlyList<WorkspaceSummary>>> GetWorkspacesAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Switch the active workspace. Rotates the stored session, so the caller must
+    /// treat the previous tokens as dead afterwards.
+    /// </summary>
+    Task<OperationResult<WorkspaceSummary>> SwitchWorkspaceAsync(string tenantId, CancellationToken ct = default);
+
     /// <summary>Lists every real device registered under the signed-in account, most recently seen first.</summary>
     Task<OperationResult<IReadOnlyList<DeviceSummary>>> GetDevicesAsync(CancellationToken ct = default);
 

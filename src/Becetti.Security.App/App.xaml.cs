@@ -68,6 +68,7 @@ public partial class App : Application
         var services = new ServiceCollection();
         services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<ITokenStore, TokenStore>();
+        services.AddSingleton<ISecretStore, SecretStore>();
         services.AddSingleton<IDefenderService, DefenderService>();
         services.AddSingleton<ISystemInfoService, SystemInfoService>();
         services.AddSingleton<IPcHealthService, PcHealthService>();
@@ -183,6 +184,12 @@ public partial class App : Application
         services.AddSingleton<AgentBrandingState>();
 
         services.AddHttpClient<ICloudService, CloudService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
+        services.AddHttpClient<IPlatformAgentService, PlatformAgentService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
+        // One live event stream for the process. Registered as a singleton so the
+        // agent loop and any page that displays channel status observe the same
+        // subscription rather than each creating an OS watcher.
+        services.AddSingleton<IEventStreamService, EventStreamService>();
+        services.AddSingleton<PlatformAgentRunner>();
         services.AddHttpClient<IBecettiAiService, BecettiAiService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<ISupportTicketService, SupportTicketService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IYaraEngineService, YaraEngineService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
@@ -210,6 +217,7 @@ public partial class App : Application
         services.AddTransient<InfrastructureComplianceViewModel>();
         services.AddTransient<ProtectionViewModel>();
         services.AddTransient<CloudViewModel>();
+        services.AddTransient<PlatformAgentViewModel>();
         services.AddTransient<ThreatsViewModel>();
         services.AddTransient<PrivacyViewModel>();
         services.AddTransient<HistoryViewModel>();
@@ -723,6 +731,14 @@ public partial class App : Application
                 };
                 if (settings.Current.ScheduledScanEnabled)
                     scanScheduler.Start();
+
+                // SOC platform agent: opt-in only, and only once a platform is
+                // configured. The runner checks consent on every tick, so turning
+                // reporting off in Settings stops it without an app restart.
+                if (settings.Current.TelemetryOptIn && !string.IsNullOrWhiteSpace(settings.Current.PlatformBaseUrl))
+                {
+                    Services.GetRequiredService<PlatformAgentRunner>().Start();
+                }
             }
             catch
             {

@@ -212,6 +212,111 @@ public sealed class CloudService : ICloudService
         return OperationResult<IReadOnlyList<DeviceSummary>>.Ok(devices, $"{devices.Count} device(s) on this account.");
     }
 
+    // ------------------------------------------------------------ workspaces ---
+
+    /// <summary>
+    /// Every workspace this account can work in.
+    ///
+    /// Needed before anything else in a multi-customer deployment: without it the
+    /// app can only ever use whichever workspace the login happened to select.
+    /// </summary>
+    public async Task<OperationResult<IReadOnlyList<WorkspaceSummary>>> GetWorkspacesAsync(CancellationToken ct = default)
+    {
+        var notConfigured = CheckConfigured();
+        if (notConfigured is not null)
+            return OperationResult<IReadOnlyList<WorkspaceSummary>>.Fail(notConfigured.Message, notConfigured.ErrorCode);
+
+        if (!IsAuthenticated)
+            return OperationResult<IReadOnlyList<WorkspaceSummary>>.Fail("Not signed in.", "NOT_AUTHENTICATED");
+
+        var result = await SendAsync<WorkspaceListDto>(HttpMethod.Get, "/api/v1/auth/workspaces", null, ct).ConfigureAwait(false);
+        if (!result.Success || result.Value is null)
+            return OperationResult<IReadOnlyList<WorkspaceSummary>>.Fail(result.Message, result.ErrorCode);
+
+        IReadOnlyList<WorkspaceSummary> workspaces = result.Value.Workspaces
+            .Select(w => new WorkspaceSummary
+            {
+                Id = w.Id,
+                Slug = w.Slug,
+                Name = w.Name,
+                Plan = w.Plan,
+                Role = w.Role ?? string.Empty,
+                IsCurrent = w.Current,
+                ViaPartner = w.ViaPartner,
+                PartnerName = w.PartnerName,
+            })
+            .ToList();
+
+        return OperationResult<IReadOnlyList<WorkspaceSummary>>.Ok(
+            workspaces,
+            workspaces.Count == 1
+                ? "1 workspace."
+                : $"{workspaces.Count} workspaces.");
+    }
+
+    /// <summary>
+    /// Switch the active workspace.
+    ///
+    /// The server rotates the session rather than mutating it, so this method must
+    /// replace both stored tokens — keeping the old refresh token would leave the
+    /// app unable to refresh after the switch, and would leave a token for the
+    /// previous customer on disk.
+    /// </summary>
+    public async Task<OperationResult<WorkspaceSummary>> SwitchWorkspaceAsync(string tenantId, CancellationToken ct = default)
+    {
+        var notConfigured = CheckConfigured();
+        if (notConfigured is not null)
+            return OperationResult<WorkspaceSummary>.Fail(notConfigured.Message, notConfigured.ErrorCode);
+
+        if (!IsAuthenticated)
+            return OperationResult<WorkspaceSummary>.Fail("Not signed in.", "NOT_AUTHENTICATED");
+
+        if (string.IsNullOrWhiteSpace(tenantId))
+            return OperationResult<WorkspaceSummary>.Fail("Choose a workspace to switch to.", "NO_TENANT");
+
+        // Present the current refresh token so the server can revoke it. Without
+        // it the previous customer's session would stay refreshable.
+        var previous = await _tokens.LoadAsync(ct).ConfigureAwait(false);
+        var payload = new { refreshToken = previous?.RefreshToken };
+
+        var result = await SendAsync<SwitchDto>(
+            HttpMethod.Post, $"/api/v1/auth/workspaces/{tenantId}/switch", payload, ct).ConfigureAwait(false);
+
+        if (!result.Success || result.Value is null)
+            return OperationResult<WorkspaceSummary>.Fail(result.Message, result.ErrorCode);
+
+        var dto = result.Value;
+        if (string.IsNullOrWhiteSpace(dto.AccessToken))
+            return OperationResult<WorkspaceSummary>.Fail(
+                "The server did not return a session for that workspace.", "EMPTY_TOKEN");
+
+        var tokens = new AuthTokens
+        {
+            AccessToken = dto.AccessToken,
+            RefreshToken = dto.RefreshToken ?? string.Empty,
+            ExpiresAt = dto.AccessExpiresAt ?? DateTimeOffset.UtcNow.AddMinutes(15),
+        };
+
+        // Persist before updating the in-memory token: if the disk write fails the
+        // user stays in the previous workspace rather than holding a session the
+        // app cannot restore after a restart.
+        await _tokens.SaveAsync(tokens, ct).ConfigureAwait(false);
+        AccessToken = tokens.AccessToken;
+
+        var workspace = new WorkspaceSummary
+        {
+            Id = dto.Tenant?.Id ?? tenantId,
+            Slug = dto.Tenant?.Slug ?? string.Empty,
+            Name = dto.Tenant?.Name ?? string.Empty,
+            Role = dto.Tenant?.Role ?? string.Empty,
+            IsCurrent = true,
+            ViaPartner = dto.Tenant?.ViaPartner ?? false,
+        };
+
+        return OperationResult<WorkspaceSummary>.Ok(workspace, $"Switched to {workspace.Name}."
+            + (workspace.ViaPartner ? " (managed by your service provider)" : string.Empty));
+    }
+
     public async Task<OperationResult> RemoveDeviceAsync(string deviceId, CancellationToken ct = default)
     {
         var notConfigured = CheckConfigured();
@@ -410,6 +515,31 @@ public sealed class CloudService : ICloudService
     private sealed class MeDto
     {
         [JsonPropertyName("email")] public string Email { get; set; } = string.Empty;
+    }
+
+    private sealed class WorkspaceListDto
+    {
+        [JsonPropertyName("workspaces")] public List<WorkspaceDto> Workspaces { get; set; } = new();
+    }
+
+    private sealed class WorkspaceDto
+    {
+        [JsonPropertyName("id")] public string Id { get; set; } = string.Empty;
+        [JsonPropertyName("slug")] public string Slug { get; set; } = string.Empty;
+        [JsonPropertyName("name")] public string Name { get; set; } = string.Empty;
+        [JsonPropertyName("plan")] public string? Plan { get; set; }
+        [JsonPropertyName("role")] public string? Role { get; set; }
+        [JsonPropertyName("current")] public bool Current { get; set; }
+        [JsonPropertyName("viaPartner")] public bool ViaPartner { get; set; }
+        [JsonPropertyName("partnerName")] public string? PartnerName { get; set; }
+    }
+
+    private sealed class SwitchDto
+    {
+        [JsonPropertyName("tenant")] public WorkspaceDto? Tenant { get; set; }
+        [JsonPropertyName("accessToken")] public string AccessToken { get; set; } = string.Empty;
+        [JsonPropertyName("refreshToken")] public string? RefreshToken { get; set; }
+        [JsonPropertyName("accessExpiresAt")] public DateTimeOffset? AccessExpiresAt { get; set; }
     }
 
     private sealed class DeviceDto

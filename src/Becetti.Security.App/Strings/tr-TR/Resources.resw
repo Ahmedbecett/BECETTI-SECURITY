@@ -1491,4 +1491,64 @@ BECETTI SECURITY never simulates or fabricates detections.</value>
   <data name="SupportMailtoAddressLabel.Text" xml:space="preserve">
     <value>Yedek e-posta adresi: </value>
   </data>
+  <data name="NavPlatformAgent.Content" xml:space="preserve">
+    <value>SOC bağlantısı</value>
+  </data>
+  <data name="TitlePlatformAgent.Text" xml:space="preserve">
+    <value>SOC bağlantısı</value>
+  </data>
+  <data name="SubtitlePlatformAgent.Text" xml:space="preserve">
+    <value>Analistlerin burada ne olduğunu görebilmesi ve yanıt verebilmesi için bu cihazı bir BECETTI SOC platformuna bağlayın. Kaydolup raporlamayı açmadan bu cihazdan hiçbir şey çıkmaz.</value>
+  </data>
+  <data name="PlatformAgentConsentBar.Title" xml:space="preserve">
+    <value>Raporlama kapalı</value>
+  </data>
+  <data name="PlatformAgentConsentBar.Message" xml:space="preserve">
+    <value>Bu cihaz kayıtlı ancak raporlama duraklatıldı. SOC biriminize hiçbir şey gönderilmiyor.</value>
+  </data>
+  <data name="PlatformAgentServerLabel.Text" xml:space="preserve">
+    <value>Platform adresi</value>
+  </data>
+  <data name="PlatformAgentServerHint.Text" xml:space="preserve">
+    <value>SOC biriminizin size verdiği adres. Üretimde HTTPS olmalıdır; düz HTTP yalnızca yerel bir test sunucusu için kabul edilir.</value>
+  </data>
+  <data name="PlatformAgentUrlBox.PlaceholderText" xml:space="preserve">
+    <value>https://soc.example.com</value>
+  </data>
+  <data name="PlatformAgentSaveUrlButton.Content" xml:space="preserve">
+    <value>Kaydet</value>
+  </data>
+  <data name="PlatformAgentEnrollLabel.Text" xml:space="preserve">
+    <value>Kayıt</value>
+  </data>
+  <data name="PlatformAgentCodeHint.Text" xml:space="preserve">
+    <value>SOC portalınızdaki kayıt kodunu yapıştırın. Kod tek kullanımlıktır ve süresi dolgu; reddedilirse yeni bir kod isteyin.</value>
+  </data>
+  <data name="PlatformAgentCodeBox.PlaceholderText" xml:space="preserve">
+    <value>Kayıt kodu</value>
+  </data>
+  <data name="PlatformAgentEnrollButton.Content" xml:space="preserve">
+    <value>Bu cihazı kaydet</value>
+  </data>
+  <data name="PlatformAgentUnenrollButton.Content" xml:space="preserve">
+    <value>Kaldır</value>
+  </data>
+  <data name="PlatformAgentReportingLabel.Text" xml:space="preserve">
+    <value>Raporlama</value>
+  </data>
+  <data name="PlatformAgentToggleConsentButton.Content" xml:space="preserve">
+    <value>Raporlamayı başlat veya durdur</value>
+  </data>
+  <data name="PlatformAgentSendNowButton.Content" xml:space="preserve">
+    <value>Kuyruktaki olayları şimdi gönder</value>
+  </data>
+  <data name="PlatformAgentCheckinButton.Content" xml:space="preserve">
+    <value>SOC birimiyle iletişim kur</value>
+  </data>
+  <data name="PlatformAgentActionsLabel.Text" xml:space="preserve">
+    <value>SOC biriminizin istediği eylemler</value>
+  </data>
+  <data name="PlatformAgentActionsHint.Text" xml:space="preserve">
+    <value>SOC biriminiz bu cihazdan tarama çalıştırmasını, ağdan kendini yalıtmasını veya kanıt toplamasını isteyebilir. İstekler burada görünür ve aracı tarafından yerine getirilir; hiçbir şey sessizce olmaz.</value>
+  </data>
 </root>

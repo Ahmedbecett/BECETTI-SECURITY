@@ -311,6 +311,41 @@ jobs:
               printf '::warning title=Schema diff (continued)::%s\n' "$line"
             done
           fi
+  platform-tests:
+    # The SOC platform (platform/) is a separate Node service with its own
+    # 216-test suite, including the console: every page module is executed
+    # against a real seeded API. Without this job a console regression could
+    # merge green, because the C# suite knows nothing about it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: platform
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: platform/package-lock.json
+
+      - name: Install dependencies
+        # `npm ci` needs a lockfile that matches package.json exactly; it does
+        # not exist for every dependency here, so install from the manifest.
+        run: npm install --no-audit --no-fund
+
+      - name: Run the platform and console test suite
+        # `npm test` rather than `node --test 'tests/*.test.js'`: Node 20 (this
+        # job's runtime) does not expand a quoted glob, so quoting it makes the
+        # runner look for a file literally named "*.test.js", find nothing and
+        # exit 1 in under a second. The npm script leaves the glob unquoted so
+        # the shell expands it.
+        run: npm test
+
+      - name: Audit SQL, permissions, rules and schema
+        run: npm run check
 
   package-msix:
     # Builds a real, installable MSIX of the WinUI 3 app. Package.appxmanifest's
@@ -367,20 +402,50 @@ jobs:
           # Name+Publisher+Version, which Windows refuses ("already installed"). Mixing in
           # the run attempt keeps every published package a real, newer identity.
           $build = ([int]"${{ github.run_number }}") * 10 + ([int]"${{ github.run_attempt }}") - 10
+          # Read the product version from the manifest rather than assuming
+          # "1.0.0". The previous code matched the literal Version="1.0.0.0", so
+          # the moment the product moved to 1.1.0 the replace silently found
+          # nothing - and the only reason that was safe is the guard below, which
+          # failed the whole release. Deriving major.minor.build from the manifest
+          # makes a version bump a one-line change and still guarantees the
+          # stamped identity is unique per build.
           $original = Get-Content $manifestPath -Raw
-          # Match the bare Identity Version="a.b.c.d" — never MinVersion="..."
-          # (the (?<!Min) lookbehind keeps that match from being hijacked).
-          $m = [regex]::Match($original, '(?<!Min)Version="(\d+)\.(\d+)\.(\d+)\.(\d+)"')
-          if (-not $m.Success) {
-            Write-Host "::error::Package.appxmanifest has no Identity Version=`"a.b.c.d`" attribute - refusing to build with an unverified version."
+          # Anchor on the <Identity ...> element. A bare /Version="x.y.z.w"/ also
+          # matches MinVersion="10.0.17763.0" on <TargetDeviceFamily>, so an
+          # unanchored replace would rewrite the minimum OS version to the
+          # package version and quietly drop Windows 10 support. Only the
+          # Identity version may be stamped.
+          $identity = [regex]::Match($original, '<Identity\b[^>]*>', 'Singleline')
+          if (-not $identity.Success) {
+            Write-Host "::error::No <Identity> element in $manifestPath - refusing to build with an unverified version."
             exit 1
           }
-          $base = "$($m.Groups[1].Value).$($m.Groups[2].Value).$($m.Groups[3].Value)"
-          $version = "$base.$build"
-          $patched = $original.Remove($m.Index, $m.Length).Insert($m.Index, "Version=`"$version`"")
+          $m = [regex]::Match($identity.Value, 'Version="(?<major>\d+)\.(?<minor>\d+)\.(?<build>\d+)\.\d+"')
+          if (-not $m.Success) {
+            Write-Host "::error::Could not read the product version from <Identity> in $manifestPath - refusing to build."
+            exit 1
+          }
+          $productVersion = "$($m.Groups['major'].Value).$($m.Groups['minor'].Value).$($m.Groups['build'].Value)"
+          $version = "$productVersion.$build"
+          $stampedIdentity = $identity.Value -replace 'Version="\d+\.\d+\.\d+\.\d+"', "Version=`"$version`""
+          $patched = $original.Remove($identity.Index, $identity.Length).Insert($identity.Index, $stampedIdentity)
+          if ($patched -eq $original) {
+            Write-Host "::error::Could not stamp a unique build version into $manifestPath - refusing to build."
+            exit 1
+          }
+          # Prove the OS floor survived: the package must still declare the same
+          # MinVersion it declared before stamping.
+          $before = [regex]::Match($original, 'MinVersion="(?<v>[\d.]+)"').Groups['v'].Value
+          $after = [regex]::Match($patched, 'MinVersion="(?<v>[\d.]+)"').Groups['v'].Value
+          if ($before -ne $after) {
+            Write-Host "::error::Stamping changed the minimum OS version ($before -> $after) - refusing to build."
+            exit 1
+          }
+          Write-Host "Product version: $productVersion (from the manifest)"
           Set-Content -Path $manifestPath -Value $patched -Encoding utf8 -NoNewline
-          Write-Host "Package version for this build: $version (base $base from the manifest; source repo file is untouched - this only patches the CI runner's checkout)."
+          Write-Host "Package version for this build: $version (base $productVersion from the manifest; source repo file is untouched - this only patches the CI runner's checkout)."
           "PACKAGE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PRODUCT_VERSION=$productVersion" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Setup .NET 8 SDK
         uses: actions/setup-dotnet@v6
@@ -826,6 +891,79 @@ jobs:
           new_id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .id)
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$new_id" -F make_latest=true
           echo "GitHub 'latest' alias now points at: $tag"
+
+      # A per-commit tag proves a build exists; it is not a release a customer can
+      # cite. Support, procurement and the in-app updater all need "the current
+      # version" to have one stable URL that does not change under their feet.
+      # This publishes <major>.<minor>.<build> (from CHANGELOG.md) as its own
+      # release, and only when the product version actually changed - otherwise
+      # every push would fight over the same tag.
+      - name: Publish the versioned product release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Read the product version from the changelog so the release name and
+          # the notes in one file are the single source of truth.
+          $line = Select-String -Path CHANGELOG.md -Pattern '^## \[(?<v>\d+\.\d+\.\d+)\]' | Select-Object -First 1
+          if (-not $line) {
+            Write-Host "::warning::No '## [x.y.z]' heading in CHANGELOG.md - skipping the versioned release."
+            exit 0
+          }
+          $productVersion = $line.Matches[0].Groups['v'].Value
+          $tag = "v$productVersion"
+
+          # Skip when this version is already published; a rebuild of the same
+          # version must not overwrite a download customers may already hold.
+          $exists = gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag already exists - leaving it untouched. Bump CHANGELOG.md to publish a new version."
+            exit 0
+          }
+
+          # Extract just this version's section for the release body. Select-String
+          # returns 1-based LineNumber, so convert before indexing the array.
+          $allLines = Get-Content CHANGELOG.md
+          $hit = $allLines | Select-String -Pattern "^## \[$([regex]::Escape($productVersion))\]" | Select-Object -First 1
+          $section = @()
+          if ($hit) {
+            $headingIndex = $hit.LineNumber - 1
+            for ($n = $headingIndex + 1; $n -lt $allLines.Count; $n++) {
+              if ($allLines[$n] -match '^## \[') { break }
+              $section += $allLines[$n]
+            }
+          }
+          $notes = ($section -join "`n").Trim()
+          if (-not $notes) { $notes = "See CHANGELOG.md." }
+
+          $fullNotes = @"
+          **BECETTI SECURITY $productVersion** - Windows desktop (x64)
+
+          $notes
+
+          ---
+
+          Package version: $env:PACKAGE_VERSION (this build). Built from commit $env:GITHUB_SHA.
+          Publisher: CN=A5D5DC31-4A15-4059-8030-D96C51054596.
+
+          Signed with a self-signed certificate, so Windows shows a one-time trust
+          prompt. Install steps and the 0x800B010A fix are in INSTALL.txt below;
+          certificate SHA-256: $env:CERT_SHA256.
+
+          This is a self-contained sideload build (bundles .NET 8 and Windows App
+          Runtime 1.8). It is not a Microsoft Store submission artifact - Store
+          distribution re-signs the package and removes the trust step entirely.
+          "@
+
+          gh release create $tag `
+            "packaging/output/$env:MSIX_FILENAME" `
+            packaging/output/BecettiTestCert.cer `
+            packaging/output/INSTALL.txt `
+            --repo $env:GITHUB_REPOSITORY `
+            --title "BECETTI SECURITY $productVersion" `
+            --notes $fullNotes `
+            --latest=false
+          Write-Host "Versioned release: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"
 
       # The winget manifest used to carry `releases/latest/download/BECETTI-SECURITY_x64.msix`
       # plus a placeholder hash. Neither can ever be correct: the sideload asset

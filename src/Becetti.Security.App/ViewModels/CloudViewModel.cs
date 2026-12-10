@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Linq;
 using Becetti.Security.Core.Models;
 using Becetti.Security.Core.Services;
 
@@ -42,6 +43,9 @@ public sealed class CloudViewModel : ViewModelBase
         CheckReputationCommand = new RelayCommand(CheckReputationAsync);
         RefreshAccountCommand = new RelayCommand(RefreshAccountAsync);
         RefreshDevicesCommand = new RelayCommand(RefreshDevicesAsync, () => !IsBusy);
+        RefreshWorkspacesCommand = new RelayCommand(RefreshWorkspacesAsync, () => !IsBusy);
+        SwitchWorkspaceCommand = new RelayCommand(SwitchSelectedWorkspaceAsync,
+            () => !IsBusy && SelectedWorkspace is { IsCurrent: false });
     }
 
     public RelayCommand TestConnectionCommand { get; }
@@ -53,7 +57,36 @@ public sealed class CloudViewModel : ViewModelBase
     public RelayCommand RefreshAccountCommand { get; }
     public RelayCommand RefreshDevicesCommand { get; }
 
+    /// <summary>Reload the list of workspaces this account can reach.</summary>
+    public RelayCommand RefreshWorkspacesCommand { get; }
+
+    /// <summary>Switch to <see cref="SelectedWorkspace"/>.</summary>
+    public RelayCommand SwitchWorkspaceCommand { get; }
+
     public ObservableCollection<DeviceSummary> Devices { get; } = new();
+
+    /// <summary>
+    /// Workspaces this account can work in. A consultant or MSSP analyst sees more
+    /// than one here; a single-company customer sees exactly one and the UI can
+    /// hide the switcher entirely.
+    /// </summary>
+    public ObservableCollection<WorkspaceSummary> Workspaces { get; } = new();
+
+    public bool HasMultipleWorkspaces => Workspaces.Count > 1;
+
+    private WorkspaceSummary? _selectedWorkspace;
+
+    /// <summary>The workspace currently highlighted in the switcher.</summary>
+    public WorkspaceSummary? SelectedWorkspace
+    {
+        get => _selectedWorkspace;
+        set
+        {
+            if (SetProperty(ref _selectedWorkspace, value))
+                SwitchWorkspaceCommand.RaiseCanExecuteChanged();
+        }
+    }
+
     public bool HasDevices => Devices.Count > 0;
     public string DevicesStatusText { get => _devicesStatusText; set => SetProperty(ref _devicesStatusText, value); }
 
@@ -114,6 +147,79 @@ public sealed class CloudViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Load every workspace the account can reach. Safe to call before sign-in:
+    /// it simply leaves the list empty.
+    /// </summary>
+    public async Task RefreshWorkspacesAsync()
+    {
+        if (IsBusy || !IsSignedIn)
+            return;
+
+        IsBusy = true;
+        try
+        {
+            var result = await _cloud.GetWorkspacesAsync();
+            Workspaces.Clear();
+            if (result.Success && result.Value is not null)
+            {
+                foreach (var w in result.Value)
+                    Workspaces.Add(w);
+            }
+
+            // Keep the selection meaningful across a reload rather than losing it.
+            SelectedWorkspace = Workspaces.FirstOrDefault(w => w.IsCurrent) ?? Workspaces.FirstOrDefault();
+            OnPropertyChanged(nameof(HasMultipleWorkspaces));
+            RefreshWorkspacesCommand.RaiseCanExecuteChanged();
+            SwitchWorkspaceCommand.RaiseCanExecuteChanged();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Switch to another workspace. The server rotates the session, so everything
+    /// on screen belongs to the previous customer until this method reloads it —
+    /// which is why the reload is not optional here.
+    /// </summary>
+    private async Task SwitchSelectedWorkspaceAsync() => await SwitchWorkspaceAsync(SelectedWorkspace);
+
+    public async Task SwitchWorkspaceAsync(WorkspaceSummary? workspace)
+    {
+        if (IsBusy || workspace is null || workspace.IsCurrent)
+            return;
+
+        IsBusy = true;
+        ClearMessages();
+        try
+        {
+            var result = await _cloud.SwitchWorkspaceAsync(workspace.Id);
+            if (!result.Success)
+            {
+                ErrorMessage = result.Message;
+                return;
+            }
+
+            StatusMessage = result.Message;
+            await _events.RecordAsync("cloud.workspace_switched",
+                $"Switched workspace to {workspace.Name}", true);
+
+            // Reload everything that is tenant-scoped. Leaving the previous
+            // customer's devices on screen after a switch would be a data-leak
+            // by accident, and the user cannot tell which customer they are in.
+            Devices.Clear();
+            OnPropertyChanged(nameof(HasDevices));
+            await RefreshWorkspacesAsync();
+            await RefreshDevicesAsync();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     public async Task LoginAsync()
     {
         if (IsBusy)
@@ -136,6 +242,8 @@ public sealed class CloudViewModel : ViewModelBase
             }
 
             await RefreshAccountAsync();
+            if (IsSignedIn)
+                await RefreshWorkspacesAsync();
         }
         finally
         {

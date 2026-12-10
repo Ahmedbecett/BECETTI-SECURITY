@@ -24,6 +24,11 @@
          official WMI client API. Guarded with OperatingSystem.IsWindows(); this project
          targets plain net8.0 so the type is not part of the default reference assemblies. -->
     <PackageReference Include="System.Management" Version="8.0.0" />
+    <!-- Real Windows event log access (EventLogReader) for the SOC platform agent's
+         collection loop: Security / System / Defender records are read with a
+         time-bounded query. Guarded with OperatingSystem.IsWindows(); this project
+         targets plain net8.0 so the types are not in the default reference set. -->
+    <PackageReference Include="System.Diagnostics.EventLog" Version="8.0.0" />
   </ItemGroup>
 
   <ItemGroup>

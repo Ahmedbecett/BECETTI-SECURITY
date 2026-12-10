@@ -1491,4 +1491,64 @@
   <data name="SupportMailtoAddressLabel.Text" xml:space="preserve">
     <value>عنوان البريد الاحتياطي: </value>
   </data>
+  <data name="NavPlatformAgent.Content" xml:space="preserve">
+    <value>الاتصال بمركز العمليات</value>
+  </data>
+  <data name="TitlePlatformAgent.Text" xml:space="preserve">
+    <value>الاتصال بمركز العمليات الأمنية</value>
+  </data>
+  <data name="SubtitlePlatformAgent.Text" xml:space="preserve">
+    <value>اربط هذا الجهاز بمنصة BECETTI لمركز العمليات الأمنية ليتمكن المحللون من رؤية ما حدث هنا والاستجابة له. لا يغادر أي شيء هذا الجهاز حتى تقوم بالتسجيل وتشغيل الإبلاغ.</value>
+  </data>
+  <data name="PlatformAgentConsentBar.Title" xml:space="preserve">
+    <value>الإبلاغ متوقف</value>
+  </data>
+  <data name="PlatformAgentConsentBar.Message" xml:space="preserve">
+    <value>هذا الجهاز مسجل ولكن الإبلاغ متوقف مؤقتًا. لا يتم إرسال أي شيء إلى مركز العمليات.</value>
+  </data>
+  <data name="PlatformAgentServerLabel.Text" xml:space="preserve">
+    <value>عنوان المنصة</value>
+  </data>
+  <data name="PlatformAgentServerHint.Text" xml:space="preserve">
+    <value>العنوان الذي وفره لك مركز العمليات. يجب أن يكون HTTPS في بيئة الإنتاج؛ ولا يُقبل HTTP العادي إلا لخادم اختبار محلي.</value>
+  </data>
+  <data name="PlatformAgentUrlBox.PlaceholderText" xml:space="preserve">
+    <value>https://soc.example.com</value>
+  </data>
+  <data name="PlatformAgentSaveUrlButton.Content" xml:space="preserve">
+    <value>حفظ</value>
+  </data>
+  <data name="PlatformAgentEnrollLabel.Text" xml:space="preserve">
+    <value>التسجيل</value>
+  </data>
+  <data name="PlatformAgentCodeHint.Text" xml:space="preserve">
+    <value>الصق رمز التسجيل من بوابة مركز العمليات. الرمز للاستخدام مرة واحدة وينتهي؛ اطلب رمزًا جديدًا إذا رُفض.</value>
+  </data>
+  <data name="PlatformAgentCodeBox.PlaceholderText" xml:space="preserve">
+    <value>رمز التسجيل</value>
+  </data>
+  <data name="PlatformAgentEnrollButton.Content" xml:space="preserve">
+    <value>تسجيل هذا الجهاز</value>
+  </data>
+  <data name="PlatformAgentUnenrollButton.Content" xml:space="preserve">
+    <value>إزالة</value>
+  </data>
+  <data name="PlatformAgentReportingLabel.Text" xml:space="preserve">
+    <value>الإبلاغ</value>
+  </data>
+  <data name="PlatformAgentToggleConsentButton.Content" xml:space="preserve">
+    <value>بدء أو إيقاف الإبلاغ</value>
+  </data>
+  <data name="PlatformAgentSendNowButton.Content" xml:space="preserve">
+    <value>إرسال الأحداث المنتظرة الآن</value>
+  </data>
+  <data name="PlatformAgentCheckinButton.Content" xml:space="preserve">
+    <value>تسجيل الحضور مع مركز العمليات</value>
+  </data>
+  <data name="PlatformAgentActionsLabel.Text" xml:space="preserve">
+    <value>الإجراءات المطلوبة من مركز العمليات</value>
+  </data>
+  <data name="PlatformAgentActionsHint.Text" xml:space="preserve">
+    <value>يمكن لمركز العمليات أن يطلب من هذا الجهاز تشغيل فحص أو عزل نفسه عن الشبكة أو جمع الأدلة. تظهر الطلبات هنا وينفذها الوكيل؛ ولا يحدث أي شيء بصمت.</value>
+  </data>
 </root>

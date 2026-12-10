@@ -44,6 +44,13 @@ jobs:
   build-store-package:
     runs-on: windows-latest
     timeout-minutes: 90
+    # The Store version is stated once here. It was previously hardcoded in two
+    # separate places (a validation comparison and the build invocation), which
+    # meant a product release required editing both and the check would reject
+    # any real bump. Requires the fourth component to be 0 - that field is
+    # reserved by the Store.
+    env:
+      STORE_VERSION: "1.3.0.0"
     steps:
       - uses: actions/checkout@v5
 
@@ -76,15 +83,15 @@ jobs:
             Write-Host "::error::Publisher is '$($id.Publisher)' - expected the Partner Center publisher ID. Confirm in Partner Center before changing it."
             exit 1
           }
-          if ($id.Version -ne "1.3.0.0") {
-            Write-Host "::error::Store version is '$($id.Version)' - must be 1.3.0.0 (Major.Minor.Build track the product release; fourth component reserved by the Store)."
+          if ($id.Version -ne $env:STORE_VERSION) {
+            Write-Host "::error::Store version is '$($id.Version)' - expected $env:STORE_VERSION. Update STORE_VERSION in this workflow and both manifests together."
             exit 1
           }
           Write-Host "Store identity matches the pinned Partner Center values."
 
       - name: Build the unsigned .msixupload and run WACK
         shell: pwsh
-        run: ./scripts/package-store-upload.ps1 -Version 1.3.0.0
+        run: ./scripts/package-store-upload.ps1 -Version $env:STORE_VERSION
 
       - name: Write a submission summary to the run page
         if: always()
@@ -195,7 +202,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $version = "1.3.0.0"
+          $version = $env:STORE_VERSION
           # When publishing from a tag, use it as the release tag so a refreshed
           # package gets its own release instead of silently replacing the bytes
           # of a package that may already be uploaded to Partner Center.

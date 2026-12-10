@@ -1490,4 +1490,64 @@ BECETTI SECURITY ne simule jamais de détections.</value>
   <data name="SupportMailtoAddressLabel.Text" xml:space="preserve">
     <value>Adresse e-mail de secours : </value>
   </data>
+  <data name="NavPlatformAgent.Content" xml:space="preserve">
+    <value>Connexion SOC</value>
+  </data>
+  <data name="TitlePlatformAgent.Text" xml:space="preserve">
+    <value>Connexion au SOC</value>
+  </data>
+  <data name="SubtitlePlatformAgent.Text" xml:space="preserve">
+    <value>Connectez cet appareil à une plateforme SOC BECETTI afin que les analystes puissent voir ce qui s’est passé ici et réagir. Rien ne quitte cet appareil tant que vous ne vous êtes pas enregistré et que vous n’avez pas activé le rapport.</value>
+  </data>
+  <data name="PlatformAgentConsentBar.Title" xml:space="preserve">
+    <value>Le rapport est désactivé</value>
+  </data>
+  <data name="PlatformAgentConsentBar.Message" xml:space="preserve">
+    <value>Cet appareil est enregistré mais le rapport est en pause. Rien n’est envoyé à votre SOC.</value>
+  </data>
+  <data name="PlatformAgentServerLabel.Text" xml:space="preserve">
+    <value>Adresse de la plateforme</value>
+  </data>
+  <data name="PlatformAgentServerHint.Text" xml:space="preserve">
+    <value>L’adresse fournie par votre SOC. En production, elle doit être en HTTPS ; le HTTP simple n’est accepté que pour un serveur de test local.</value>
+  </data>
+  <data name="PlatformAgentUrlBox.PlaceholderText" xml:space="preserve">
+    <value>https://soc.example.com</value>
+  </data>
+  <data name="PlatformAgentSaveUrlButton.Content" xml:space="preserve">
+    <value>Enregistrer</value>
+  </data>
+  <data name="PlatformAgentEnrollLabel.Text" xml:space="preserve">
+    <value>Enregistrement</value>
+  </data>
+  <data name="PlatformAgentCodeHint.Text" xml:space="preserve">
+    <value>Collez le code d’enregistrement de votre portail SOC. Le code est à usage unique et expire ; demandez-en un nouveau s’il est refusé.</value>
+  </data>
+  <data name="PlatformAgentCodeBox.PlaceholderText" xml:space="preserve">
+    <value>Code d’enregistrement</value>
+  </data>
+  <data name="PlatformAgentEnrollButton.Content" xml:space="preserve">
+    <value>Enregistrer cet appareil</value>
+  </data>
+  <data name="PlatformAgentUnenrollButton.Content" xml:space="preserve">
+    <value>Retirer</value>
+  </data>
+  <data name="PlatformAgentReportingLabel.Text" xml:space="preserve">
+    <value>Rapport</value>
+  </data>
+  <data name="PlatformAgentToggleConsentButton.Content" xml:space="preserve">
+    <value>Démarrer ou arrêter le rapport</value>
+  </data>
+  <data name="PlatformAgentSendNowButton.Content" xml:space="preserve">
+    <value>Envoyer maintenant les événements en attente</value>
+  </data>
+  <data name="PlatformAgentCheckinButton.Content" xml:space="preserve">
+    <value>Signaler sa présence au SOC</value>
+  </data>
+  <data name="PlatformAgentActionsLabel.Text" xml:space="preserve">
+    <value>Actions demandées par votre SOC</value>
+  </data>
+  <data name="PlatformAgentActionsHint.Text" xml:space="preserve">
+    <value>Votre SOC peut demander à cet appareil d’exécuter une analyse, de s’isoler du réseau ou de collecter des preuves. Les demandes apparaissent ici et sont exécutées par l’agent ; rien ne se fait en silence.</value>
+  </data>
 </root>

@@ -31,6 +31,34 @@ The workflow produces:
 - `BECETTI-SECURITY_1.3.0.0_x64.msixupload` (unsigned, for Partner Center)
 - `store-package-verification.txt` (identity/capabilities/payload/SHA-256)
 - `WACK-REPORT.xml` (must be all PASS, exit code 0)
+## Versioning rules
+
+Three version numbers exist and each has exactly one source of truth. Do not
+edit the derived ones by hand.
+
+| Version | Source of truth | Used for |
+| --- | --- | --- |
+| Product version (`1.1.0`) | newest `## [x.y.z]` heading in `CHANGELOG.md` | versioned release tag `v1.1.0`, release title, customer-facing notes |
+| Base package version (`1.1.0.0`) | `src/Becetti.Security.App/Package.appxmanifest` → `<Identity Version>` | Store submission (`STORE_VERSION` in `store-package.yml` must match) |
+| Sideload build version (`1.1.0.<n>`) | CI, computed from the run number | every sideload `.msix` so Windows always sees a real upgrade |
+
+To ship a new version:
+
+1. Add a `## [x.y.z] — YYYY-MM-DD` section to `CHANGELOG.md` describing the
+   change in terms the customer cares about.
+2. Bump `<Identity Version>` in `Package.appxmanifest` to `x.y.z.0`, and the
+   same value in `packaging/store/Package.store.appxmanifest`.
+3. Set `STORE_VERSION` in `.github/workflows/store-package.yml` to `x.y.z.0`.
+4. Push. CI stamps a unique fourth component, publishes the per-commit build,
+   and — because `v<x.y.z>` does not exist yet — publishes the versioned
+   release too. Re-pushing the same version leaves the existing versioned
+   release untouched, so a download a customer already holds never changes
+   under them.
+
+If the two manifests ever disagree, `prepare-store-package.ps1` fails the
+Store job rather than uploading a package with the wrong identity.
+
+
 
 ## Prerequisites
 1. Windows 10/11 machine with .NET 8 SDK, Windows SDK, Visual Studio 2022
@@ -85,10 +113,13 @@ CI package as-is":
 1. **The CI sideload package is not Store-submittable.** Microsoft: *"For
    Windows 10 or Windows 11 packages, the last (fourth) section of the version
    number is reserved for Store use and must be left as 0 when you build your
-   package"* (`app-package-requirements`). CI stamps `1.0.0.<run>` (currently
-   `1.0.0.981`) so testers get a distinct identity per build. The Store build
-   therefore uses **`1.0.0.0`**; Major.Minor.Build are the product release and
-   the Store fills the fourth field itself.
+   package"* (`app-package-requirements`). CI stamps `<major>.<minor>.<build>.<run>`
+   so testers get a distinct identity per build. The Store build therefore uses
+   **`<major>.<minor>.<build>.0`** (currently `1.1.0.0`); Major.Minor.Build are
+   the product release and the Store fills the fourth field itself. The
+   Major.Minor.Build components are read from `Package.appxmanifest`'s
+   `<Identity>` at build time, so bumping the product version is a one-line
+   change there plus a `CHANGELOG.md` entry.
 2. **A Store MSIX must not be signed with a local certificate.** Microsoft:
    *"The Microsoft Store will automatically re-sign your MSIX/AppX packages
    with a Microsoft certificate ... You don't need to provide a .pfx or .cer
