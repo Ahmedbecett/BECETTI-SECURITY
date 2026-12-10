@@ -1551,4 +1551,16 @@ BECETTI SECURITY never simulates or fabricates detections.</value>
   <data name="PlatformAgentActionsHint.Text" xml:space="preserve">
     <value>Su SOC puede pedir a este dispositivo que ejecute un análisis, se aísle de la red o recopile pruebas. Las solicitudes aparecen aquí y las ejecuta el agente; nada ocurre en silencio.</value>
   </data>
+  <data name="AdBannerLabel.Text" xml:space="preserve">
+    <value>PUBLICIDAD</value>
+  </data>
+  <data name="SettingsAdsTitle.Text" xml:space="preserve">
+    <value>Publicidad</value>
+  </data>
+  <data name="SettingsAdsHint.Text" xml:space="preserve">
+    <value>MG Ads muestra un banner de 728x90 y un anuncio a pantalla completa. Desactiva esta opción para detener todas las solicitudes de anuncios. Las funciones de seguridad no se ven afectadas.</value>
+  </data>
+  <data name="SettingsAdsToggle.Header" xml:space="preserve">
+    <value>Mostrar anuncios</value>
+  </data>
 </root>

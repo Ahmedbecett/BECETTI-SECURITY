@@ -91,6 +91,13 @@ try {
     & (Join-Path $PSScriptRoot "build-yara-win64.ps1")
 
     Write-Host ""
+    Write-Host "=== 2b/5 Building MG Ads host and runtime config (net472) ===" -ForegroundColor Cyan
+    # Must run BEFORE the app project is evaluated: the app's csproj includes
+    # MgAds\** and MgAdsHost\** as Content, and MSBuild globs them when the
+    # project loads. Credentials come from repository secrets via env vars.
+    & (Join-Path $PSScriptRoot "build-mgads-host.ps1")
+
+    Write-Host ""
     Write-Host "=== 3/5 Restoring (msbuild; single-project MSIX needs the packaging targets) ===" -ForegroundColor Cyan
     & msbuild "src\Becetti.Security.App\Becetti.Security.App.csproj" /t:Restore `
         /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64 `

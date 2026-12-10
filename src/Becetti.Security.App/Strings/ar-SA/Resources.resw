@@ -1551,4 +1551,16 @@
   <data name="PlatformAgentActionsHint.Text" xml:space="preserve">
     <value>يمكن لمركز العمليات أن يطلب من هذا الجهاز تشغيل فحص أو عزل نفسه عن الشبكة أو جمع الأدلة. تظهر الطلبات هنا وينفذها الوكيل؛ ولا يحدث أي شيء بصمت.</value>
   </data>
+  <data name="AdBannerLabel.Text" xml:space="preserve">
+    <value>إعلان</value>
+  </data>
+  <data name="SettingsAdsTitle.Text" xml:space="preserve">
+    <value>الإعلانات</value>
+  </data>
+  <data name="SettingsAdsHint.Text" xml:space="preserve">
+    <value>يعرض MG Ads بانر 728x90 وإعلاناً ملء الشاشة. أوقف هذا الخيار لإيقاف جميع طلبات الإعلانات. ميزات الحماية لا تتأثر.</value>
+  </data>
+  <data name="SettingsAdsToggle.Header" xml:space="preserve">
+    <value>إظهار الإعلانات</value>
+  </data>
 </root>

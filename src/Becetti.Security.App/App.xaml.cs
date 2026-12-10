@@ -312,6 +312,11 @@ public partial class App : Application
         if (brandingState.Current is { } currentBranding)
             mainWindow.ApplyTenantBranding(currentBranding.BrandName, currentBranding.PrimaryColor);
 
+        // MG Ads starts only after the first-run wizard has been completed.
+        // A first-run user sees the onboarding flow, not an interstitial ad.
+        if (settings.Current.OnboardingCompleted && settings.Current.AdsEnabled)
+            _ = mainWindow.StartMgAdsAsync();
+
         WireAdvancedSecurityGuards(settings, notifications, mainWindow.DispatcherQueue);
 
         // Handle Windows Explorer Right-Click ("Scan with BECETTI YARA") launch argument
