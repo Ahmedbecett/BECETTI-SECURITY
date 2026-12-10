@@ -3,18 +3,16 @@
 // accepts it, by making one real, cheap, read-only lookup (the SHA-256 of
 // an empty file — a constant, not a secret). Never reports
 // "configured"/"reachable" without having actually checked.
-const { getApiKey, setCors, vtFetch } = require("./_vtlib");
+const { getApiKey, vtFetch } = require("./_vtlib");
+const { guard } = require("./_security");
 
 // SHA-256 of a zero-byte file. Used only to probe that the key is accepted;
 // a 404 ("no report for this hash") still proves the key itself is valid.
 const PROBE_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
 module.exports = async (req, res) => {
-  setCors(res, "GET");
-  if (req.method === "OPTIONS") {
-    res.status(204).end();
-    return;
-  }
+  // Health probe: generous budget, methods "*" (same behaviour as before).
+  if (!guard(req, res, { methods: "*", bucket: "vt-health", limit: 60 })) return;
 
   const apiKey = getApiKey();
   if (!apiKey) {

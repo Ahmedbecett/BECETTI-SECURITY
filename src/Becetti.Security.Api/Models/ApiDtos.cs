@@ -9,6 +9,9 @@ public sealed class RegisterRequest
 
     [Required, MinLength(10), MaxLength(128)]
     public string Password { get; set; } = string.Empty;
+
+    [MaxLength(128)]
+    public string? OrganizationName { get; set; }
 }
 
 public sealed class LoginRequest
@@ -18,6 +21,10 @@ public sealed class LoginRequest
 
     [Required, MaxLength(128)]
     public string Password { get; set; } = string.Empty;
+
+    /// <summary>TOTP code or recovery code; required when the account has multi-factor authentication.</summary>
+    [MaxLength(32)]
+    public string? MfaCode { get; set; }
 }
 
 public sealed class RefreshRequest
@@ -37,6 +44,8 @@ public sealed class MeResponse
 {
     public string Email { get; set; } = string.Empty;
     public bool IsAdmin { get; set; }
+    public bool EmailVerified { get; set; }
+    public bool MfaEnabled { get; set; }
 }
 
 public sealed class ReputationCheckRequest
@@ -90,11 +99,70 @@ public sealed class DeviceHeartbeatRequest
 public sealed class DeviceResponse
 {
     public string DeviceId { get; set; } = string.Empty;
+    public Guid OrganizationId { get; set; }
     public string DeviceName { get; set; } = string.Empty;
     public string Platform { get; set; } = string.Empty;
     public string AppVersion { get; set; } = string.Empty;
     public DateTimeOffset FirstSeenAt { get; set; }
     public DateTimeOffset LastSeenAt { get; set; }
+}
+
+public sealed class CreateOrganizationRequest
+{
+    [Required, MinLength(2), MaxLength(128)]
+    public string Name { get; set; } = string.Empty;
+
+    public Guid? ParentOrganizationId { get; set; }
+
+    [MaxLength(128)]
+    public string? BrandName { get; set; }
+
+    [MaxLength(512), RegularExpression("^https://[^\\s]+$", ErrorMessage = "LogoUrl must be an HTTPS URL.")]
+    public string? LogoUrl { get; set; }
+
+    [RegularExpression("^#[0-9A-Fa-f]{6}$", ErrorMessage = "PrimaryColor must be a six-digit hex color.")]
+    public string? PrimaryColor { get; set; }
+}
+
+public sealed class UpdateOrganizationBrandingRequest
+{
+    [MaxLength(128)]
+    public string? BrandName { get; set; }
+
+    [MaxLength(512), RegularExpression("^https://[^\\s]+$", ErrorMessage = "LogoUrl must be an HTTPS URL.")]
+    public string? LogoUrl { get; set; }
+
+    [RegularExpression("^#[0-9A-Fa-f]{6}$", ErrorMessage = "PrimaryColor must be a six-digit hex color.")]
+    public string? PrimaryColor { get; set; }
+}
+
+public sealed class AddOrganizationMemberRequest
+{
+    [Required, EmailAddress, MaxLength(256)]
+    public string Email { get; set; } = string.Empty;
+
+    [Required, MaxLength(16)]
+    public string Role { get; set; } = "Viewer";
+}
+
+public sealed class OrganizationResponse
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public Guid? ParentOrganizationId { get; set; }
+    public string Role { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+    public string? BrandName { get; set; }
+    public string? LogoUrl { get; set; }
+    public string? PrimaryColor { get; set; }
+}
+
+public sealed class OrganizationMemberResponse
+{
+    public Guid UserId { get; set; }
+    public string Email { get; set; } = string.Empty;
+    public string Role { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 public sealed class IntelStatsResponse

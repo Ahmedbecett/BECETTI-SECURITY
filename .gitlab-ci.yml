@@ -1,0 +1,37 @@
+# GitLab CI: the half of the pipeline that needs no Windows (Core + API tests, PostgreSQL
+# migrations). GitLab's free tier has Linux runners only, so the WinUI 3 app and the MSIX package
+# are not built here - use Azure Pipelines (azure-pipelines.yml) or scripts/ci/Run-CiLocally.ps1.
+# Nothing in this file has been run: see docs/CI-WITHOUT-GITHUB-BILLING.md.
+stages: [test]
+
+variables:
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+  DOTNET_NOLOGO: "1"
+  ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=becetti_security;Username=becetti;Password=becetti_ci_password"
+  Jwt__SigningKey: "ci-postgres-job-signing-key-at-least-32-characters-long"
+  Jwt__Issuer: "becetti-security-api"
+  Jwt__Audience: "becetti-security-app"
+
+tests:
+  stage: test
+  image: mcr.microsoft.com/dotnet/sdk:8.0
+  script:
+    - ./scripts/ci/Run-ApiTests.sh
+
+migrations:
+  stage: test
+  image: mcr.microsoft.com/dotnet/sdk:8.0
+  services:
+    - postgres:16
+  variables:
+    POSTGRES_USER: becetti
+    POSTGRES_PASSWORD: becetti_ci_password
+    POSTGRES_DB: becetti_security
+    PGHOST: postgres
+    PGPORT: "5432"
+    PGUSER: becetti
+    PGPASSWORD: becetti_ci_password
+    PGDATABASE: becetti_security
+  script:
+    - apt-get update && apt-get install -y --no-install-recommends postgresql-client
+    - ./scripts/ci/Verify-PostgresMigrations.sh

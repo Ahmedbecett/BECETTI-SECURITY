@@ -876,6 +876,44 @@ public sealed class DataBreachCheckRecord
     public string StatusLabel => Breached ? $"Breached ({Count:N0})" : "Clean";
 }
 
+/// <summary>
+/// One watched email on the Data Breach Monitor watchlist. Persisted inside
+/// <c>AppSettings.BreachWatchlist</c> (local settings file only — the address
+/// list never leaves the device except as the checks the user asked for).
+/// </summary>
+public sealed class BreachWatchEntry
+{
+    public string Email { get; set; } = string.Empty;
+
+    /// <summary>UTC timestamp of the last successful check; null until first checked.</summary>
+    public DateTimeOffset? LastCheckedAt { get; set; }
+
+    /// <summary>Outcome of the last successful check.</summary>
+    public bool LastBreached { get; set; }
+
+    /// <summary>Breach count from the last successful check (0 when clean).</summary>
+    public int BreachCount { get; set; }
+
+    /// <summary>Set when the last check attempt failed; cleared on the next success.</summary>
+    public string? LastError { get; set; }
+
+    /// <summary>UI convenience, not persisted: one-line status for the watchlist row.</summary>
+    [JsonIgnore]
+    public string StatusText => LastError is not null
+        ? LastError
+        : LastCheckedAt is null
+            ? "Not checked yet"
+            : LastBreached
+                ? $"Breached ({BreachCount:N0})"
+                : "Clean";
+
+    /// <summary>UI convenience, not persisted: local-time "last checked" label.</summary>
+    [JsonIgnore]
+    public string LastCheckedText => LastCheckedAt is null
+        ? "—"
+        : LastCheckedAt.Value.ToLocalTime().ToString("g");
+}
+
 // ---------------------------------------------------------------------------
 // Secure Vault — local AES-256-GCM encrypted storage for files the user
 // chooses, with the encryption key bound to this Windows account via DPAPI.

@@ -1,7 +1,7 @@
 # Prepares and verifies the Microsoft Store submission manifest.
 #
 # Why this exists: the CI package-msix job stamps a UNIQUE fourth version
-# component (1.3.0.<run>) into Package.appxmanifest so every sideload build has a
+# component (1.0.0.981) into Package.appxmanifest so every sideload build has a
 # distinct package identity. Microsoft requires the fourth component to be 0
 # for a Store package ("reserved for Store use ... must be left as 0 when you
 # build your package"), so the sideload .msix published on GitHub Releases can
@@ -97,9 +97,17 @@ try {
         $identityNode = $doc.SelectSingleNode("/f:Package/f:Identity", $nsm)
         if ($null -eq $identityNode) { throw "No <Identity> element in $SideloadManifest" }
         # Only the version changes; Name and Publisher are copied verbatim.
-        $identityNode.SetAttribute("Version", "1.3.0.0")
+        # Major.Minor.Build come from the sideload (product) manifest so a
+        # product version bump (1.0.0 -> 1.2.0) flows into the Store package
+        # automatically; the fourth component is forced to 0 because Microsoft
+        # reserves it for Store use.
+        $sideVer = $identityNode.GetAttribute("Version")
+        $vp = @($sideVer -split '\.')
+        if ($vp.Count -ne 4) { throw "Sideload Identity Version '$sideVer' does not have exactly 4 components." }
+        $storeVer = "$($vp[0]).$($vp[1]).$($vp[2]).0"
+        $identityNode.SetAttribute("Version", $storeVer)
         $doc.Save((Join-Path $root $StoreManifest))
-        Write-Host "Rewrote Identity/@Version to 1.3.0.0; Name and Publisher copied unchanged."
+        Write-Host "Rewrote Identity/@Version to $storeVer (Major.Minor.Build from the sideload manifest, fourth component forced to 0); Name and Publisher copied unchanged."
     }
 
     $storeDoc = Read-ManifestDoc $StoreManifest

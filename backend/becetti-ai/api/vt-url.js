@@ -1,18 +1,12 @@
 // BECETTI SECURITY — VirusTotal URL-reputation proxy. Submits a URL to
 // VirusTotal for analysis by ~70 real third-party engines and returns the
 // real analysis id to poll via /api/vt-analysis. Never fabricates a verdict.
-const { getApiKey, setCors, vtFetch, upstreamErrorResponse } = require("./_vtlib");
+const { getApiKey, vtFetch, upstreamErrorResponse } = require("./_vtlib");
+const { guard } = require("./_security");
 
 module.exports = async (req, res) => {
-  setCors(res, "POST");
-  if (req.method === "OPTIONS") {
-    res.status(204).end();
-    return;
-  }
-  if (req.method !== "POST") {
-    res.status(405).json({ error: "METHOD_NOT_ALLOWED", message: "Use POST." });
-    return;
-  }
+  // CORS allowlist + per-IP rate limit.
+  if (!guard(req, res, { methods: "POST", bucket: "vt-url", limit: 20 })) return;
 
   const apiKey = getApiKey();
   if (!apiKey) {

@@ -402,7 +402,7 @@ public sealed class ProactiveDefenseViewModel : ViewModelBase
             {
                 Process.Start(new ProcessStartInfo { FileName = res.Value.ReportPath, UseShellExecute = true });
             }
-            catch { }
+            catch (Exception ex) { App.LogSwallowed("ProactiveDefense.OpenReport", ex); }
         }
         finally { IsBusy = false; NotifyCommandStates(); }
     }

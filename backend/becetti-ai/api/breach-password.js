@@ -8,20 +8,14 @@
 // shares it — typically several hundred entries. The client then checks
 // locally whether its own full hash's suffix is among them. Neither this
 // proxy nor HIBP ever sees the full hash or the password itself.
-const { HIBP_RANGE_BASE, setCors, fetchText } = require("./_breachlib");
+const { HIBP_RANGE_BASE, fetchText } = require("./_breachlib");
+const { guard } = require("./_security");
 
 const PREFIX_RE = /^[0-9A-Fa-f]{5}$/;
 
 module.exports = async (req, res) => {
-  setCors(res, "GET");
-  if (req.method === "OPTIONS") {
-    res.status(204).end();
-    return;
-  }
-  if (req.method !== "GET") {
-    res.status(405).json({ error: "METHOD_NOT_ALLOWED", message: "Use GET." });
-    return;
-  }
+  // CORS allowlist + per-IP rate limit (protects the shared HIBP quota).
+  if (!guard(req, res, { methods: "GET", bucket: "breach-password", limit: 30 })) return;
 
   const prefix = typeof req.query.prefix === "string" ? req.query.prefix.trim() : "";
   if (!PREFIX_RE.test(prefix)) {

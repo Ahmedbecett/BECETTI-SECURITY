@@ -6,22 +6,16 @@
 // AbuseIPDB API key is never shipped inside the Windows app or committed
 // to source control (ABUSEIPDB_API_KEY lives only as a Vercel project
 // environment variable).
-const { getApiKey, setCors, abuseIpDbFetch, upstreamErrorResponse, normalizeCheckResult } = require("./_abuseipdblib");
+const { getApiKey, abuseIpDbFetch, upstreamErrorResponse, normalizeCheckResult } = require("./_abuseipdblib");
+const { guard } = require("./_security");
 
 // Conservative IPv4/IPv6 shape check — the real validation is AbuseIPDB's own (HTTP 422
 // on a genuinely malformed address); this just rejects obviously-wrong input early.
 const IP_RE = /^[0-9a-fA-F:.]{2,45}$/;
 
 module.exports = async (req, res) => {
-  setCors(res, "GET");
-  if (req.method === "OPTIONS") {
-    res.status(204).end();
-    return;
-  }
-  if (req.method !== "GET") {
-    res.status(405).json({ error: "METHOD_NOT_ALLOWED", message: "Use GET." });
-    return;
-  }
+  // CORS allowlist + per-IP rate limit.
+  if (!guard(req, res, { methods: "GET", bucket: "abuseipdb", limit: 30 })) return;
 
   const apiKey = getApiKey();
   if (!apiKey) {

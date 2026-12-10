@@ -34,7 +34,12 @@ public sealed class ApiTests : IClassFixture<BecettiApiFactory>
         using var client = _factory.CreateClient();
         var email = $"user-{Guid.NewGuid():N}@example.test";
 
-        var register = await client.PostAsJsonAsync("/api/v1/auth/register", new { email, password = "correct-horse-123" });
+        var register = await client.PostAsJsonAsync("/api/v1/auth/register", new
+        {
+            email,
+            password = "correct-horse-123",
+            organizationName = "Northwind MSP"
+        });
         Assert.Equal(HttpStatusCode.OK, register.StatusCode);
 
         var tokens = await register.Content.ReadFromJsonAsync<JsonElement>();
@@ -46,6 +51,51 @@ public sealed class ApiTests : IClassFixture<BecettiApiFactory>
         Assert.Equal(HttpStatusCode.OK, me.StatusCode);
         var meBody = await me.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(email, meBody.GetProperty("email").GetString());
+
+        var organizations = await client.GetFromJsonAsync<JsonElement>("/api/v1/organizations");
+        Assert.Equal(1, organizations.GetArrayLength());
+        var parentId = organizations[0].GetProperty("id").GetGuid();
+        Assert.Equal("Northwind MSP", organizations[0].GetProperty("name").GetString());
+        Assert.Equal("Owner", organizations[0].GetProperty("role").GetString());
+
+        var updateBranding = await client.PutAsJsonAsync($"/api/v1/organizations/{parentId}/branding", new
+        {
+            brandName = "Northwind Security",
+            primaryColor = "#12abEF"
+        });
+        Assert.Equal(HttpStatusCode.NoContent, updateBranding.StatusCode);
+        var parent = await client.GetFromJsonAsync<JsonElement>($"/api/v1/organizations/{parentId}");
+        Assert.Equal("Northwind Security", parent.GetProperty("brandName").GetString());
+        Assert.Equal("#12ABEF", parent.GetProperty("primaryColor").GetString());
+        Assert.Equal(JsonValueKind.Null, parent.GetProperty("logoUrl").ValueKind);
+
+        // The logo is an asset stored by the server; a tenant cannot point at a third party.
+        var externalLogo = await client.PutAsJsonAsync($"/api/v1/organizations/{parentId}/branding", new
+        {
+            brandName = "Northwind Security",
+            logoUrl = "https://assets.example.test/northwind.svg",
+            primaryColor = "#12abEF"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, externalLogo.StatusCode);
+
+        var childResponse = await client.PostAsJsonAsync("/api/v1/organizations", new
+        {
+            name = "Customer One",
+            parentOrganizationId = parentId,
+            brandName = "Northwind Security",
+            primaryColor = "#12abEF"
+        });
+        Assert.Equal(HttpStatusCode.Created, childResponse.StatusCode);
+        var child = await childResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(parentId, child.GetProperty("parentOrganizationId").GetGuid());
+        Assert.Equal("#12ABEF", child.GetProperty("primaryColor").GetString());
+
+        var invalidBranding = await client.PostAsJsonAsync("/api/v1/organizations", new
+        {
+            name = "Bad Branding",
+            logoUrl = "javascript:alert(1)"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidBranding.StatusCode);
     }
 
     [Fact]
@@ -163,33 +213,78 @@ public sealed class ApiTests : IClassFixture<BecettiApiFactory>
     }
 
     [Fact]
-    public async Task Devices_OneUserCannotSeeAnothersDevices()
+    public async Task Devices_OrganizationMembershipScopesFleetAndEnforcesRoles()
     {
         using var client = _factory.CreateClient();
 
-        async Task<string> RegisterAndGetTokenAsync()
+        async Task<(string Token, string Email, Guid OrganizationId)> RegisterAsync()
         {
             var email = $"user-{Guid.NewGuid():N}@example.test";
             var register = await client.PostAsJsonAsync("/api/v1/auth/register", new { email, password = "correct-horse-123" });
+            Assert.Equal(HttpStatusCode.OK, register.StatusCode);
             var tokens = await register.Content.ReadFromJsonAsync<JsonElement>();
-            return tokens.GetProperty("accessToken").GetString()!;
+            var token = tokens.GetProperty("accessToken").GetString()!;
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var organizations = await client.GetFromJsonAsync<JsonElement>("/api/v1/organizations");
+            return (token, email, organizations[0].GetProperty("id").GetGuid());
         }
 
-        var userAToken = await RegisterAndGetTokenAsync();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", userAToken);
-        await client.PostAsJsonAsync("/api/v1/devices/heartbeat", new
+        var owner = await RegisterAsync();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
+        var deviceId = Guid.NewGuid().ToString("N");
+        var heartbeat = await client.PostAsJsonAsync("/api/v1/devices/heartbeat", new
         {
-            deviceId = Guid.NewGuid().ToString("N"),
-            deviceName = "User-A-PC",
+            deviceId,
+            deviceName = "Owner-PC",
             platform = "Windows",
             appVersion = "1.0.0"
         });
+        Assert.Equal(HttpStatusCode.OK, heartbeat.StatusCode);
+        var heartbeatBody = await heartbeat.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(owner.OrganizationId, heartbeatBody.GetProperty("organizationId").GetGuid());
 
-        var userBToken = await RegisterAndGetTokenAsync();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", userBToken);
-        var listForB = await client.GetAsync("/api/v1/devices");
-        var devicesForB = await listForB.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(0, devicesForB.GetArrayLength());
+        var viewer = await RegisterAsync();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", viewer.Token);
+        var crossTenantCreate = await client.PostAsJsonAsync("/api/v1/organizations", new
+        {
+            name = "Unauthorized child",
+            parentOrganizationId = owner.OrganizationId
+        });
+        Assert.Equal(HttpStatusCode.NotFound, crossTenantCreate.StatusCode);
+
+        client.DefaultRequestHeaders.Add("X-Organization-Id", owner.OrganizationId.ToString());
+        var deniedBeforeMembership = await client.GetAsync("/api/v1/devices");
+        Assert.Equal(HttpStatusCode.NotFound, deniedBeforeMembership.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
+        var add = await client.PostAsJsonAsync($"/api/v1/organizations/{owner.OrganizationId}/members", new
+        {
+            email = viewer.Email,
+            role = "Viewer"
+        });
+        Assert.Equal(HttpStatusCode.NoContent, add.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", viewer.Token);
+        var viewerList = await client.GetAsync("/api/v1/devices");
+        Assert.Equal(HttpStatusCode.OK, viewerList.StatusCode);
+        var devices = await viewerList.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, devices.GetArrayLength());
+        Assert.Equal(deviceId, devices[0].GetProperty("deviceId").GetString());
+
+        var forbiddenHeartbeat = await client.PostAsJsonAsync("/api/v1/devices/heartbeat", new
+        {
+            deviceId = Guid.NewGuid().ToString("N"),
+            deviceName = "Viewer-PC",
+            platform = "Windows",
+            appVersion = "1.3.0.0"
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenHeartbeat.StatusCode);
+
+        client.DefaultRequestHeaders.Remove("X-Organization-Id");
+        client.DefaultRequestHeaders.Add("X-Organization-Id", viewer.OrganizationId.ToString());
+        var devicesForOwnTenant = await client.GetAsync("/api/v1/devices");
+        var ownDevices = await devicesForOwnTenant.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(0, ownDevices.GetArrayLength());
     }
 
     [Theory]

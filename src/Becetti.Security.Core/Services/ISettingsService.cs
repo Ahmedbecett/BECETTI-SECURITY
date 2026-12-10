@@ -148,6 +148,24 @@ public sealed class AppSettings
 
     /// <summary>User-managed whitelist of process names allowed to access sensitive browser/wallet data (e.g. chrome.exe).</summary>
     public List<string> AntiInfostealerWhitelist { get; set; } = new();
+
+    /// <summary>
+    /// Emails watched by the Data Breach Monitor (re-checked at every app start
+    /// and on demand). Local only; capped at 20 entries by BreachWatchService.
+    /// </summary>
+    public List<BreachWatchEntry> BreachWatchlist { get; set; } = new();
+
+    /// <summary>Autonomous self-healing: auto-restore hosts from the latest micro-snapshot when a guard reports tampering. On by default.</summary>
+    public bool SelfHealEnabled { get; set; } = true;
+
+    /// <summary>Behavioural biometrics: collect typing/mouse rhythm and score deviations against the enrolled baseline. Off until the user enrolls.</summary>
+    public bool BehavioralBiometricsEnabled { get; set; }
+
+    /// <summary>When a behavioural anomaly is proven, also lock the app session (AppLock). Off by default.</summary>
+    public bool BehavioralLockOnAnomaly { get; set; }
+
+    /// <summary>Decentralised threat mesh: exchange signed IoC alerts with peers over UDP broadcast on the local network. Off by default.</summary>
+    public bool ThreatMeshEnabled { get; set; }
 }
 
 public interface ISettingsService

@@ -12,11 +12,12 @@
   section of the version number is reserved for Store use and must be left
   as 0 when you build your package" (App package requirements for MSIX app,
   learn.microsoft.com/windows/apps/publish/publish-your-app/msix/
-  app-package-requirements). CI stamps a unique 4th component (1.3.0.<run>)
+  app-package-requirements). CI stamps a unique 4th component (1.3.0.981)
   into the sideload manifest so testers get a real uninstall/install
   identity per build; that artifact is NOT Store-submittable. The Store
-  build therefore uses version 1.3.0.0 (Major.Minor.Build come from the
-  product release; the Store fills the 4th field itself).
+  build therefore uses version 1.3.0.0 (Major.Minor.Build track the product
+  release - keep this file in sync with Directory.Build.props when bumping;
+  the Store fills the 4th field itself).
 
   IDENTITY IS INTENTIONALLY UNCHANGED from the shipped sideload package:
     Name      = Ahmedbecetti.BECETTISECURITY

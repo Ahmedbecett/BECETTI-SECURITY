@@ -51,25 +51,17 @@ public sealed class ScriptCommandAuditorService : IScriptCommandAuditorService
         int blocksChecked = 0;
         var notes = new List<string>();
 
-        // 1. Live process command lines via PowerShell Get-CimInstance Win32_Process
+        // 1. Live process command lines via PowerShell Get-CimInstance Win32_Process.
+        // 1.2.0: executed via -EncodedCommand (SafePowerShell) — the script no
+        // longer passes through a hand-built -Command "..." command line.
         try
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "powershell.exe",
-                Arguments = "-NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process | Where-Object { $_.CommandLine } | ForEach-Object { ($_.Name + '|' + $_.ProcessId + '|' + ($_.CommandLine -replace '[\\r\\n]+',' ')) }\"",
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true
-            };
+            const string processScript =
+                "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine } | ForEach-Object { ($_.Name + '|' + $_.ProcessId + '|' + ($_.CommandLine -replace '[\\r\\n]+',' ')) }";
 
-            using var proc = Process.Start(psi);
-            if (proc is not null)
+            var stdout = await SafePowerShell.RunAsync(processScript, TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(stdout))
             {
-                var stdout = await proc.StandardOutput.ReadToEndAsync(ct).ConfigureAwait(false);
-                await proc.WaitForExitAsync(ct).ConfigureAwait(false);
-
                 foreach (var line in stdout.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     var parts = line.Split('|', 3);

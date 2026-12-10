@@ -1,21 +1,28 @@
-MIT License
+BECETTI SECURITY — All Rights Reserved
 
-Copyright (c) 2026 BECETTI
+Copyright (c) 2026 AHMED BECETTI. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This source code, its associated documentation, binaries, assets, rules, and
+all derivative works (collectively, the "Software") are the exclusive
+property of AHMED BECETTI.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+No part of the Software may be copied, reproduced, distributed, translated,
+reverse-engineered, decompiled, modified, sublicensed, published, or
+commercially exploited in any form or by any means without the prior written
+permission of the copyright holder, except for:
+
+  (a) lawful private use of the Software on the copyright holder's own
+      devices; and
+  (b) verbatim copies of this license notice in any redistribution that the
+      copyright holder has expressly authorized in writing.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY
+ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
+
+جميع الحقوق محفوظة — هذا الكود ووثائقه وأصوله ومشتقاته ملك حصري لأحمد
+بيسيتي، ولا يجوز نسخه أو نشره أو تعديله أو استغلاله تجارياً بأي وسيلة دون
+إذن كتابي مسبق من صاحب право الملكية، مع احترام الحقوق المكتسبة لمن تسلّم
+النسخة قبل تاريخ هذا الإشعار برخصة MIT السابقة.

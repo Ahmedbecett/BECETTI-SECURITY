@@ -1,7 +1,7 @@
 # BECETTI SECURITY — Windows x64 Native YARA Engine Integration & Testing Report
 
 - **Date:** 2026-11-22
-- **Branch:** `arena/daf3b7ec-becetti-security`
+- **Branch:** A previous development branch
 - **Verified Commit:** `5a370b3`
 - **GitHub Actions CI Run:** `45051165313` (`windows-latest` + `ubuntu-latest`) — **ALL JOBS PASSED**
 - **Published Windows x64 MSIX Release:** [`msix-test-5a370b3`](https://github.com/Ahmedbecett/BECETTI-SECURITY/releases/tag/msix-test-5a370b3) (`BECETTI-SECURITY_1.0.0.76_x64.msix`, 93.58 MB self-contained)

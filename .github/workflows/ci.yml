@@ -11,7 +11,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "arena/**"]
+    branches: ["**"]
     paths-ignore:
       - "docs/**"
       - "**.md"
@@ -93,21 +93,53 @@ jobs:
           BECETTI_YARA_NATIVE_DIR: ${{ github.workspace }}\src\Becetti.Security.App\Native\yara\win-x64
           BECETTI_YARA_RULES_DIR: ${{ github.workspace }}\src\Becetti.Security.App\Rules\yara
         run: |
-          dotnet test Becetti.Security.sln -c Release --no-build -p:Platform=x64 --logger "console;verbosity=detailed" 2>&1 |
+          dotnet test Becetti.Security.sln -c Release --no-build -p:Platform=x64 --logger "console;verbosity=detailed" --logger "trx;LogFileName=becetti.trx" 2>&1 |
             Tee-Object -FilePath test.log
-          $code = $LASTEXITCODE
-          if ($code -ne 0) {
-            Write-Host "::group::Test failed - failing test lines from test.log"
-            $hits = Select-String -Path test.log -Pattern '\[FAIL\]|^\s*Failed |Error Message|Assert\.|Expected:|Actual:|Stack Trace|at Becetti' -CaseSensitive:$false |
-              Where-Object { $_.Line -notmatch '^\s*Passed ' }
-            $shown = 0
-            foreach ($hit in $hits) {
-              if ($shown -ge 50) { break }
-              Write-Host "::error::$($hit.Line.Trim())"
-              $shown++
+          exit $LASTEXITCODE
+
+      # One compact line per failing test. GitHub keeps only 10 failure annotations per step, so
+      # everything after the tenth is emitted as a warning (50 per step) instead of being lost.
+      - name: Test failure summary
+        if: failure()
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path tests -Recurse -Filter *.trx -ErrorAction SilentlyContinue
+          if (-not $files) {
+            Write-Host "::error::No TRX result files were produced."
+            exit 0
+          }
+          $failed = @()
+          $total = 0
+          foreach ($file in $files) {
+            [xml]$trx = Get-Content $file.FullName -Raw
+            $ns = New-Object System.Xml.XmlNamespaceManager($trx.NameTable)
+            $ns.AddNamespace('t', 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010')
+            $results = $trx.SelectNodes('//t:UnitTestResult', $ns)
+            $total += $results.Count
+            foreach ($result in $results) {
+              if ($result.outcome -ne 'Failed') { continue }
+              $node = $result.SelectSingleNode('t:Output/t:ErrorInfo/t:Message', $ns)
+              $lines = @()
+              if ($node) {
+                $lines = $node.InnerText -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -First 4
+              }
+              $text = ($lines -join ' | ').Trim()
+              if ($text.Length -gt 3000) { $text = $text.Substring(0, 3000) }
+              $frame = ''
+              $trace = $result.SelectSingleNode('t:Output/t:ErrorInfo/t:StackTrace', $ns)
+              if ($trace) {
+                $frame = ($trace.InnerText -split "`r?`n" | Where-Object { $_ -match '\.cs:line \d+' } | Select-Object -First 1)
+                if ($frame) { $frame = $frame.Trim() }
+              }
+              $failed += [pscustomobject]@{ Name = $result.testName; Text = $text; Frame = $frame }
             }
-            Write-Host "::endgroup::"
-            exit $code
+          }
+          Write-Host "::warning::Test run: $total tests, $($failed.Count) failed."
+          $index = 0
+          foreach ($failure in $failed) {
+            $line = "FAIL $($failure.Name) @ $($failure.Frame): $($failure.Text)"
+            if ($index -lt 10) { Write-Host "::error::$line" } else { Write-Host "::warning::$line" }
+            $index++
           }
 
       - name: Upload test results
@@ -160,18 +192,125 @@ jobs:
       - name: Apply EF Core migrations to real PostgreSQL
         run: |
           export PATH="$PATH:$HOME/.dotnet/tools"
+          set +e
           dotnet ef database update \
             --project src/Becetti.Security.Api/Becetti.Security.Api.csproj \
-            --connection "$ConnectionStrings__Postgres"
+            --connection "$ConnectionStrings__Postgres" 2>&1 | tee migration.log
+          migration_status=${PIPESTATUS[0]}
+          set -e
+          if [ "$migration_status" -ne 0 ]; then
+            echo "::group::PostgreSQL migration failure details"
+            # GitHub keeps only a handful of annotations per step, so spend them on
+            # the lines that actually explain the failure instead of the log tail.
+            # First: the failing statement itself (EF logs "Failed executing DbCommand"
+            # followed by the SQL, then the Npgsql exception), with a few lines of
+            # context around the first Postgres error.
+            grep -n -B6 -A3 -m1 -E 'SqlState:|Npgsql\.PostgresException|schema "[^"]+" does not exist|relation "[^"]+" does not exist|already exists' migration.log \
+              | head -10 | while IFS= read -r line; do
+                printf '::error title=PostgreSQL migration error::%s\n' "$line"
+              done
+            tail -10 migration.log | while IFS= read -r line; do
+              printf '::warning title=PostgreSQL migration tail::%s\n' "$line"
+            done
+            echo "::endgroup::"
+            exit "$migration_status"
+          fi
+
+      - name: Verify the EF model and the migrations/snapshot are in sync
+        run: |
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          # Catches a hand-edited or stale AppDbContextModelSnapshot: if the model has
+          # changes that no migration/snapshot captures, the next `migrations add` would
+          # silently generate a migration that re-creates existing objects.
+          if ! dotnet ef migrations has-pending-model-changes \
+            --project src/Becetti.Security.Api/Becetti.Security.Api.csproj; then
+            echo "::error::The EF Core model has changes that are not captured in a migration/snapshot."
+            exit 1
+          fi
+          echo "The EF Core model matches the migrations snapshot."
 
       - name: Verify the migrated schema has the expected tables
         run: |
           sudo apt-get update -y && sudo apt-get install -y postgresql-client
           PGPASSWORD=becetti_ci_password psql -h localhost -U becetti -d becetti_security -c "\dt" | tee tables.log
-          for t in "Users" "RefreshTokens" "ReputationEntries" "ReleaseVersions" "AuditLogs" "Devices"; do
+          for t in "Users" "RefreshTokens" "ReputationEntries" "ReleaseVersions" "AuditLogs" "Devices" "Organizations" "OrganizationMemberships" \
+                   "EnrollmentTokens" "DeviceCredentials" "DevicePostures" "TelemetryEvents" "Alerts" "DevicePolicies" "DevicePolicyAssignments" \
+                   "DeviceGroups" "DeviceGroupMembers" "RemoteCommands" "ApiKeys" "UserTokens" "ExternalIdentities" "OrganizationInvitations" \
+                   "MaintenanceWindows" "AutomationRules" "OutboundConnectors" "ConnectorDeliveries" "ComplianceEvidence" "PatchRings" "PatchResults" \
+                   "Subscriptions" "LicenseKeys" "BillingEvents" "ThreatIndicators" "AiAnalyses"; do
             grep -qi "$t" tables.log || { echo "::error::Expected table $t was not created by the migration"; exit 1; }
           done
           echo "All expected tables exist in the real PostgreSQL database."
+
+      - name: Verify the migrations produce exactly the schema the model expects
+        run: |
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          project=src/Becetti.Security.Api/Becetti.Security.Api.csproj
+          export PGPASSWORD=becetti_ci_password
+          : > /tmp/schema-check.log
+          run() { echo "+ $*" >> /tmp/schema-check.log; "$@" >> /tmp/schema-check.log 2>&1; }
+          fail() {
+            echo "::error::Schema check failed while $1"
+            tail -8 /tmp/schema-check.log | while IFS= read -r line; do
+              printf '::error title=Schema check log::%s\n' "$line"
+            done
+            if [ -f /tmp/from-migrations.sql ]; then
+              awk 'NR>=136 && NR<=145 { printf "%d: %s\n", NR, $0 }' /tmp/from-migrations.sql | while IFS= read -r line; do
+                printf '::warning title=from-migrations.sql::%s\n' "$line"
+              done
+            fi
+            exit 1
+          }
+          # Build two throw-away databases from the same starting point: one from the
+          # migration chain, one from the model itself (`dbcontext script` bypasses the
+          # migrations). A hand-edited migration or a drifted snapshot shows up as a diff.
+          for db in becetti_from_migrations becetti_from_model; do
+            run psql -h localhost -U becetti -d postgres -v ON_ERROR_STOP=1 \
+              -c "DROP DATABASE IF EXISTS $db;" -c "CREATE DATABASE $db;" || fail "creating $db"
+          done
+          run dotnet ef migrations script --project "$project" --output /tmp/from-migrations.sql || fail "generating the migration script"
+          run dotnet ef dbcontext script --project "$project" --output /tmp/from-model.sql || fail "generating the model script"
+          run psql -h localhost -U becetti -d becetti_from_migrations -v ON_ERROR_STOP=1 -f /tmp/from-migrations.sql || fail "applying the migration script"
+          run psql -h localhost -U becetti -d becetti_from_model -v ON_ERROR_STOP=1 -f /tmp/from-model.sql || fail "applying the model script"
+          for db in becetti_from_migrations becetti_from_model; do
+            pg_dump --schema-only --no-owner --no-privileges -h localhost -U becetti "$db" 2>> /tmp/schema-check.log \
+              | grep -v '^--' | grep -v '^[[:space:]]*$' \
+              | grep -v '^\\\(un\)\?restrict ' \
+              | awk '
+                  /CREATE TABLE .*__EFMigrationsHistory/ { inblock = 1; next }
+                  inblock { if (/^\);/) inblock = 0; next }
+                  /__EFMigrationsHistory/ { next }
+                  { print }' \
+              | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/[;,]$//' | sort > "/tmp/$db.norm" || fail "dumping $db"
+          done
+          if ! diff -u /tmp/becetti_from_migrations.norm /tmp/becetti_from_model.norm > /tmp/schema.diff; then
+            echo "::error::The schema produced by the migrations differs from the schema the EF model expects."
+            head -8 /tmp/schema.diff | while IFS= read -r line; do
+              printf '::error title=Schema diff::%s\n' "$line"
+            done
+            exit 1
+          fi
+          echo "The migration chain produces exactly the schema the EF model expects ($(wc -l < /tmp/becetti_from_model.norm) normalized schema lines)."
+
+      # pg_dump (PostgreSQL 16.10+) wraps its output in "\restrict <random key>" /
+      # "\unrestrict <key>" meta-commands. The key is random per invocation, so those lines
+      # are dropped before the two dumps are compared.
+      #
+      # The step above spends its annotation budget on the first lines of the diff; this
+      # step continues it so a long diff is not cut off after eight lines. The history
+      # table (__EFMigrationsHistory) exists only in the migration database, so the whole
+      # CREATE TABLE block is dropped above, not just the line that names it. The block
+      # state ends at the closing ");" of that table; every later line that merely mentions
+      # the table (its primary key, for example) is dropped on its own, so nothing after it
+      # is swallowed.
+      - name: Show the rest of the schema diff
+        if: failure()
+        run: |
+          if [ -s /tmp/schema.diff ]; then
+            tail -n +9 /tmp/schema.diff | head -9 | while IFS= read -r line; do
+              printf '::warning title=Schema diff (continued)::%s\n' "$line"
+            done
+          fi
 
   package-msix:
     # Builds a real, installable MSIX of the WinUI 3 app. Package.appxmanifest's
@@ -192,7 +331,10 @@ jobs:
     # Release so they have a stable, verifiable download URL. This is a TEST
     # package for sideloading, not a Store-ready submission.
     needs: build-and-test
-    if: github.event_name == 'push'
+    # Branch validation must not create public test releases or replace latest;
+    # arena/** work branches still publish per-SHA test packages (idempotent,
+    # --latest=false) because they are the user's test-delivery channel.
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/arena/'))
     runs-on: windows-latest
     permissions:
       contents: write
@@ -203,7 +345,7 @@ jobs:
         shell: pwsh
         run: |
           # Every previous test release signed the manifest's hardcoded
-          # Version="1.0.0.0" unchanged. Windows identifies an MSIX package
+          # Version unchanged. Windows identifies an MSIX package
           # by Name + Publisher + Version + Architecture together, so every
           # single test build - across every round, including real fixes
           # like the self-contained change - looked like "the exact same
@@ -214,21 +356,30 @@ jobs:
           # build and sees an old bug "come back" even though the new .msix
           # genuinely fixed it. Stamping a unique 4th version component per
           # CI run makes every build an unambiguous, real upgrade.
+          #
+          # 1.2.0: the X.Y.Z base is READ from the manifest instead of being
+          # hardcoded, so future version bumps (1.2.0 -> 1.0.3.0 -> ...) only
+          # need to touch Package.appxmanifest + Directory.Build.props; this
+          # step keeps producing <base>.<unique-revision> automatically.
           $manifestPath = "src\Becetti.Security.App\Package.appxmanifest"
           # run_number alone is not collision-proof: it resets if the workflow file itself
           # is ever recreated, and a re-run of an old commit would rebuild an identical
           # Name+Publisher+Version, which Windows refuses ("already installed"). Mixing in
           # the run attempt keeps every published package a real, newer identity.
           $build = ([int]"${{ github.run_number }}") * 10 + ([int]"${{ github.run_attempt }}") - 10
-          $version = "1.3.0.$build"
           $original = Get-Content $manifestPath -Raw
-          $patched = $original -replace 'Version="1\.3\.0\.0"', "Version=`"$version`""
-          if ($patched -eq $original) {
-            Write-Host "::error::Package.appxmanifest's Version=`"1.3.0.0`" was not found/replaced - refusing to build with an unverified version."
+          # Match the bare Identity Version="a.b.c.d" — never MinVersion="..."
+          # (the (?<!Min) lookbehind keeps that match from being hijacked).
+          $m = [regex]::Match($original, '(?<!Min)Version="(\d+)\.(\d+)\.(\d+)\.(\d+)"')
+          if (-not $m.Success) {
+            Write-Host "::error::Package.appxmanifest has no Identity Version=`"a.b.c.d`" attribute - refusing to build with an unverified version."
             exit 1
           }
+          $base = "$($m.Groups[1].Value).$($m.Groups[2].Value).$($m.Groups[3].Value)"
+          $version = "$base.$build"
+          $patched = $original.Remove($m.Index, $m.Length).Insert($m.Index, "Version=`"$version`"")
           Set-Content -Path $manifestPath -Value $patched -Encoding utf8 -NoNewline
-          Write-Host "Package version for this build: $version (source repo file is untouched - this only patches the CI runner's checkout)."
+          Write-Host "Package version for this build: $version (base $base from the manifest; source repo file is untouched - this only patches the CI runner's checkout)."
           "PACKAGE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Setup .NET 8 SDK
@@ -411,6 +562,22 @@ jobs:
           Get-Item "packaging\output\$outName" | Format-List Name, Length, FullName
           "MSIX_FILENAME=$outName" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # 1.2.0: publish a sha256sum-style sidecar next to the MSIX. The in-app
+      # auto-updater downloads this sidecar first and verifies the MSIX's
+      # SHA-256 against it before the file ever reaches Windows — a truncated
+      # or tampered download fails closed with HASH_MISMATCH instead of being
+      # offered to the installer.
+      - name: Generate the .msix.sha256 sidecar (in-app update verification)
+        shell: pwsh
+        run: |
+          $msixPath = "packaging\output\$($env:MSIX_FILENAME)"
+          $hash = (Get-FileHash -Algorithm SHA256 $msixPath).Hash.ToLower()
+          $sidecar = "$hash  $($env:MSIX_FILENAME)"
+          Set-Content -Path "$msixPath.sha256" -Value $sidecar -Encoding ascii -NoNewline
+          Write-Host "MSIX SHA-256: $hash"
+          Write-Host "Sidecar: $msixPath.sha256 -> $sidecar"
+          "MSIX_SHA256=$hash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Verify the MSIX is actually signed (not just packaged)
         shell: pwsh
         run: |
@@ -532,6 +699,14 @@ jobs:
           file you just downloaded - the easiest way to be certain you are
           actually running this build is to uninstall first.
 
+          MSIX SHA-256 (1.2.0+): the same digest is published in the
+          $env:MSIX_FILENAME.sha256 release asset, and the in-app auto-updater
+          verifies every downloaded update against it before Windows sees the
+          file. Verify a manual download with:
+            certutil -hashfile $env:MSIX_FILENAME SHA256
+          Expected:
+            $env:MSIX_SHA256
+
           To install on Windows 10/11:
             1. Download both $env:MSIX_FILENAME and
                BecettiTestCert.cer from this release.
@@ -633,11 +808,12 @@ jobs:
           fi
           gh release create "$tag" \
             "packaging/output/${MSIX_FILENAME}" \
+            "packaging/output/${MSIX_FILENAME}.sha256" \
             packaging/output/BecettiTestCert.cer \
             packaging/output/INSTALL.txt \
             --repo "$GITHUB_REPOSITORY" \
             --title "BECETTI SECURITY - signed test MSIX ($tag)" \
-            --notes "Package version: ${PACKAGE_VERSION} (unique per build - if Windows shows \"already installed\" with Reinstall/Launch for an OLDER downloaded copy, that one predates this per-build versioning; uninstall it first). Publisher identity: CN=A5D5DC31-4A15-4059-8030-D96C51054596 (verified Microsoft Partner Center Windows Publisher ID). Signed with a self-signed TEST certificate - NOT a Microsoft-issued or CA-trusted certificate, and not the certificate Microsoft uses when it re-signs a package during real Store certification. Certificate SHA-256 fingerprint: ${CERT_SHA256} / SHA-1 thumbprint: ${CERT_SHA1} (verify with 'certutil -hashfile BecettiTestCert.cer SHA256' before trusting it). Self-contained build: bundles its own .NET 8 and Windows App Runtime 1.8, so no separate runtime install is needed on the target machine (only the one-time certificate trust step still applies). Built from commit ${GITHUB_SHA}. See INSTALL.txt in the release assets for install steps and the 0x800B010A fix. Not a Microsoft Store submission artifact." \
+            --notes "Package version: ${PACKAGE_VERSION} (unique per build - if Windows shows \"already installed\" with Reinstall/Launch for an OLDER downloaded copy, that one predates this per-build versioning; uninstall it first). Publisher identity: CN=A5D5DC31-4A15-4059-8030-D96C51054596 (verified Microsoft Partner Center Windows Publisher ID). Signed with a self-signed TEST certificate - NOT a Microsoft-issued or CA-trusted certificate, and not the certificate Microsoft uses when it re-signs a package during real Store certification. Certificate SHA-256 fingerprint: ${CERT_SHA256} / SHA-1 thumbprint: ${CERT_SHA1} (verify with 'certutil -hashfile BecettiTestCert.cer SHA256' before trusting it). MSIX SHA-256: ${MSIX_SHA256} (the .msix.sha256 sidecar asset carries the same digest; the 1.2.0+ in-app updater verifies the download against it before installing). Self-contained build: bundles its own .NET 8 and Windows App Runtime 1.8, so no separate runtime install is needed on the target machine (only the one-time certificate trust step still applies). Built from commit ${GITHUB_SHA}. See INSTALL.txt in the release assets for install steps and the 0x800B010A fix. Not a Microsoft Store submission artifact." \
             --latest=false
           echo "Release created: https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
 

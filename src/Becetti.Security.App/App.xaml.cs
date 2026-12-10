@@ -25,17 +25,30 @@ public partial class App : Application
 
     private void OnAppUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
     {
-        try
-        {
-            System.Diagnostics.Debug.WriteLine($"[BECETTI UnhandledException] {e.Exception}");
-            var events = Services?.GetService<IEventLogService>();
-            if (events is not null)
-                _ = events.RecordAsync("AppUnhandledException", e.Message ?? e.Exception?.Message ?? "Unexpected UI exception", false);
-        }
-        catch { }
+        LogSwallowed("AppUnhandledException", e.Exception ?? new Exception(e.Message ?? "Unexpected UI exception"));
 
         // Keep the security dashboard alive on recoverable UI exceptions
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// 1.2.0: records an exception that a UI path chose to swallow instead of
+    /// letting it vanish silently — Debug output plus a best-effort entry in the
+    /// local security history. Never throws (it runs inside catch blocks).
+    /// </summary>
+    internal static void LogSwallowed(string context, Exception ex)
+    {
+        try
+        {
+            System.Diagnostics.Debug.WriteLine($"[BECETTI swallowed] {context}: {ex}");
+            var events = Services?.GetService<IEventLogService>();
+            if (events is not null)
+                _ = events.RecordAsync(context, ex.Message, false);
+        }
+        catch
+        {
+            // Logging must never turn a handled exception into a crash.
+        }
     }
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
@@ -84,6 +97,12 @@ public partial class App : Application
         services.AddSingleton<IFileForensicsService, FileForensicsService>();
         services.AddSingleton<IRealTimeYaraGuardService, RealTimeYaraGuardService>();
         services.AddSingleton<IRansomwareCanaryService, RansomwareCanaryService>();
+        services.AddSingleton<IBreachWatchService, BreachWatchService>();
+        services.AddSingleton<ISelfHealingService, SelfHealingService>();
+        services.AddSingleton<IBehavioralBiometricsService, BehavioralBiometricsService>();
+        services.AddSingleton<ITpmBindingService, TpmBindingService>();
+        services.AddSingleton<IIncidentResponseService, IncidentResponseService>();
+        services.AddSingleton<IThreatGossipService, ThreatGossipService>();
         services.AddSingleton<IClipboardGuardService, ClipboardGuardService>();
         services.AddSingleton<IUsbAutoScanService, UsbAutoScanService>();
         services.AddSingleton<IScheduledYaraUpdateService, ScheduledYaraUpdateService>();
@@ -147,8 +166,25 @@ public partial class App : Application
             PooledConnectionLifetime = TimeSpan.FromMinutes(5)
         };
 
+        // Control-plane agent (enterprise / MSP edition): enrollment, central policy,
+        // signed remote commands, telemetry and posture upload.
+        services.AddSingleton<IAgentSessionStore, DpapiAgentSessionStore>();
+        services.AddHttpClient<IControlPlaneClient, ControlPlaneClient>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
+        services.AddSingleton<AgentTelemetryQueue>();
+        services.AddSingleton<AgentPolicyApplier>();
+        services.AddSingleton<IAgentPostureCollector, WindowsAgentPostureCollector>();
+        services.AddSingleton<IAgentCommandActions, WindowsAgentCommandActions>();
+        services.AddSingleton<AgentCommandExecutor>();
+        services.AddSingleton<IAgentInventoryCollector, WindowsAgentInventoryCollector>();
+        services.AddSingleton<ControlPlaneAgentService>();
+        services.AddSingleton<DlpPolicyState>();
+        services.AddSingleton<DlpClipboardInspector>();
+        services.AddSingleton<IAgentPluginService, AgentPluginService>();
+        services.AddSingleton<AgentBrandingState>();
+
         services.AddHttpClient<ICloudService, CloudService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IBecettiAiService, BecettiAiService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
+        services.AddHttpClient<ISupportTicketService, SupportTicketService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IYaraEngineService, YaraEngineService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IThreatIntelligenceService, ThreatIntelligenceService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IDataBreachService, DataBreachService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
@@ -181,6 +217,7 @@ public partial class App : Application
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<AboutViewModel>();
         services.AddTransient<BecettiAiViewModel>();
+        services.AddSingleton<SupportAssistantViewModel>();
         services.AddTransient<ContactViewModel>();
         services.AddTransient<RansomwareViewModel>();
         services.AddTransient<PcHealthViewModel>();
@@ -201,6 +238,7 @@ public partial class App : Application
         services.AddTransient<KnowledgeBaseViewModel>();
         services.AddTransient<ThreatIntelligenceViewModel>();
         services.AddTransient<DataBreachViewModel>();
+        services.AddTransient<AutonomousDefenseViewModel>();
         services.AddTransient<IpReputationViewModel>();
         services.AddTransient<FileShredderViewModel>();
         services.AddTransient<SecureVaultViewModel>();
@@ -227,6 +265,18 @@ public partial class App : Application
         if (cloud is CloudService concreteCloud)
             await concreteCloud.RestoreSessionAsync();
 
+        // "--enroll <server-url> <tenant-token>": machine enrollment driven by a deployment
+        // script (Intune / GPO). The process exits with 0 on success and a non-zero code on
+        // failure, and writes the outcome to enroll.log next to the settings.
+        var commandLine = Environment.GetCommandLineArgs();
+        var enrollIndex = Array.FindIndex(commandLine, a => string.Equals(a, "--enroll", StringComparison.OrdinalIgnoreCase));
+        if (enrollIndex >= 0 && enrollIndex + 2 < commandLine.Length)
+        {
+            var exitCode = await EnrollFromCommandLineAsync(commandLine[enrollIndex + 1], commandLine[enrollIndex + 2]);
+            Environment.Exit(exitCode);
+            return;
+        }
+
         var notifications = Services.GetRequiredService<Services.NotificationService>();
         notifications.Initialize();
 
@@ -235,15 +285,222 @@ public partial class App : Application
         MainWindow = mainWindow;
         mainWindow.Activate();
 
-        WireAdvancedSecurityGuards(settings, notifications);
+        // The organization's branding (title and title bar color) is applied when the agent
+        // receives it; nothing is fetched when the endpoint is not enrolled.
+        var brandingState = Services.GetRequiredService<AgentBrandingState>();
+        brandingState.Changed += branding => mainWindow.DispatcherQueue.TryEnqueue(
+            () => mainWindow.ApplyTenantBranding(branding.BrandName, branding.PrimaryColor));
+        if (brandingState.Current is { } currentBranding)
+            mainWindow.ApplyTenantBranding(currentBranding.BrandName, currentBranding.PrimaryColor);
+
+        WireAdvancedSecurityGuards(settings, notifications, mainWindow.DispatcherQueue);
 
         // Handle Windows Explorer Right-Click ("Scan with BECETTI YARA") launch argument
         var yaraScanArg = ExtractYaraScanArgument(Environment.GetCommandLineArgs());
         if (!string.IsNullOrWhiteSpace(yaraScanArg))
             mainWindow.NavigateTo("Yara", "AUTO:" + yaraScanArg);
+
+        await StartControlPlaneAgentAsync();
     }
 
-    private static void WireAdvancedSecurityGuards(ISettingsService settings, Services.NotificationService notifications)
+    private static CancellationTokenSource? _agentCancellation;
+
+    /// <summary>
+    /// Starts the control-plane agent when this endpoint is enrolled: one background loop that
+    /// heartbeats, applies the central policy, executes signed commands and uploads telemetry
+    /// and posture. Nothing runs - and nothing is uploaded - when the endpoint is not enrolled.
+    /// </summary>
+    private static async Task StartControlPlaneAgentAsync()
+    {
+        var client = Services.GetRequiredService<IControlPlaneClient>();
+        if (client is ControlPlaneClient concrete)
+            await concrete.LoadAsync();
+
+        if (!client.IsEnrolled)
+            return;
+
+        var agent = Services.GetRequiredService<ControlPlaneAgentService>();
+        WireAgentTelemetry(agent);
+        _agentCancellation = new CancellationTokenSource();
+        _ = agent.RunAsync(_agentCancellation.Token);
+    }
+
+    /// <summary>Feeds the agent with the detections the local guards already raise.</summary>
+    private static void WireAgentTelemetry(ControlPlaneAgentService agent)
+    {
+        var folderGuard = Services.GetRequiredService<IRealTimeYaraGuardService>();
+        folderGuard.ThreatDetected += (_, ev) => agent.Telemetry.Enqueue(new AgentTelemetryEvent
+        {
+            EventType = "yara.detection",
+            Severity = "Critical",
+            Title = "YARA detection: " + ev.MatchedRulesSummary,
+            Detail = ev.FilePath + (ev.AutoQuarantined ? " (quarantined)" : string.Empty),
+            OccurredAt = ev.Timestamp
+        });
+
+        var canary = Services.GetRequiredService<IRansomwareCanaryService>();
+        canary.CanaryTripped += (_, alert) => agent.Telemetry.Enqueue(new AgentTelemetryEvent
+        {
+            EventType = "ransomware.canary",
+            Severity = "Critical",
+            Title = "Ransomware canary " + alert.ChangeType,
+            Detail = alert.FilePath + " - " + alert.Details,
+            OccurredAt = alert.DetectedAt
+        });
+
+        var clipboardGuard = Services.GetRequiredService<IClipboardGuardService>();
+        clipboardGuard.HijackDetected += (_, alert) => agent.Telemetry.Enqueue(new AgentTelemetryEvent
+        {
+            EventType = "clipboard.hijack",
+            Severity = "High",
+            Title = "Clipboard hijack (" + alert.AssetType + ")",
+            Detail = alert.Message,
+            OccurredAt = alert.DetectedAt
+        });
+
+        var usbAutoScan = Services.GetRequiredService<IUsbAutoScanService>();
+        usbAutoScan.UsbThreatDetected += (_, ev) => agent.Telemetry.Enqueue(new AgentTelemetryEvent
+        {
+            EventType = "usb.threat",
+            Severity = "High",
+            Title = "USB threat on " + ev.DriveRoot,
+            Detail = ev.Summary,
+            OccurredAt = ev.Timestamp
+        });
+
+        var hostsGuard = Services.GetRequiredService<IHostsDnsGuardService>();
+        hostsGuard.HostsTampered += (_, alert) => agent.Telemetry.Enqueue(new AgentTelemetryEvent
+        {
+            EventType = "hosts.tampered",
+            Severity = "High",
+            Title = "Hosts file modified",
+            Detail = alert.Message,
+            Sha256 = alert.NewSha256,
+            OccurredAt = alert.Timestamp
+        });
+    }
+
+    /// <summary>Enrolls this machine with a tenant enrollment token and returns a process exit code.</summary>
+    private static async Task<int> EnrollFromCommandLineAsync(string serverUrl, string enrollmentToken)
+    {
+        string outcome;
+        try
+        {
+            var settings = Services.GetRequiredService<ISettingsService>();
+            if (string.IsNullOrWhiteSpace(settings.Current.DeviceId))
+            {
+                settings.Current.DeviceId = Guid.NewGuid().ToString("N");
+                await settings.SaveAsync();
+            }
+
+            var client = Services.GetRequiredService<IControlPlaneClient>();
+            var result = await client.EnrollAsync(new AgentEnrollment
+            {
+                BaseUrl = serverUrl,
+                EnrollmentToken = enrollmentToken,
+                DeviceId = settings.Current.DeviceId,
+                DeviceName = Environment.MachineName,
+                Platform = System.Runtime.InteropServices.RuntimeInformation.OSDescription,
+                AppVersion = typeof(App).Assembly.GetName().Version?.ToString(4) ?? "1.3.0.0"
+            });
+
+            outcome = result.Success
+                ? $"ENROLLED organization={result.Value!.OrganizationName} device={result.Value.DeviceRecordId}"
+                : $"FAILED {result.ErrorCode}: {result.Message}";
+            await WriteEnrollmentLogAsync(settings.DataDirectory, outcome);
+            Console.WriteLine(outcome);
+            return result.Success ? 0 : 1;
+        }
+        catch (Exception ex)
+        {
+            outcome = "FAILED " + ex.Message;
+            Console.WriteLine(outcome);
+            return 2;
+        }
+    }
+
+    private static async Task WriteEnrollmentLogAsync(string directory, string line)
+    {
+        try
+        {
+            Directory.CreateDirectory(directory);
+            await File.AppendAllTextAsync(
+                Path.Combine(directory, "enroll.log"),
+                $"{DateTimeOffset.UtcNow:yyyy-MM-ddTHH:mm:ssZ} {line}{Environment.NewLine}");
+        }
+        catch
+        {
+            // The exit code already tells the deployment script what happened.
+        }
+    }
+
+    /// <summary>
+    /// Applies the tenant's DLP policy to clipboard content. This is the only DLP channel the
+    /// endpoint enforces: the content itself is never stored or uploaded - only which detector
+    /// matched, the process that owned the foreground window, and what the policy did.
+    /// </summary>
+    private static async Task ApplyClipboardDataPolicyAsync(string text, Services.NotificationService notifications)
+    {
+        try
+        {
+            var process = ForegroundProcessName();
+            var decision = Services.GetRequiredService<DlpClipboardInspector>().Inspect(text, process);
+            if (!decision.Sensitive)
+                return;
+
+            var client = Services.GetRequiredService<IControlPlaneClient>();
+            if (client.IsEnrolled)
+            {
+                Services.GetRequiredService<ControlPlaneAgentService>().Telemetry.Enqueue(new AgentTelemetryEvent
+                {
+                    EventType = "dlp.clipboard",
+                    Severity = decision.Detectors.Contains("Secret", StringComparer.OrdinalIgnoreCase) ? "High" : "Medium",
+                    Title = "Sensitive data copied to the clipboard",
+                    Detail = $"detectors={string.Join(',', decision.Detectors)}; process={process ?? "unknown"}; " +
+                             $"action={decision.Action}; characters={text.Length}",
+                    OccurredAt = DateTimeOffset.UtcNow
+                });
+            }
+
+            var notice = string.IsNullOrWhiteSpace(decision.Notice)
+                ? "Your organization's data policy recorded this copy."
+                : decision.Notice;
+            if (decision.Action == "Block")
+                Windows.ApplicationModel.DataTransfer.Clipboard.Clear();
+            await notifications.NotifyCriticalAsync("BECETTI SECURITY - data policy", notice);
+        }
+        catch (Exception ex)
+        {
+            LogSwallowed("ClipboardDataPolicy", ex);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    /// <summary>Name of the process that owned the foreground window (the usual source of a copy).</summary>
+    private static string? ForegroundProcessName()
+    {
+        try
+        {
+            var window = GetForegroundWindow();
+            if (window == IntPtr.Zero)
+                return null;
+            GetWindowThreadProcessId(window, out var processId);
+            return processId == 0 ? null : System.Diagnostics.Process.GetProcessById((int)processId).ProcessName + ".exe";
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static Services.BehavioralMouseProbe? _mouseProbe;
+
+    private static void WireAdvancedSecurityGuards(ISettingsService settings, Services.NotificationService notifications, Microsoft.UI.Dispatching.DispatcherQueue uiQueue)
     {
         var folderGuard = Services.GetRequiredService<IRealTimeYaraGuardService>();
         folderGuard.AutoQuarantineEnabled = settings.Current.RealTimeYaraAutoQuarantine;
@@ -267,6 +524,28 @@ public partial class App : Application
         hostsGuard.HostsTampered += (_, alert) =>
             _ = notifications.NotifyCriticalAsync("Hosts File Modified!", alert.Message);
 
+        // Autonomous self-healing: when the hosts guard reports tampering and
+        // the feature is on, roll the file back from the latest micro-snapshot.
+        var selfHeal = Services.GetRequiredService<ISelfHealingService>();
+        hostsGuard.HostsTampered += (_, _) =>
+        {
+            if (!settings.Current.SelfHealEnabled)
+                return;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var restored = await selfHeal.RestoreHostsAsync();
+                    if (restored.Success)
+                        await notifications.NotifyCriticalAsync("BECETTI SECURITY — self-healed", restored.Message);
+                }
+                catch
+                {
+                    // Self-heal is best-effort; the tamper alert already fired.
+                }
+            });
+        };
+
         var fim = Services.GetRequiredService<IFileIntegrityMonitorService>();
         fim.IntegrityViolation += (_, alert) =>
             _ = notifications.NotifyCriticalAsync("File Integrity Alert (FIM)!", $"{alert.ChangeType}: {alert.FilePath}");
@@ -285,6 +564,7 @@ public partial class App : Application
                     {
                         var text = await pkg.GetTextAsync();
                         clipboardGuard.ObserveClipboardText(text);
+                        await ApplyClipboardDataPolicyAsync(text, notifications);
                     }
                 }
                 catch
@@ -322,6 +602,112 @@ public partial class App : Application
                 {
                     var antiInfostealer = Services.GetRequiredService<IAntiInfostealerService>();
                     await antiInfostealer.StartGuardAsync();
+                }
+
+                // Data Breach watchlist: re-check watched emails once per app
+                // start. Bounded by the watchlist cap (20) which stays inside
+                // the backend's per-minute rate limit; failures leave the
+                // entries marked for the next sweep and never block startup.
+                try
+                {
+                    var watch = Services.GetRequiredService<IBreachWatchService>();
+                    if (watch.GetWatchlist().Count > 0)
+                    {
+                        var watchResult = await watch.CheckAllAsync();
+                        if (watchResult.Success &&
+                            watchResult.Value is { NewBreaches: > 0 } watchSummary)
+                        {
+                            await notifications.NotifyCriticalAsync(
+                                "BECETTI SECURITY — new breach exposure",
+                                $"{watchSummary.NewBreaches} watched email(s) appeared in new data breaches.");
+                        }
+                    }
+                }
+                catch
+                {
+                    // Background nicety — never block startup on it.
+                }
+
+                // Autonomous defense wave: micro-snapshot cadence, threat mesh
+                // and behavioural biometrics — each independent and failure-
+                // isolated so a broken feature can never block startup.
+                try
+                {
+                    if (settings.Current.SelfHealEnabled)
+                    {
+                        var snaps = await selfHeal.GetSnapshotsAsync();
+                        var stale = snaps.Count == 0 ||
+                                    DateTimeOffset.UtcNow - snaps[0].TakenUtc > TimeSpan.FromHours(24);
+                        if (stale)
+                            await selfHeal.TakeSnapshotAsync("startup");
+                        await selfHeal.TrimAsync();
+                    }
+                }
+                catch
+                {
+                    // Snapshot cadence is a background nicety.
+                }
+
+                try
+                {
+                    var mesh = Services.GetRequiredService<IThreatGossipService>();
+                    if (settings.Current.ThreatMeshEnabled)
+                        mesh.Start();
+
+                    // Broadcast locally detected threats so peers learn in seconds.
+                    folderGuard.ThreatDetected += async (_, ev) =>
+                    {
+                        try
+                        {
+                            if (!settings.Current.ThreatMeshEnabled || !ev.ThreatDetected)
+                                return;
+                            var info = new FileInfo(ev.FilePath);
+                            if (!info.Exists || info.Length > 50L * 1024 * 1024)
+                                return;
+                            await using var fs = File.OpenRead(ev.FilePath);
+                            var hash = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(fs)).ToLowerInvariant();
+                            await mesh.BroadcastThreatAsync(hash, ev.MatchedRulesSummary, "high");
+                        }
+                        catch
+                        {
+                            // Never let telemetry break the guard pipeline.
+                        }
+                    };
+                }
+                catch
+                {
+                    // Mesh is optional.
+                }
+
+                try
+                {
+                    var behavior = Services.GetRequiredService<IBehavioralBiometricsService>();
+                    await behavior.LoadAsync();
+
+                    behavior.AnomalyDetected += (_, similarity) =>
+                    {
+                        _ = notifications.NotifyCriticalAsync(
+                            "BECETTI SECURITY — behavioural anomaly",
+                            $"Input rhythm deviates from the enrolled baseline (similarity {similarity}/100).");
+                        if (settings.Current.BehavioralLockOnAnomaly)
+                            Services.GetRequiredService<IAppLockService>().LockSession();
+                    };
+
+                    if (settings.Current.BehavioralBiometricsEnabled)
+                    {
+                        var queue = uiQueue;
+                        if (queue is not null)
+                        {
+                            _mouseProbe?.Dispose();
+                            _mouseProbe = new Services.BehavioralMouseProbe(
+                                queue, speed => behavior.RecordMouseSpeed(speed));
+                            _mouseProbe.Start();
+                        }
+                    }
+                }
+                catch
+                {
+                    // Biometrics is optional.
                 }
 
                 var scheduledYara = Services.GetRequiredService<IScheduledYaraUpdateService>();

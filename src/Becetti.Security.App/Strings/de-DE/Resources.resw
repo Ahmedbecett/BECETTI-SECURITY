@@ -1312,4 +1312,183 @@ BECETTI SECURITY never simulates or fabricates detections.</value>
   <data name="NavIncidentCorrelation.Content" xml:space="preserve">
     <value>Vorfallkorrelation</value>
   </data>
+  <data name="PrivacyScoreLabel.Text" xml:space="preserve">
+    <value>Datenschutz-Score</value>
+  </data>
+  <data name="PrivacyScoreShareButton.Content" xml:space="preserve">
+    <value>Score-Karte teilen</value>
+  </data>
+  <data name="DataBreachWatchLabel.Text" xml:space="preserve">
+    <value>Überwachte E-Mails</value>
+  </data>
+  <data name="DataBreachWatchBox.PlaceholderText" xml:space="preserve">
+    <value>e-mail@beobachten</value>
+  </data>
+  <data name="DataBreachWatchAddButton.Content" xml:space="preserve">
+    <value>Hinzufügen</value>
+  </data>
+  <data name="DataBreachWatchCheckAllButton.Content" xml:space="preserve">
+    <value>Alle jetzt prüfen</value>
+  </data>
+  <data name="DataBreachWatchRemoveButton.Content" xml:space="preserve">
+    <value>Entfernen</value>
+  </data>
+  <data name="NavAutonomous.Content" xml:space="preserve">
+    <value>Autonome Verteidigung</value>
+  </data>
+  <data name="TitleAutonomous.Text" xml:space="preserve">
+    <value>Autonome Verteidigung</value>
+  </data>
+  <data name="SubtitleAutonomous.Text" xml:space="preserve">
+    <value>Self-Healing-Rollback, verhaltensbasierte Biometrie, TPM-gebundene Identität, Incident-Response-Pakete und dezentrales Threat-Mesh.</value>
+  </data>
+  <data name="SelfHealLabel.Text" xml:space="preserve">
+    <value>Self-Healing-Mikro-Snapshots</value>
+  </data>
+  <data name="SelfHealToggle.Header" xml:space="preserve">
+    <value>Automatische Wiederherstellung bei Manipulation</value>
+  </data>
+  <data name="TakeSnapshotButton.Content" xml:space="preserve">
+    <value>Snapshot erstellen</value>
+  </data>
+  <data name="VerifySnapshotButton.Content" xml:space="preserve">
+    <value>Prüfen</value>
+  </data>
+  <data name="RestoreSnapshotButton.Content" xml:space="preserve">
+    <value>Letzten wiederherstellen</value>
+  </data>
+  <data name="BiometricsLabel.Text" xml:space="preserve">
+    <value>Verhaltensbasierte Biometrie</value>
+  </data>
+  <data name="BiometricsToggle.Header" xml:space="preserve">
+    <value>Kontinuierliches Verhaltens-Scoring</value>
+  </data>
+  <data name="BiometricLockToggle.Header" xml:space="preserve">
+    <value>Sperren bei belegter Anomalie</value>
+  </data>
+  <data name="BehaviorSampleBox.PlaceholderText" xml:space="preserve">
+    <value>Hier tippen, um das Rhythmus-Muster zu erfassen</value>
+  </data>
+  <data name="EnrollBehaviorButton.Content" xml:space="preserve">
+    <value>Basislinie erfassen</value>
+  </data>
+  <data name="TpmLabel.Text" xml:space="preserve">
+    <value>Hardware-gebundene Identität (TPM 2.0)</value>
+  </data>
+  <data name="TpmProbeButton.Content" xml:space="preserve">
+    <value>TPM prüfen</value>
+  </data>
+  <data name="TpmRoundtripButton.Content" xml:space="preserve">
+    <value>Versiegeln/Entsiegeln-Test</value>
+  </data>
+  <data name="DfirLabel.Text" xml:space="preserve">
+    <value>Incident-Response-Paket (Forensik)</value>
+  </data>
+  <data name="DfirCaseBox.PlaceholderText" xml:space="preserve">
+    <value>Fall-ID</value>
+  </data>
+  <data name="CollectIncidentButton.Content" xml:space="preserve">
+    <value>Paket sammeln</value>
+  </data>
+  <data name="VerifyIncidentButton.Content" xml:space="preserve">
+    <value>Beweiskette prüfen</value>
+  </data>
+  <data name="MeshLabel.Text" xml:space="preserve">
+    <value>Dezentrales Threat-Mesh (P2P)</value>
+  </data>
+  <data name="MeshToggle.Header" xml:space="preserve">
+    <value>Signierte IoC-Alerts mit lokalen Peers tauschen</value>
+  </data>
+
+  <!-- Smart Support -->
+  <data name="NavSupport.Content" xml:space="preserve">
+    <value>Support &amp; Live-Assistent</value>
+  </data>
+  <data name="TitleSupport.Text" xml:space="preserve">
+    <value>Support &amp; Live-Assistent</value>
+  </data>
+  <data name="SubtitleSupport.Text" xml:space="preserve">
+    <value>Erhalten Sie sofort eine Antwort und kontaktieren Sie bei Bedarf direkt den Entwickler.</value>
+  </data>
+  <data name="SupportOpenFloating.Content" xml:space="preserve">
+    <value>In schwebendem Fenster öffnen</value>
+  </data>
+  <data name="SupportErrorTitle.Title" xml:space="preserve">
+    <value>Fehler</value>
+  </data>
+  <data name="SupportEmptyTitle.Text" xml:space="preserve">
+    <value>Wie können wir helfen?</value>
+  </data>
+  <data name="SupportEmptySubtitle.Text" xml:space="preserve">
+    <value>Beschreiben Sie Ihr Problem. Der Assistent antwortet sofort. Falls er es nicht lösen kann, können Sie direkt den Entwickler kontaktieren.</value>
+  </data>
+  <data name="SupportTyping.Text" xml:space="preserve">
+    <value>Der Assistent schreibt…</value>
+  </data>
+  <data name="SupportResolveButton.Content" xml:space="preserve">
+    <value>Problem gelöst</value>
+  </data>
+  <data name="SupportEscalateButton.Content" xml:space="preserve">
+    <value>Direkt mit dem Entwickler sprechen</value>
+  </data>
+  <data name="SupportChatBox.PlaceholderText" xml:space="preserve">
+    <value>Beschreiben Sie Ihr Problem…</value>
+  </data>
+  <data name="SupportSend.Content" xml:space="preserve">
+    <value>Senden</value>
+  </data>
+  <data name="SupportRatingTitle.Text" xml:space="preserve">
+    <value>Wie hilfreich war diese Antwort?</value>
+  </data>
+  <data name="SupportRatingThanks.Text" xml:space="preserve">
+    <value>Vielen Dank für Ihre Bewertung.</value>
+  </data>
+  <data name="SupportNewSession.Content" xml:space="preserve">
+    <value>Neue Unterhaltung starten</value>
+  </data>
+  <data name="SupportTicketSent.Text" xml:space="preserve">
+    <value>Ihre Nachricht wurde an den Entwickler übermittelt. Sie erhalten eine Antwort per E-Mail.</value>
+  </data>
+  <data name="SupportTicketIdLabel.Text" xml:space="preserve">
+    <value>Ticketnummer:</value>
+  </data>
+  <data name="SupportTicketTitle.Text" xml:space="preserve">
+    <value>Mit dem Entwickler sprechen</value>
+  </data>
+  <data name="SupportTicketIntro.Text" xml:space="preserve">
+    <value>Der Gesprächsverlauf ist unten als Nachricht vorausgefüllt. Sie können ihn vor dem Senden bearbeiten.</value>
+  </data>
+  <data name="SupportTicketEmail.Header" xml:space="preserve">
+    <value>Ihre E-Mail-Adresse (erforderlich)</value>
+  </data>
+  <data name="SupportTicketEmail.PlaceholderText" xml:space="preserve">
+    <value>sie@beispiel.de</value>
+  </data>
+  <data name="SupportTicketSubject.Header" xml:space="preserve">
+    <value>Betreff</value>
+  </data>
+  <data name="SupportTicketMessage.Header" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="SupportTicketDiagnostics.Content" xml:space="preserve">
+    <value>Anonyme technische Diagnosedaten (Windows- und App-Version sowie letzte App-Fehler) zur schnelleren Fehlerbehebung anhängen</value>
+  </data>
+  <data name="SupportMailto.Content" xml:space="preserve">
+    <value>Stattdessen manuell per E-Mail senden</value>
+  </data>
+  <data name="SupportTicketSend.Content" xml:space="preserve">
+    <value>Ticket senden</value>
+  </data>
+  <data name="SupportTicketBack.Content" xml:space="preserve">
+    <value>Zurück zum Chat</value>
+  </data>
+  <data name="SupportErrEmail" xml:space="preserve">
+    <value>Geben Sie eine gültige E-Mail-Adresse ein.</value>
+  </data>
+  <data name="SupportErrEmpty" xml:space="preserve">
+    <value>Die Nachricht darf nicht leer sein.</value>
+  </data>
+  <data name="SupportMailtoAddressLabel.Text" xml:space="preserve">
+    <value>Manuelle Ersatzadresse: </value>
+  </data>
 </root>

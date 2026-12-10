@@ -72,6 +72,39 @@
                 </StackPanel>
             </Border>
 
+            <!-- Email watchlist: re-checked at every app start and on demand -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel>
+                    <TextBlock x:Uid="DataBreachWatchLabel" helpers:Loc.Uid="DataBreachWatchLabel" Text="Watched emails" Style="{StaticResource ValueStyle}" />
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Uid="DataBreachWatchBox" helpers:Loc.Uid="DataBreachWatchBox" Grid.Column="0" Text="{x:Bind ViewModel.WatchInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="email@to.monitor" Margin="0,0,8,0" />
+                        <Button x:Uid="DataBreachWatchAddButton" helpers:Loc.Uid="DataBreachWatchAddButton" Grid.Column="1" Content="Add" Command="{x:Bind ViewModel.AddWatchCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+                    </Grid>
+                    <TextBlock Text="{x:Bind ViewModel.WatchStatus, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Watchlist, Mode=OneWay}" Margin="0,4,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:BreachWatchEntry">
+                                <Grid Margin="0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{x:Bind Email}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind StatusText}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="12,0" VerticalAlignment="Center" />
+                                    <Button Grid.Column="2" x:Uid="DataBreachWatchRemoveButton" helpers:Loc.Uid="DataBreachWatchRemoveButton" Content="Remove" Click="RemoveWatch_Click" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button x:Uid="DataBreachWatchCheckAllButton" helpers:Loc.Uid="DataBreachWatchCheckAllButton" Content="Check all now" Command="{x:Bind ViewModel.CheckWatchlistCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,12,0,0" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+
             <!-- Password check -->
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel>

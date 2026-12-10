@@ -121,9 +121,9 @@ public sealed class SystemTrayService : IDisposable
                 uFlags = NIF_TIP,
                 szTip = TruncateTip(tooltip)
             };
-            Shell_NotifyIconW(NIM_MODIFY, ref nid);
+                Shell_NotifyIconW(NIM_MODIFY, ref nid);
         }
-        catch { }
+        catch (Exception ex) { App.LogSwallowed("SystemTray.UpdateTooltip", ex); }
     }
 
     private IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
@@ -221,7 +221,7 @@ public sealed class SystemTrayService : IDisposable
                 _hWnd = IntPtr.Zero;
             }
         }
-        catch { }
+        catch (Exception ex) { App.LogSwallowed("SystemTray.Dispose", ex); }
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

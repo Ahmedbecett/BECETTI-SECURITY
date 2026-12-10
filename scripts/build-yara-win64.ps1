@@ -20,6 +20,7 @@
 param(
     [string]$YaraVersion = "4.6.0",
     [string]$ReleaseAssetName = "yara-4.6.0-2443-win64.zip",
+    [string]$NuGetVersion = "6.11.1",
     [string]$OutputDir = "",
     [switch]$RequireSourceBuild,
     [switch]$SkipSourceBuild
@@ -58,8 +59,36 @@ function Find-NuGet {
     if ($cmd) { return $cmd.Source }
 
     $localNuget = Join-Path $workDir "nuget.exe"
-    Write-Host "Downloading nuget.exe for native C++ package restore..."
-    Invoke-WebRequest -Uri "https://dist.nuget.org/win-x86-commandline/latest/nuget.exe" -OutFile $localNuget -UseBasicParsing
+    # 1.2.0 supply-chain hardening: never fetch the moving "latest" target.
+    # A pinned, versioned URL plus an Authenticode check (nuget.exe from
+    # dist.nuget.org is Microsoft-signed) means a tampered or substituted
+    # binary is rejected before it ever runs. Returning $null disables the
+    # source-build path only — the official VirusTotal release download below
+    # remains the fallback, so CI can never be bricked by this check.
+    $pinnedUrl = "https://dist.nuget.org/win-x86-commandline/v$NuGetVersion/nuget.exe"
+    try {
+        Write-Host "Downloading pinned nuget.exe v$NuGetVersion for native C++ package restore..."
+        Invoke-WebRequest -Uri $pinnedUrl -OutFile $localNuget -UseBasicParsing
+    }
+    catch {
+        Write-Warning "Could not download pinned nuget.exe ($pinnedUrl): $($_.Exception.Message). Skipping the YARA source build."
+        return $null
+    }
+
+    try {
+        $sig = Get-AuthenticodeSignature -FilePath $localNuget
+        $subject = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { "" }
+        if ($sig.Status -ne "Valid" -or $subject -notlike "*Microsoft*") {
+            Write-Warning "nuget.exe Authenticode signature check failed (Status=$($sig.Status), Subject='$subject') - refusing to use it. Skipping the YARA source build."
+            return $null
+        }
+        Write-Host "nuget.exe signature verified: $subject"
+    }
+    catch {
+        Write-Warning "Could not verify the nuget.exe Authenticode signature: $($_.Exception.Message). Skipping the YARA source build."
+        return $null
+    }
+
     return $localNuget
 }
 
@@ -86,6 +115,10 @@ function Try-BuildFromSource {
     }
 
     $nuget = Find-NuGet
+    if (-not $nuget) {
+        Write-Warning "nuget.exe is unavailable (download or signature verification failed); cannot restore native YARA dependencies."
+        return $false
+    }
     Write-Host "Restoring native YARA NuGet packages (OpenSSL x64 + Jansson x64)..."
     & $nuget restore $slnPath -ConfigFile (Join-Path $srcDir "windows\vs2019\NuGet.Config")
     if ($LASTEXITCODE -ne 0) {

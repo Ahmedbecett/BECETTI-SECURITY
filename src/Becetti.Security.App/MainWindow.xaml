@@ -100,6 +100,9 @@
                         <NavigationViewItem x:Uid="NavAi" helpers:Loc.Uid="NavAi" Content="BECETTI AI" Tag="Ai">
                             <NavigationViewItem.Icon><FontIcon Glyph="&#xE99A;" /></NavigationViewItem.Icon>
                         </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavSupport" helpers:Loc.Uid="NavSupport" Content="المساعد والدعم المباشر" Tag="Support">
+                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE8F6;" /></NavigationViewItem.Icon>
+                        </NavigationViewItem>
                         <NavigationViewItem x:Uid="NavGlobalIntel" helpers:Loc.Uid="NavGlobalIntel" Content="Global Intel &amp; Radar" Tag="GlobalIntel">
                             <NavigationViewItem.Icon><FontIcon Glyph="&#xE774;" /></NavigationViewItem.Icon>
                         </NavigationViewItem>
@@ -219,6 +222,9 @@
                         </NavigationViewItem>
                         <NavigationViewItem x:Uid="NavSettings" helpers:Loc.Uid="NavSettings" Content="Settings" Tag="Settings">
                             <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" /></NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavAutonomous" helpers:Loc.Uid="NavAutonomous" Content="Autonomous Defense" Tag="Autonomous">
+                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE945;" /></NavigationViewItem.Icon>
                         </NavigationViewItem>
                         <NavigationViewItem x:Uid="NavContact" helpers:Loc.Uid="NavContact" Content="Contact Becetti" Tag="Contact">
                             <NavigationViewItem.Icon><FontIcon Glyph="&#xE715;" /></NavigationViewItem.Icon>

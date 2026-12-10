@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Becetti.Security.Core.Models;
@@ -17,6 +19,16 @@ public interface IAppUpdaterService
     /// installer download) from a packaged build.
     /// </summary>
     bool IsRunningPackaged();
+
+    /// <summary>
+    /// 1.2.0 supply-chain hardening: downloads the MSIX from an OFFICIAL
+    /// github.com release URL, downloads the ".msix.sha256" sidecar CI
+    /// published next to it, and verifies the file's SHA-256 against that
+    /// digest before returning the local path. On any mismatch the file is
+    /// deleted and the call fails with HASH_MISMATCH — a tampered or truncated
+    /// download is never handed to Windows.
+    /// </summary>
+    Task<OperationResult<string>> DownloadAndVerifyMsixAsync(string msixUrl, string sha256Url, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -42,6 +54,10 @@ public sealed class AppUpdaterService : IAppUpdaterService
     public AppUpdaterService(HttpClient http)
     {
         _http = http;
+        // Every call carries its own, purpose-built timeout (12s for the release
+        // query, minutes for the verified download), so the default 100s
+        // HttpClient timeout must not cut a large MSIX download in half.
+        try { _http.Timeout = Timeout.InfiniteTimeSpan; } catch { /* already-started client */ }
     }
 
     /// <summary>
@@ -125,6 +141,7 @@ public sealed class AppUpdaterService : IAppUpdaterService
         // out-of-order JSON page can never make an older build look newest.
         string bestTag = string.Empty, bestHtmlUrl = string.Empty, bestNotes = string.Empty;
         string bestMsixUrl = string.Empty, bestMsixName = string.Empty, bestVersion = string.Empty;
+        string bestMsixShaUrl = string.Empty;
         DateTimeOffset? bestPublished = null;
 
         foreach (var rel in doc.RootElement.EnumerateArray())
@@ -166,6 +183,22 @@ public sealed class AppUpdaterService : IAppUpdaterService
                     bestHtmlUrl = htmlUrl;
                     bestNotes = notes;
                     bestPublished = pub;
+
+                    // 1.2.0: also pick up the "<msix>.sha256" sidecar CI publishes
+                    // in the SAME release so the client can verify the download.
+                    bestMsixShaUrl = string.Empty;
+                    foreach (var side in assetsEl.EnumerateArray())
+                    {
+                        var sideName = side.TryGetProperty("name", out var se) ? se.GetString() ?? string.Empty : string.Empty;
+                        if (!sideName.Equals(name + ".sha256", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        var sideUrl = side.TryGetProperty("browser_download_url", out var sue) ? sue.GetString() ?? string.Empty : string.Empty;
+                        if (!string.IsNullOrWhiteSpace(sideUrl))
+                        {
+                            bestMsixShaUrl = sideUrl;
+                            break;
+                        }
+                    }
                 }
                 break; // only one .msix per release matters
             }
@@ -189,8 +222,165 @@ public sealed class AppUpdaterService : IAppUpdaterService
             // link from this code path; the UI points at the Store instead. An
             // unpackaged developer build keeps the GitHub MSIX link.
             MsixDownloadUrl = IsPackagedBuild() ? string.Empty : bestMsixUrl,
-            MsixFileName = IsPackagedBuild() ? string.Empty : bestMsixName
+            MsixFileName = IsPackagedBuild() ? string.Empty : bestMsixName,
+            // Same gate as the download URL: a packaged build never receives a
+            // verifiable-download URL either (it must update via the Store).
+            MsixSha256Url = IsPackagedBuild() ? string.Empty : bestMsixShaUrl
         };
+    }
+
+    // ---------- Verified download (1.2.0 supply-chain hardening) ----------
+
+    /// <summary>
+    /// Parses a sha256sum-style sidecar ("&lt;64 hex&gt;  &lt;filename&gt;" per line,
+    /// possibly with comments) and returns the lowercase hex digest, or null.
+    /// </summary>
+    internal static string? ParseSha256Sidecar(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return null;
+
+        foreach (var rawLine in text.Split('\n'))
+        {
+            var line = rawLine.Trim();
+            if (line.Length == 0 || line.StartsWith('#'))
+                continue;
+
+            var token = line.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)[0];
+            if (token.Length == 64 && token.All(Uri.IsHexDigit))
+                return token.ToLowerInvariant();
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Only https://github.com/.../release assets are ever downloaded for an
+    /// update — a non-official or non-HTTPS URL fails closed.
+    /// </summary>
+    private static bool TryParseOfficialReleaseUrl(
+        [NotNullWhen(true)] string? url,
+        [NotNullWhen(true)] out Uri? uri)
+    {
+        uri = null;
+        if (string.IsNullOrWhiteSpace(url) ||
+            !Uri.TryCreate(url, UriKind.Absolute, out var parsed) ||
+            !string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(parsed.Host, "github.com", StringComparison.OrdinalIgnoreCase) ||
+            !parsed.AbsolutePath.Contains("/releases/download/", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+        uri = parsed;
+        return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<string>> DownloadAndVerifyMsixAsync(string msixUrl, string sha256Url, CancellationToken ct = default)
+    {
+        if (!TryParseOfficialReleaseUrl(msixUrl, out var msixUri) ||
+            !TryParseOfficialReleaseUrl(sha256Url, out var shaUri))
+        {
+            return OperationResult<string>.Fail(
+                "The update URL is not an official https://github.com release asset — refusing to download.",
+                "UNTRUSTED_URL");
+        }
+
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromMinutes(20));
+
+            // 1. Fetch the digest CI published next to the package.
+            string sidecar;
+            using (var sideReq = new HttpRequestMessage(HttpMethod.Get, shaUri))
+            {
+                sideReq.Headers.TryAddWithoutValidation("User-Agent", "BECETTI-SECURITY-Updater/1.0");
+                using var sideResp = await _http.SendAsync(sideReq, cts.Token).ConfigureAwait(false);
+                if (!sideResp.IsSuccessStatusCode)
+                {
+                    return OperationResult<string>.Fail(
+                        $"The published SHA-256 sidecar could not be downloaded (HTTP {(int)sideResp.StatusCode}) — refusing an unverified update.",
+                        "SHA256_SIDECAR_MISSING");
+                }
+                sidecar = await sideResp.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
+            }
+
+            var expected = ParseSha256Sidecar(sidecar);
+            if (expected is null)
+            {
+                return OperationResult<string>.Fail(
+                    "The published SHA-256 sidecar did not contain a 64-character hex digest — refusing an unverified update.",
+                    "SHA256_SIDECAR_INVALID");
+            }
+
+            // 2. Stream the MSIX to disk while hashing it incrementally.
+            var fileName = Path.GetFileName(msixUri.LocalPath);
+            if (string.IsNullOrWhiteSpace(fileName) || !fileName.EndsWith(".msix", StringComparison.OrdinalIgnoreCase))
+                fileName = "BECETTI-SECURITY-update.msix";
+
+            var dir = Path.Combine(Path.GetTempPath(), "BecettiSecurity", "updates");
+            Directory.CreateDirectory(dir);
+            var destPath = Path.Combine(dir, fileName);
+
+            long totalBytes;
+            string actual;
+            using (var req = new HttpRequestMessage(HttpMethod.Get, msixUri))
+            {
+                req.Headers.TryAddWithoutValidation("User-Agent", "BECETTI-SECURITY-Updater/1.0");
+                using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
+                if (!resp.IsSuccessStatusCode)
+                {
+                    return OperationResult<string>.Fail(
+                        $"The update package download failed (HTTP {(int)resp.StatusCode}).",
+                        "DOWNLOAD_HTTP_ERROR");
+                }
+
+                await using var source = await resp.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
+                await using var target = new FileStream(destPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+                using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+
+                var buffer = new byte[81920];
+                totalBytes = 0;
+                int read;
+                while ((read = await source.ReadAsync(buffer.AsMemory(), cts.Token).ConfigureAwait(false)) > 0)
+                {
+                    await target.WriteAsync(buffer.AsMemory(0, read), cts.Token).ConfigureAwait(false);
+                    sha.AppendData(buffer, 0, read);
+                    totalBytes += read;
+                }
+                await target.FlushAsync(cts.Token).ConfigureAwait(false);
+                actual = Convert.ToHexString(sha.GetHashAndReset()).ToLowerInvariant();
+            }
+
+            if (totalBytes == 0)
+            {
+                try { File.Delete(destPath); } catch { /* best effort */ }
+                return OperationResult<string>.Fail("The downloaded update package was empty.", "DOWNLOAD_EMPTY");
+            }
+
+            // 3. Verify — mismatch deletes the file and fails closed.
+            if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+            {
+                try { File.Delete(destPath); } catch { /* best effort */ }
+                return OperationResult<string>.Fail(
+                    $"SHA-256 MISMATCH — the downloaded file is NOT the published artifact (expected {expected}, got {actual}). The file was deleted; do not install it.",
+                    "HASH_MISMATCH");
+            }
+
+            return OperationResult<string>.Ok(
+                destPath,
+                $"SHA-256 verified ({actual}) — {fileName}, {totalBytes / (1024.0 * 1024.0):F1} MB.");
+        }
+        catch (OperationCanceledException)
+        {
+            return OperationResult<string>.Fail(
+                ct.IsCancellationRequested ? "The update download was cancelled." : "The update download timed out.",
+                ct.IsCancellationRequested ? "CANCELLED" : "TIMEOUT");
+        }
+        catch (Exception ex)
+        {
+            return OperationResult<string>.Fail($"The update download failed: {ex.Message}", "DOWNLOAD_ERROR");
+        }
     }
 
     internal static int CompareVersions(string a, string b)

@@ -3,18 +3,16 @@
 // accepts it, by making one real, cheap, read-only lookup (a loopback
 // address — a constant, not a secret, and never a real abuse target).
 // Never reports "configured"/"reachable" without having actually checked.
-const { getApiKey, setCors, abuseIpDbFetch } = require("./_abuseipdblib");
+const { getApiKey, abuseIpDbFetch } = require("./_abuseipdblib");
+const { guard } = require("./_security");
 
 // 1.1.1.1 — Cloudflare's public DNS resolver. A stable, well-known, always-reachable
 // address used only to probe that the key is accepted.
 const PROBE_IP = "1.1.1.1";
 
 module.exports = async (req, res) => {
-  setCors(res, "GET");
-  if (req.method === "OPTIONS") {
-    res.status(204).end();
-    return;
-  }
+  // Health probe: generous budget, methods "*" (same behaviour as before).
+  if (!guard(req, res, { methods: "*", bucket: "abuseipdb-health", limit: 60 })) return;
 
   const apiKey = getApiKey();
   if (!apiKey) {

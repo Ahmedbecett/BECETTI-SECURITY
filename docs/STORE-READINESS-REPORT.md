@@ -12,7 +12,7 @@
 
 ## 1.0.0.0 (historical record)
 
-Date: 2026-11-20. Repository state: branch `arena/1590a9fd-becetti-security`,
+Date: 2026-11-20. Repository state: a previous development branch,
 commit `56aea3d` (plus the doc/script additions made alongside this report).
 
 This report distinguishes what has actually been **verified** in this
@@ -131,9 +131,8 @@ from training-data memory, since Store policy details change over time):
   sandbox's GitHub token does not have the repository-admin scope Pages
   setup requires. Only you can enable it, from the repo's
   **Settings → Pages**.
-- **What is actually live right now, verified by fetching it in this
-  session**: `https://github.com/Ahmedbecett/BECETTI-SECURITY/blob/arena/1590a9fd-becetti-security/store/privacy-policy.md`
-  returns **HTTP 200** with the rendered policy and the real support email.
+- **What was live at the time of this report**: a temporary development-branch
+  link returned **HTTP 200** with the rendered policy and the support email.
   It is *not* a good URL to ship: it is scoped to a disposable work branch
   and will 404 once that branch is deleted. The `main` version returns
   **HTTP 404 today** because the file is not on `main` yet - merging this

@@ -1,0 +1,296 @@
+<UserControl
+    x:Class="Becetti.Security.App.Views.SupportAssistantView"
+    x:Name="RootView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:converters="using:Becetti.Security.App.Converters"
+    xmlns:helpers="using:Becetti.Security.App.Helpers"
+    xmlns:vm="using:Becetti.Security.App.ViewModels"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <converters:BoolToVisibilityConverter x:Key="BoolToVisibility" />
+        <converters:AiMessageAlignmentConverter x:Key="MessageAlignment" />
+    </UserControl.Resources>
+
+    <Grid>
+        <!-- ===================== PHASE 1: AI CHAT ===================== -->
+        <Grid Visibility="{x:Bind ViewModel.IsTicketMode, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <InfoBar Grid.Row="0"
+                     x:Uid="SupportErrorTitle"
+                     helpers:Loc.Uid="SupportErrorTitle"
+                     Title="Error"
+                     Message="{x:Bind ViewModel.ChatError, Mode=OneWay}"
+                     Severity="Error"
+                     IsOpen="{x:Bind ViewModel.HasChatError, Mode=OneWay}"
+                     IsClosable="False"
+                     Margin="0,0,0,8" />
+
+            <!-- Empty state -->
+            <StackPanel Grid.Row="1"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        MaxWidth="440"
+                        Visibility="{x:Bind ViewModel.HasNoMessages, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                <FontIcon Glyph="&#xE8F6;"
+                          FontSize="56"
+                          HorizontalAlignment="Center"
+                          Foreground="{StaticResource ElectricBlueBrush}" />
+                <TextBlock x:Uid="SupportEmptyTitle"
+                           helpers:Loc.Uid="SupportEmptyTitle"
+                           Text="How can we help?"
+                           FontSize="20"
+                           FontWeight="SemiBold"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           Margin="0,12,0,0" />
+                <TextBlock x:Uid="SupportEmptySubtitle"
+                           helpers:Loc.Uid="SupportEmptySubtitle"
+                           Text="Describe your problem and the assistant will answer instantly. If it cannot solve it, you can escalate straight to the developer."
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           HorizontalAlignment="Center"
+                           Margin="0,8,0,0" />
+            </StackPanel>
+
+            <!-- Conversation -->
+            <ScrollViewer x:Name="ChatScroller"
+                          Grid.Row="1"
+                          Padding="8,0"
+                          Visibility="{x:Bind ViewModel.HasNoMessages, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Messages, Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SupportChatMessage">
+                            <StackPanel HorizontalAlignment="{x:Bind IsFromUser, Converter={StaticResource MessageAlignment}}"
+                                        Margin="0,6">
+                                <Border MaxWidth="560"
+                                        Padding="14,10"
+                                        CornerRadius="12"
+                                        Background="{StaticResource CardBackgroundBrush}"
+                                        BorderBrush="{StaticResource ElevatedBorderBrush}"
+                                        BorderThickness="1">
+                                    <StackPanel>
+                                        <TextBlock Text="{x:Bind Text}"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   Visibility="{x:Bind IsPending, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+                                        <TextBlock x:Uid="SupportTyping"
+                                                   helpers:Loc.Uid="SupportTyping"
+                                                   Text="Assistant is typing…"
+                                                   FontStyle="Italic"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   Visibility="{x:Bind IsPending, Converter={StaticResource BoolToVisibility}}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Two actions under EVERY assistant reply -->
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="8"
+                                            Margin="0,6,0,0"
+                                            Visibility="{x:Bind ShowActions, Converter={StaticResource BoolToVisibility}}">
+                                    <Button x:Uid="SupportResolveButton"
+                                            helpers:Loc.Uid="SupportResolveButton"
+                                            Content="Problem solved"
+                                            FontSize="12"
+                                            Padding="10,4"
+                                            Command="{Binding ElementName=RootView, Path=ViewModel.ResolveCommand}" />
+                                    <Button x:Uid="SupportEscalateButton"
+                                            helpers:Loc.Uid="SupportEscalateButton"
+                                            Content="Talk to the developer"
+                                            FontSize="12"
+                                            Padding="10,4"
+                                            Command="{Binding ElementName=RootView, Path=ViewModel.EscalateCommand}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- Composer / rating (row 2) -->
+            <Grid Grid.Row="2" Margin="0,8,0,0">
+                <!-- Composer -->
+                <Grid Visibility="{x:Bind ViewModel.SessionResolved, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="InputBox"
+                             x:Uid="SupportChatBox"
+                             helpers:Loc.Uid="SupportChatBox"
+                             Grid.Column="0"
+                             PlaceholderText="Describe your problem…"
+                             Text="{x:Bind ViewModel.InputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             MaxLength="4000"
+                             KeyDown="InputBox_KeyDown"
+                             Margin="0,0,8,0" />
+                    <Button x:Uid="SupportSend"
+                            helpers:Loc.Uid="SupportSend"
+                            Grid.Column="1"
+                            Content="Send"
+                            VerticalAlignment="Center"
+                            Command="{Binding ElementName=RootView, Path=ViewModel.SendCommand}" />
+                </Grid>
+
+                <!-- Session resolved: quick rating -->
+                <StackPanel Visibility="{x:Bind ViewModel.SessionResolved, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Visibility="{x:Bind ViewModel.RatingGiven, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                        <TextBlock x:Uid="SupportRatingTitle"
+                                   helpers:Loc.Uid="SupportRatingTitle"
+                                   Text="How helpful was this answer?"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,6" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button Content="1" Padding="12,4" Command="{Binding ElementName=RootView, Path=ViewModel.RateCommand}" CommandParameter="1" />
+                            <Button Content="2" Padding="12,4" Command="{Binding ElementName=RootView, Path=ViewModel.RateCommand}" CommandParameter="2" />
+                            <Button Content="3" Padding="12,4" Command="{Binding ElementName=RootView, Path=ViewModel.RateCommand}" CommandParameter="3" />
+                            <Button Content="4" Padding="12,4" Command="{Binding ElementName=RootView, Path=ViewModel.RateCommand}" CommandParameter="4" />
+                            <Button Content="5" Padding="12,4" Command="{Binding ElementName=RootView, Path=ViewModel.RateCommand}" CommandParameter="5" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="12"
+                                Visibility="{x:Bind ViewModel.RatingGiven, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock x:Uid="SupportRatingThanks"
+                                   helpers:Loc.Uid="SupportRatingThanks"
+                                   Text="Thank you for your rating."
+                                   VerticalAlignment="Center"
+                                   Foreground="{StaticResource AccentGreenBrush}" />
+                        <Button x:Uid="SupportNewSession"
+                                helpers:Loc.Uid="SupportNewSession"
+                                Content="Start a new conversation"
+                                FontSize="12"
+                                Padding="10,4"
+                                Command="{Binding ElementName=RootView, Path=ViewModel.NewSessionCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- ================== PHASE 2: SUPPORT TICKET ================== -->
+        <Grid Visibility="{x:Bind ViewModel.IsTicketMode, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+            <ScrollViewer Padding="4,0">
+                <StackPanel MaxWidth="680" HorizontalAlignment="Stretch" Spacing="10">
+
+                    <!-- Sent confirmation -->
+                    <StackPanel Spacing="10"
+                                Visibility="{x:Bind ViewModel.IsTicketSent, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                        <FontIcon Glyph="&#xE73E;"
+                                  FontSize="44"
+                                  HorizontalAlignment="Center"
+                                  Foreground="{StaticResource AccentGreenBrush}" />
+                        <TextBlock x:Uid="SupportTicketSent"
+                                   helpers:Loc.Uid="SupportTicketSent"
+                                   Text="Your message reached the developer. You will get a reply at your email address."
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   FontSize="15" />
+                        <StackPanel Orientation="Horizontal"
+                                    HorizontalAlignment="Center"
+                                    Spacing="6">
+                            <TextBlock x:Uid="SupportTicketIdLabel"
+                                       helpers:Loc.Uid="SupportTicketIdLabel"
+                                       Text="Ticket reference:"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="{x:Bind ViewModel.SentTicketId, Mode=OneWay}"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button x:Uid="SupportNewSession"
+                                helpers:Loc.Uid="SupportNewSession"
+                                Content="Start a new conversation"
+                                HorizontalAlignment="Center"
+                                Command="{Binding ElementName=RootView, Path=ViewModel.NewSessionCommand}" />
+                    </StackPanel>
+
+                    <!-- Ticket form -->
+                    <StackPanel Spacing="10"
+                                Visibility="{x:Bind ViewModel.IsTicketSent, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                        <TextBlock x:Uid="SupportTicketTitle"
+                                   helpers:Loc.Uid="SupportTicketTitle"
+                                   Text="Talk to the developer"
+                                   FontSize="18"
+                                   FontWeight="SemiBold" />
+                        <TextBlock x:Uid="SupportTicketIntro"
+                                   helpers:Loc.Uid="SupportTicketIntro"
+                                   Text="Your conversation is prefilled below as the message — edit anything before sending."
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   TextWrapping="Wrap"
+                                   FontSize="12" />
+
+                        <TextBox x:Uid="SupportTicketEmail"
+                                 helpers:Loc.Uid="SupportTicketEmail"
+                                 Header="Your email (required)"
+                                 PlaceholderText="you@example.com"
+                                 Text="{x:Bind ViewModel.TicketEmail, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBox x:Uid="SupportTicketSubject"
+                                 helpers:Loc.Uid="SupportTicketSubject"
+                                 Header="Subject"
+                                 Text="{x:Bind ViewModel.TicketSubject, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBox x:Uid="SupportTicketMessage"
+                                 helpers:Loc.Uid="SupportTicketMessage"
+                                 Header="Details"
+                                 Text="{x:Bind ViewModel.TicketMessage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 MinHeight="150"
+                                 MaxLength="3000" />
+                        <CheckBox x:Uid="SupportTicketDiagnostics"
+                                  helpers:Loc.Uid="SupportTicketDiagnostics"
+                                  Content="Attach anonymous technical diagnostics (Windows version, app version, last app errors) to speed up the fix"
+                                  IsChecked="{x:Bind ViewModel.IncludeDiagnostics, Mode=TwoWay}" />
+
+                        <InfoBar x:Uid="SupportErrorTitle"
+                                 helpers:Loc.Uid="SupportErrorTitle"
+                                 Title="Error"
+                                 Message="{x:Bind ViewModel.TicketError, Mode=OneWay}"
+                                 Severity="Error"
+                                 IsOpen="{x:Bind ViewModel.HasTicketError, Mode=OneWay}"
+                                 IsClosable="False" />
+
+                        <Button x:Uid="SupportMailto"
+                                helpers:Loc.Uid="SupportMailto"
+                                Content="Send manually by email instead"
+                                HorizontalAlignment="Left"
+                                FontSize="12"
+                                Padding="10,4"
+                                Visibility="{x:Bind ViewModel.HasTicketError, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                                Command="{Binding ElementName=RootView, Path=ViewModel.OpenMailtoCommand}" />
+                        <StackPanel Orientation="Horizontal"
+                                    Visibility="{x:Bind ViewModel.HasTicketError, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock x:Uid="SupportMailtoAddressLabel"
+                                       helpers:Loc.Uid="SupportMailtoAddressLabel"
+                                       Text="Manual fallback address: "
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{x:Bind ViewModel.ManualSupportEmail, Mode=OneWay}"
+                                       Foreground="{StaticResource ElectricBlueBrush}" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Uid="SupportTicketSend"
+                                    helpers:Loc.Uid="SupportTicketSend"
+                                    Content="Send ticket"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Command="{Binding ElementName=RootView, Path=ViewModel.SendTicketCommand}" />
+                            <Button x:Uid="SupportTicketBack"
+                                    helpers:Loc.Uid="SupportTicketBack"
+                                    Content="Back to chat"
+                                    Command="{Binding ElementName=RootView, Path=ViewModel.BackToChatCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

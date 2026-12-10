@@ -40,7 +40,7 @@ public sealed partial class GlobalIntelPage : Page
             uri.Scheme == Uri.UriSchemeHttps)
         {
             try { Process.Start(new ProcessStartInfo { FileName = uri.ToString(), UseShellExecute = true }); }
-            catch { }
+            catch (Exception ex) { App.LogSwallowed("GlobalIntel.OpenMitreUrl", ex); }
         }
     }
 
