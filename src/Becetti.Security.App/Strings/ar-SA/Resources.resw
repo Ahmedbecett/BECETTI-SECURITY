@@ -279,6 +279,9 @@
   <data name="SecurityScoreTitle.Text" xml:space="preserve">
     <value>تقييم الأمان</value>
   </data>
+  <data name="PrivacyPolicyLink.Content" xml:space="preserve">
+    <value>فتح سياسة الخصوصية</value>
+  </data>
   <data name="RefreshButton.Content" xml:space="preserve">
     <value>تحديث</value>
   </data>

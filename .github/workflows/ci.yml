@@ -621,6 +621,16 @@ jobs:
         run: |
           set -euo pipefail
           tag="msix-test-${GITHUB_SHA::7}"
+          # The same commit SHA can be published more than once (a workflow
+          # re-run, or two branches pointing at the identical commit). GitHub
+          # refuses to create a release whose tag already exists, which failed
+          # this job AFTER the package had already built and signed fine.
+          # Replace any existing release for this tag so re-publishing the
+          # same commit stays idempotent instead of red-X-ing a good build.
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists - deleting it before re-publishing this build."
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+          fi
           gh release create "$tag" \
             "packaging/output/${MSIX_FILENAME}" \
             packaging/output/BecettiTestCert.cer \

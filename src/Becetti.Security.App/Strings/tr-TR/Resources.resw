@@ -279,6 +279,9 @@
   <data name="SecurityScoreTitle.Text" xml:space="preserve">
     <value>Güvenlik Puanı</value>
   </data>
+  <data name="PrivacyPolicyLink.Content" xml:space="preserve">
+    <value>Gizlilik politikasını aç</value>
+  </data>
   <data name="RefreshButton.Content" xml:space="preserve">
     <value>Yenile</value>
   </data>

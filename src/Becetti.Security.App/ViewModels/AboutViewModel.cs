@@ -24,6 +24,13 @@ public sealed class AboutViewModel : ViewModelBase
     public RelayCommand LoadCommand { get; }
 
     public string AppVersion => typeof(AboutViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.3.0";
+
+    /// <summary>Version + platform + full language list footer. Derived from
+    /// <see cref="AppVersion"/> so it can never go stale like the old
+    /// hardcoded "v1.0.0 ... English, العربية, Français" line did.</summary>
+    public string FooterLine =>
+        $"BECETTI SECURITY v{AppVersion} — Windows 10 and Windows 11 (x64). " +
+        "English, العربية, Français, Español, Deutsch, Türkçe.";
     public string BuildText { get => _buildText; set => SetProperty(ref _buildText, value); }
     public string DefenderText { get => _defenderText; set => SetProperty(ref _defenderText, value); }
     public string YaraText { get => _yaraText; set => SetProperty(ref _yaraText, value); }

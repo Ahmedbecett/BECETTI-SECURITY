@@ -104,6 +104,13 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        // The shell footer must always show the real build version. A
+        // hardcoded string went stale (kept showing v1.0.0.0 after 1.3.0.0
+        // shipped), so testers saw the wrong version in the status bar.
+        var shellVersion = typeof(MainWindow).Assembly.GetName().Version;
+        FooterVersionText.Text = $"BECETTI SECURITY v{shellVersion?.ToString(3) ?? "1.3.0"}";
+
         ConfigureTitleBar();
         NavView.ItemInvoked += OnNavigationInvoked;
 
