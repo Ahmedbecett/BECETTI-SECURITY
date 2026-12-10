@@ -81,6 +81,10 @@ public sealed class SocAnalyticsSnapshot
     public bool AntiInfostealerGuardActive { get; init; }
     public int AntiInfostealerAlerts { get; init; }
     public int AntiInfostealerTargets { get; init; }
+
+    // ===== Incident Correlation =====
+    public int IncidentStoriesCount { get; init; }
+    public int IncidentStoriesCriticalHigh { get; init; }
 }
 
 public sealed class NameValueMetric

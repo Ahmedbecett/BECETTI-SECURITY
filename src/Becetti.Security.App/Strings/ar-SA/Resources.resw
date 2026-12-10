@@ -1306,4 +1306,7 @@
   <data name="NavThreatIntelLookup.Content" xml:space="preserve">
     <value>فحص VirusTotal / MalwareBazaar</value>
   </data>
+  <data name="NavIncidentCorrelation.Content" xml:space="preserve">
+    <value>ربط الحوادث (Attack Story)</value>
+  </data>
 </root>

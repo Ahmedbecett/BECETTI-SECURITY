@@ -9,7 +9,7 @@ people want** — it is the only one that installs on a normal Windows PC.
 
 > **For Partner Center upload only. It does NOT install on a PC.**
 
-**[⬇ Download the Store package (.msixupload)](https://github.com/Ahmedbecett/BECETTI-SECURITY/releases/download/store-package-1.3.0.0-release2/BECETTI-SECURITY_1.3.0.0_x64.msixupload)**
+**[⬇ Download the Store package (.msixupload)](https://github.com/Ahmedbecett/BECETTI-SECURITY/releases/download/store-package-1.3.0.0-release3/BECETTI-SECURITY_1.3.0.0_x64.msixupload)**
 
 | | |
 |---|---|
@@ -28,7 +28,7 @@ Store package workflow run that produced the artifact (see the
 `store-package-verification.txt` attached to the same release, or the
 workflow run summary / annotations). Do not copy a hash from an older build.
 
-**Build this artifact (GitHub Actions):** push the `store-package-1.3.0.0-release2` tag
+**Build this artifact (GitHub Actions):** push the `store-package-1.3.0.0-release3` tag
 (or run the **Store package** workflow manually from Actions with the default
 settings). The workflow builds the unsigned `.msixupload`, verifies the
 package identity/version/capabilities/payload, runs WACK, and publishes the

@@ -92,6 +92,7 @@ public sealed partial class MainWindow : Window
         ["SocAnalytics"] = typeof(SocAnalyticsPage),
         ["AntiInfostealer"] = typeof(AntiInfostealerPage),
         ["ThreatIntelLookup"] = typeof(ThreatIntelLookupPage),
+        ["IncidentCorrelation"] = typeof(IncidentCorrelationPage),
         ["Privacy"] = typeof(PrivacyPage),
         ["History"] = typeof(HistoryPage),
         ["Updates"] = typeof(UpdatesPage),

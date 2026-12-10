@@ -58,6 +58,9 @@
                         <NavigationViewItem x:Uid="NavThreatIntelLookup" helpers:Loc.Uid="NavThreatIntelLookup" Content="VT / MalwareBazaar Lookup" Tag="ThreatIntelLookup">
                             <NavigationViewItem.Icon><FontIcon Glyph="&#xE721;" /></NavigationViewItem.Icon>
                         </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavIncidentCorrelation" helpers:Loc.Uid="NavIncidentCorrelation" Content="Incident Correlation" Tag="IncidentCorrelation">
+                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE8F1;" /></NavigationViewItem.Icon>
+                        </NavigationViewItem>
                         <NavigationViewItem x:Uid="NavScan" helpers:Loc.Uid="NavScan" Content="Smart Scan" Tag="Scan">
                             <NavigationViewItem.Icon><FontIcon Glyph="&#xE721;" /></NavigationViewItem.Icon>
                         </NavigationViewItem>

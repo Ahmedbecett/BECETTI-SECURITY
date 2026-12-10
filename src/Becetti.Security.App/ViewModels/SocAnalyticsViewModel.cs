@@ -228,6 +228,13 @@ public sealed class SocAnalyticsViewModel : ViewModelBase
             AmsiAvgLatencyMs = s.AmsiAvgLatencyMs.ToString("F1");
             AmsiObfuscationRatio = s.AmsiObfuscationRatioPercent.ToString("F1");
 
+            AntiInfostealerGuard = s.AntiInfostealerGuardActive ? "Active" : "Off";
+            AntiInfostealerAlerts = s.AntiInfostealerAlerts.ToString();
+            AntiInfostealerTargets = s.AntiInfostealerTargets.ToString();
+
+            IncidentStories = s.IncidentStoriesCount.ToString();
+            IncidentCriticalHigh = s.IncidentStoriesCriticalHigh.ToString();
+
             ThreatActivityBars.Clear();
             var maxA = Math.Max(1, s.ThreatActivityBuckets.DefaultIfEmpty(new NameValueMetric()).Max(x => x.Value));
             foreach (var b in s.ThreatActivityBuckets)

@@ -331,14 +331,16 @@
 
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="10">
-                    <TextBlock Text="Anti-Infostealer Shield (real guard telemetry)" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Text="Anti-Infostealer &amp; Incident Correlation (real telemetry)" FontSize="16" FontWeight="SemiBold" />
                     <Grid ColumnSpacing="10">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <StackPanel><TextBlock Text="Guard status" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AntiInfostealerGuard, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
-                        <StackPanel Grid.Column="1"><TextBlock Text="Sensitive targets (existing)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AntiInfostealerTargets, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
-                        <StackPanel Grid.Column="2"><TextBlock Text="Blocked / alerts" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AntiInfostealerAlerts, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <StackPanel><TextBlock Text="Infostealer guard" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AntiInfostealerGuard, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        <StackPanel Grid.Column="1"><TextBlock Text="Sensitive targets" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AntiInfostealerTargets, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        <StackPanel Grid.Column="2"><TextBlock Text="Infostealer alerts" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AntiInfostealerAlerts, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        <StackPanel Grid.Column="3"><TextBlock Text="Incident stories" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.IncidentStories, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        <StackPanel Grid.Column="4"><TextBlock Text="Critical/High stories" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.IncidentCriticalHigh, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
                     </Grid>
-                    <TextBlock Text="Monitors browser password/cookie/wallet paths and detects non-whitelisted process access (Restart Manager lock detection + risky-location process scan)." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                    <TextBlock Text="Infostealer guard monitors browser/wallet sensitive paths (Restart Manager lock detection + risky-location scan). Incident correlation groups real process/network/persistence/YARA/AMSI/infostealer signals into SOAR-lite attack stories." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 

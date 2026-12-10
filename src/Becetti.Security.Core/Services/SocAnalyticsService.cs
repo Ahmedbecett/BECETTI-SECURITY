@@ -27,6 +27,7 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
     private readonly IYaraEngineService _yara;
     private readonly ISettingsService _settings;
     private readonly IAntiInfostealerService _antiInfostealer;
+    private readonly IIncidentCorrelationService _incidents;
 
     private int _amsiScans;
     private int _amsiBlocked;
@@ -54,7 +55,8 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
         IEventLogService events,
         IYaraEngineService yara,
         ISettingsService settings,
-        IAntiInfostealerService antiInfostealer)
+        IAntiInfostealerService antiInfostealer,
+        IIncidentCorrelationService incidents)
     {
         _watch = watch;
         _feeds = feeds;
@@ -65,6 +67,7 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
         _yara = yara;
         _settings = settings;
         _antiInfostealer = antiInfostealer;
+        _incidents = incidents;
     }
 
     public void RecordAmsiScan(AmsiScanResult result, double latencyMs)
@@ -277,6 +280,17 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
         }
         catch { }
 
+        // Incident correlation
+        int incidentStories = 0;
+        int incidentCriticalHigh = 0;
+        try
+        {
+            var stories = _incidents.GetLastStories();
+            incidentStories = stories.Count;
+            incidentCriticalHigh = stories.Count(s => string.Equals(s.Severity, "Critical", StringComparison.OrdinalIgnoreCase) || string.Equals(s.Severity, "High", StringComparison.OrdinalIgnoreCase));
+        }
+        catch { }
+
         // AI / languages
         var settings = _settings.Current;
         bool aiConfigured = !string.IsNullOrWhiteSpace(settings.AiApiBaseUrl);
@@ -368,7 +382,14 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
                 AmsiBlockedTotal = _amsiBlocked,
                 AmsiSuspiciousTotal = _amsiSuspicious,
                 AmsiAvgLatencyMs = _amsiScans > 0 ? _amsiLatencyTotalMs / _amsiScans : 0,
-                AmsiObfuscationRatioPercent = _amsiScans > 0 ? (_amsiObfuscated * 100.0 / _amsiScans) : 0
+                AmsiObfuscationRatioPercent = _amsiScans > 0 ? (_amsiObfuscated * 100.0 / _amsiScans) : 0,
+
+                AntiInfostealerGuardActive = antiInfostealerActive,
+                AntiInfostealerAlerts = antiInfostealerAlerts,
+                AntiInfostealerTargets = antiInfostealerTargets,
+
+                IncidentStoriesCount = incidentStories,
+                IncidentStoriesCriticalHigh = incidentCriticalHigh
             };
         }
     }

@@ -1305,4 +1305,7 @@ BECETTI SECURITY ne simule jamais de détections.</value>
   <data name="NavThreatIntelLookup.Content" xml:space="preserve">
     <value>Recherche VT / MalwareBazaar</value>
   </data>
+  <data name="NavIncidentCorrelation.Content" xml:space="preserve">
+    <value>Corrélation des incidents</value>
+  </data>
 </root>

@@ -127,6 +127,7 @@ public partial class App : Application
         services.AddSingleton<IProcessThreatWatchService, ProcessThreatWatchService>();
         services.AddSingleton<ISocAnalyticsService, SocAnalyticsService>();
         services.AddSingleton<IAntiInfostealerService, AntiInfostealerService>();
+        services.AddSingleton<IIncidentCorrelationService, IncidentCorrelationService>();
         services.AddSingleton<Services.IAiTriageNavigator, Services.AiTriageNavigator>();
         services.AddSingleton<LocalizationService>();
         services.AddSingleton<Services.SystemTrayService>();
@@ -208,6 +209,9 @@ public partial class App : Application
         services.AddTransient<PowerShellConsoleViewModel>();
         services.AddTransient<EnterpriseLabViewModel>();
         services.AddTransient<SocAnalyticsViewModel>();
+        services.AddTransient<AntiInfostealerViewModel>();
+        services.AddTransient<ThreatIntelLookupViewModel>();
+        services.AddTransient<IncidentCorrelationViewModel>();
 
         Services = services.BuildServiceProvider();
 
