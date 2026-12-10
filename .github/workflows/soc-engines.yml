@@ -41,6 +41,15 @@ jobs:
 
       - name: Full sweep over the bundled real telemetry
         shell: bash
+        # The host engines share a wall-clock budget so a live console can never
+        # stall; when it runs out, an engine is reported as ``deferred`` instead of
+        # being skipped silently. That is right for the streaming server and wrong
+        # for this step, which asserts that nothing was deferred: a shared CI runner
+        # is slower than a developer machine, so a 60 s budget truncated the sweep
+        # here and the assertion failed on a completely healthy engine suite.
+        # A one-shot sweep is allowed to take as long as the work takes.
+        env:
+          BECETTI_SOC_HOST_BUDGET: "600"
         run: |
           python - <<'PY'
           import json, subprocess, sys
@@ -60,7 +69,9 @@ jobs:
           assert coverage["registered"] >= 45, coverage
           assert coverage["executed"] >= 35, coverage
           assert coverage["errors"] == 0, coverage
-          assert not report["deferred"], report["deferred"]
+          assert not report["deferred"], (
+              "engines were deferred, so this sweep is incomplete: "
+              + str(report["deferred"]))
           PY
 
       - name: Authored specification (items 36-75) is backed by the code
