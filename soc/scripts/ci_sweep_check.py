@@ -48,13 +48,30 @@ CORE_REQUIRED = {"yara", "sigma", "sysmon", "eventlog", "zeek"}
 MEASURED = ("ok", "degraded", "not_installed", "error")
 
 
+def emit(message: str, title: str = "SOC sweep") -> None:
+    """Write a check annotation (readable via api.github.com) and to stderr."""
+    sys.stderr.write(message + "\n")
+    escaped = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::error file=soc/scripts/ci_sweep_check.py,line=1,title={title}::{escaped}",
+          flush=True)
+
+
 def run_sweep() -> dict:
     out = subprocess.run([sys.executable, str(SOC / "serve.py"), "--once"],
                          capture_output=True, text=True, cwd=str(SOC.parent))
-    if out.returncode != 0:
-        sys.stderr.write(out.stderr[-4000:])
-        raise SystemExit(f"sweep exited {out.returncode}")
-    return json.loads(out.stdout)
+    if out.returncode != 0 or not out.stdout.strip():
+        tail = (out.stderr or out.stdout or "(no output)").strip()[-1500:]
+        emit(f"serve.py --once exited {out.returncode} without a report: {tail}",
+             title="SOC sweep: sweep did not complete")
+        raise SystemExit(1)
+    try:
+        # A Windows console can prepend a BOM or emit CRLF; json handles the CRLF,
+        # the BOM needs stripping.
+        return json.loads(out.stdout.lstrip("\ufeff"))
+    except json.JSONDecodeError as exc:
+        emit(f"serve.py --once printed unparsable output: {exc}; first 500 chars: "
+             f"{out.stdout[:500]}", title="SOC sweep: bad report")
+        raise SystemExit(1)
 
 
 def check(report: dict) -> list[str]:
@@ -132,7 +149,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", type=Path, help="write the report here")
     args = parser.parse_args(argv)
 
-    report = (json.loads(args.report.read_text("utf-8")) if args.report else run_sweep())
+    if args.report:
+        try:
+            report = json.loads(args.report.read_text("utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            emit(f"could not read the report at {args.report}: {exc}",
+                 title="SOC sweep: report unreadable")
+            return 1
+    else:
+        report = run_sweep()
     if args.json:
         args.json.write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
 
