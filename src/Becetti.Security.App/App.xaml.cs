@@ -64,6 +64,33 @@ public partial class App : Application
         services.AddSingleton<IUsbProtectionService, UsbProtectionService>();
         services.AddSingleton<INetworkMonitorService, NetworkMonitorService>();
         services.AddSingleton<IPlatformSecurityService, PlatformSecurityService>();
+
+        // ── Restored modules (2026-12-10 audit) — STAGED, NOT ACTIVE ───────────
+        // The sixteen modules below were recovered from branches that never merged
+        // into main. Their source is back in the tree (see the annotated list in
+        // Becetti.Security.Core.csproj), but they were written against an older
+        // Core surface and are therefore not compiled yet. Registering them here
+        // would make the app fail to start, so the registrations are staged next
+        // to the code they belong to and switched on together, per module, as
+        // each one is reconciled - never as a half-registered group.
+        //
+        // services.AddSingleton<IIncidentResponseService, IncidentResponseService>();
+        // services.AddSingleton<ISelfHealingService, SelfHealingService>();
+        // services.AddSingleton<IThreatGossipService, ThreatGossipService>();
+        // services.AddSingleton<ITpmBindingService, TpmBindingService>();
+        // services.AddSingleton<ISupportTicketService, SupportTicketService>();
+        // services.AddSingleton<IAmsiScanService, AmsiScanService>();
+        // services.AddSingleton<IProcessThreatWatchService, ProcessThreatWatchService>();
+        // services.AddSingleton<ISyslogExportService, SyslogExportService>();
+        // services.AddSingleton<IUnbackedMemoryHunterService, UnbackedMemoryHunterService>();
+        // services.AddSingleton<IWindowsSandboxService, WindowsSandboxService>();
+        // services.AddSingleton<IAntiInfostealerService, AntiInfostealerService>();
+        // services.AddSingleton<ISocAnalyticsService, SocAnalyticsService>();
+        // services.AddSingleton<IIncidentCorrelationService, IncidentCorrelationService>();
+        // services.AddSingleton<IThreatIntelLookupService, ThreatIntelLookupService>();
+        // services.AddSingleton<IEtwMonitoringService, EtwMonitoringService>();
+        // services.AddSingleton<IBehavioralBiometricsService, BehavioralBiometricsService>();
+
         services.AddSingleton<IVulnerabilityAdvisorService, VulnerabilityAdvisorService>();
         services.AddSingleton<IBrowserSecurityService, BrowserSecurityService>();
         services.AddSingleton<ISecurityReportService, SecurityReportService>();

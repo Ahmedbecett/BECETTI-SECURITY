@@ -1,0 +1,105 @@
+<Page
+    x:Class="Becetti.Security.App.Views.AutonomousDefensePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:Becetti.Security.Core.Models"
+    xmlns:core="using:Becetti.Security.Core.Services"
+    xmlns:helpers="using:Becetti.Security.App.Helpers"
+    mc:Ignorable="d">
+    <ScrollViewer Background="{StaticResource AppBackgroundBrush}">
+        <StackPanel Padding="32" MaxWidth="900">
+            <TextBlock x:Uid="TitleAutonomous" helpers:Loc.Uid="TitleAutonomous" Text="Autonomous Defense" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock x:Uid="SubtitleAutonomous" helpers:Loc.Uid="SubtitleAutonomous" Text="Self-healing rollback, behavioural biometrics, TPM-bound identity, incident-response packs and the decentralised threat mesh." Style="{StaticResource SectionSubtitleStyle}" TextWrapping="Wrap" />
+            <InfoBar Title="Error" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" Severity="Error" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" IsClosable="False" Margin="0,0,0,16" />
+            <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" Width="32" Height="32" Margin="0,0,0,16" />
+
+            <!-- 1. Self-healing micro-snapshots -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="SelfHealLabel" helpers:Loc.Uid="SelfHealLabel" Text="Self-healing micro-snapshots" Style="{StaticResource LabelStyle}" />
+                    <ToggleSwitch x:Uid="SelfHealToggle" helpers:Loc.Uid="SelfHealToggle" Header="Auto-restore on tamper" IsOn="{x:Bind ViewModel.SelfHealEnabled, Mode=TwoWay}" />
+                    <TextBlock Text="{x:Bind ViewModel.SelfHealStatus, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Uid="TakeSnapshotButton" helpers:Loc.Uid="TakeSnapshotButton" Content="Take snapshot" Command="{x:Bind ViewModel.TakeSnapshotCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+                        <Button x:Uid="VerifySnapshotButton" helpers:Loc.Uid="VerifySnapshotButton" Content="Verify" Command="{x:Bind ViewModel.VerifySnapshotCommand}" />
+                        <Button x:Uid="RestoreSnapshotButton" helpers:Loc.Uid="RestoreSnapshotButton" Content="Restore latest" Command="{x:Bind ViewModel.RestoreSnapshotCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 2. Behavioural biometrics -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="BiometricsLabel" helpers:Loc.Uid="BiometricsLabel" Text="Behavioural biometrics" Style="{StaticResource LabelStyle}" />
+                    <ToggleSwitch x:Uid="BiometricsToggle" helpers:Loc.Uid="BiometricsToggle" Header="Continuous behaviour scoring" IsOn="{x:Bind ViewModel.BiometricsEnabled, Mode=TwoWay}" />
+                    <ToggleSwitch x:Uid="BiometricLockToggle" helpers:Loc.Uid="BiometricLockToggle" Header="Lock session on proven anomaly" IsOn="{x:Bind ViewModel.BehavioralLockEnabled, Mode=TwoWay}" />
+                    <TextBox x:Uid="BehaviorSampleBox" helpers:Loc.Uid="BehaviorSampleBox" PlaceholderText="Type here to sample your rhythm" KeyDown="BehaviorSampleBox_KeyDown" Margin="0,4,0,0" />
+                    <TextBlock Text="{x:Bind ViewModel.BiometricsStatus, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button x:Uid="EnrollBehaviorButton" helpers:Loc.Uid="EnrollBehaviorButton" Content="Enroll baseline" Command="{x:Bind ViewModel.EnrollBehaviorCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+                        <TextBlock Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center">
+                            <Run Text="Similarity:" />
+                            <Run Text="{x:Bind ViewModel.SimilarityText, Mode=OneWay}" FontWeight="SemiBold" />
+                        </TextBlock>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 3. TPM-bound identity -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="TpmLabel" helpers:Loc.Uid="TpmLabel" Text="Hardware-bound identity (TPM 2.0)" Style="{StaticResource LabelStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.TpmStatus, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Uid="TpmProbeButton" helpers:Loc.Uid="TpmProbeButton" Content="Probe TPM" Command="{x:Bind ViewModel.TpmProbeCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+                        <Button x:Uid="TpmRoundtripButton" helpers:Loc.Uid="TpmRoundtripButton" Content="Seal / unseal test" Command="{x:Bind ViewModel.TpmRoundtripCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 4. Automated DFIR pack -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="DfirLabel" helpers:Loc.Uid="DfirLabel" Text="Incident response pack (forensics)" Style="{StaticResource LabelStyle}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Uid="DfirCaseBox" helpers:Loc.Uid="DfirCaseBox" Grid.Column="0" Text="{x:Bind ViewModel.IncidentCaseId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Case ID" Margin="0,0,8,0" />
+                        <Button x:Uid="CollectIncidentButton" helpers:Loc.Uid="CollectIncidentButton" Grid.Column="1" Content="Collect pack" Command="{x:Bind ViewModel.CollectIncidentCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+                    </Grid>
+                    <TextBlock Text="{x:Bind ViewModel.DfirStatus, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <Button x:Uid="VerifyIncidentButton" helpers:Loc.Uid="VerifyIncidentButton" Content="Verify evidence chain" Command="{x:Bind ViewModel.VerifyIncidentCommand}" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+
+            <!-- 5. Decentralised threat mesh -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="MeshLabel" helpers:Loc.Uid="MeshLabel" Text="Decentralised threat mesh (P2P)" Style="{StaticResource LabelStyle}" />
+                    <ToggleSwitch x:Uid="MeshToggle" helpers:Loc.Uid="MeshToggle" Header="Exchange signed IoC alerts with local peers" IsOn="{x:Bind ViewModel.MeshEnabled, Mode=TwoWay}" Toggled="MeshToggle_Toggled" />
+                    <TextBlock Text="{x:Bind ViewModel.MeshStatus, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.MeshIoCs, Mode=OneWay}" Margin="0,4,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="core:MeshIoC">
+                                <Grid Margin="0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{x:Bind Severity}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind Sha256}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="{x:Bind SourcePeer}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

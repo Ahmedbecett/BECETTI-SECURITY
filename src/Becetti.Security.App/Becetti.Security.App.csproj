@@ -58,4 +58,34 @@
        items by default (EnableDefaultPriItems). Declaring them again here duplicates the
        items and fails the build ("Duplicate 'PRIResource' items were included"). -->
 
+
+  <!-- ── Restored pages that are STAGED, NOT COMPILED (2026-12-10 audit) ───────
+       These views/ViewModels came back with the branch audit, but each one binds
+       a service that is not reconciled with today's Core surface yet (see the
+       annotated list in Becetti.Security.Core.csproj). Keeping them in the tree
+       preserves the only copy of that work without putting unresolved types into
+       the product build. Remove the lines below - and the matching Compile
+       comments in Core - in the same change that finishes that module. -->
+  <ItemGroup>
+    <!-- The views of a staged ViewModel are staged with it, so the XAML compiler
+         never generates a partial class for a page whose DataContext cannot
+         resolve. -->
+    <!-- <Page Remove="Views/AutonomousDefensePage.xaml" /> -->
+    <!-- <Page Remove="Views/SupportAssistantPage.xaml" /> -->
+    <!-- <Page Remove="Views/SupportAssistantView.xaml" /> -->
+    <!-- <Page Remove="Views/AntiInfostealerPage.xaml" /> -->
+    <!-- <Page Remove="Views/IncidentCorrelationPage.xaml" /> -->
+    <!-- <Page Remove="Views/SocAnalyticsPage.xaml" /> -->
+    <!-- <Page Remove="Views/ThreatIntelLookupPage.xaml" /> -->
+    <!-- <Page Remove="Views/EnterpriseLabPage.xaml" /> -->
+    <!-- <Compile Remove="ViewModels/AutonomousDefenseViewModel.cs" /> -->
+    <!-- <Compile Remove="ViewModels/SupportAssistantViewModel.cs" /> -->
+    <!-- <Compile Remove="ViewModels/SupportChatMessage.cs" /> -->
+    <!-- <Compile Remove="ViewModels/AntiInfostealerViewModel.cs" /> -->
+    <!-- <Compile Remove="ViewModels/IncidentCorrelationViewModel.cs" /> -->
+    <!-- <Compile Remove="ViewModels/SocAnalyticsViewModel.cs" /> -->
+    <!-- <Compile Remove="ViewModels/ThreatIntelLookupViewModel.cs" /> -->
+    <!-- <Compile Remove="ViewModels/EnterpriseLabViewModel.cs" /> -->
+  </ItemGroup>
+
 </Project>

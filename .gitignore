@@ -69,3 +69,6 @@ CATALOG.ci.md
 pytest-report.xml
 pytest-output.txt
 node_modules/
+
+# Restored cloud platform: its own dependencies (npm ci on demand)
+platform/node_modules/

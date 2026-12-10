@@ -1,0 +1,46 @@
+<Page
+    x:Class="Becetti.Security.App.Views.SupportAssistantPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:helpers="using:Becetti.Security.App.Helpers"
+    xmlns:views="using:Becetti.Security.App.Views"
+    mc:Ignorable="d">
+
+    <Grid Background="{StaticResource AppBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="32,24,32,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Spacing="4">
+                <TextBlock x:Uid="TitleSupport" helpers:Loc.Uid="TitleSupport"
+                           Text="Support &amp; Live Assistant"
+                           Style="{StaticResource PageTitleStyle}" />
+                <TextBlock x:Uid="SubtitleSupport" helpers:Loc.Uid="SubtitleSupport"
+                           Text="Get an immediate answer, then reach the developer directly if you need more help."
+                           Style="{StaticResource SectionSubtitleStyle}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    x:Uid="SupportOpenFloating"
+                    helpers:Loc.Uid="SupportOpenFloating"
+                    Content="Open floating window"
+                    VerticalAlignment="Center"
+                    Command="{Binding ElementName=SupportView, Path=ViewModel.OpenFloatingWindowCommand}" />
+        </Grid>
+
+        <Border Grid.Row="1"
+                Margin="32,0,32,24"
+                Padding="20"
+                Style="{StaticResource CardStyle}">
+            <views:SupportAssistantView x:Name="SupportView" />
+        </Border>
+    </Grid>
+</Page>

@@ -1,0 +1,32 @@
+{
+  "name": "@becetti/soc-platform",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "BECETTI SECURITY Cloud SOC Platform: multi-tenant telemetry, detection, incident response, threat intel and compliance for the BECETTI endpoint agent.",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "api/index.js",
+  "scripts": {
+    "dev": "node tools/dev.js",
+    "start": "node api/index.js",
+    "test": "node --test --test-reporter=spec tests/*.test.js",
+    "seed": "node tools/seed.js",
+    "check": "node tools/validate-rules.mjs && node tools/audit-sql.mjs && node tools/audit-perms.mjs && node tools/audit-schema.mjs",
+    "migrate": "node tools/migrate.js",
+    "test:watch": "node --test --watch tests/*.test.js"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.2",
+    "@noble/post-quantum": "^0.7.1",
+    "fastify": "^5.12.8",
+    "jose": "^6.3.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "optionalDependencies": {
+    "pg": "^8.13.1"
+  }
+}

@@ -22,4 +22,14 @@
     <ProjectReference Include="..\..\src\Becetti.Security.Core\Becetti.Security.Core.csproj" />
   </ItemGroup>
 
+
+  <!-- Test for a staged service (see the annotated Restored list in
+       Becetti.Security.Core.csproj): kept in the tree, compiled when the service
+       it exercises is restored. -->
+  <ItemGroup>
+    <!-- <Compile Remove="EtwMonitoringServiceTests.cs" /> -->
+    <!-- <Compile Remove="BehavioralBiometricsTests.cs" /> -->
+    <!-- <Compile Remove="FullscreenActivityMonitorServiceTests.cs" /> -->
+  </ItemGroup>
+
 </Project>

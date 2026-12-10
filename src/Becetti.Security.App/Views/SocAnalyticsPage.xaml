@@ -1,0 +1,351 @@
+<Page
+    x:Class="Becetti.Security.App.Views.SocAnalyticsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:Becetti.Security.App.ViewModels"
+    xmlns:models="using:Becetti.Security.Core.Models"
+    mc:Ignorable="d">
+
+    <ScrollViewer Background="{StaticResource AppBackgroundBrush}">
+        <StackPanel Padding="32" Spacing="18" MaxWidth="1400">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="SOC Analytics &amp; Telemetry Dashboards" Style="{StaticResource PageTitleStyle}" />
+                    <TextBlock Text="Real-time visual analytics across the 5 BECETTI-SECURITY modules (live service telemetry, no simulated metrics)."
+                               Style="{StaticResource SectionSubtitleStyle}" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Top">
+                    <TextBlock Text="{x:Bind ViewModel.LastUpdated, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                    <Button Content="Refresh" Command="{x:Bind ViewModel.RefreshCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+                </StackPanel>
+            </Grid>
+
+            <InfoBar Title="Error" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" Severity="Error" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" IsClosable="False" />
+            <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" Width="28" Height="28" />
+
+            <!-- ===================== MODULE 1: Core Protection + YARA ===================== -->
+            <TextBlock Text="Module 1 — Core Protection &amp; YARA Engine" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource CardStyle}"><StackPanel Spacing="4">
+                    <TextBlock Text="Hardening / Security Score" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                    <TextBlock Text="{x:Bind ViewModel.SecurityScore, Mode=OneWay}" FontSize="30" FontWeight="Bold" Foreground="{StaticResource AccentGreenBrush}" />
+                    <TextBlock Foreground="{StaticResource TextSecondaryBrush}"><Run Text="Grade: " /><Run Text="{x:Bind ViewModel.SecurityGrade, Mode=OneWay}" /></TextBlock>
+                </StackPanel></Border>
+                <Border Grid.Column="1" Style="{StaticResource CardStyle}"><StackPanel Spacing="4">
+                    <TextBlock Text="Protection level" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                    <TextBlock Text="{x:Bind ViewModel.ProtectionLevel, Mode=OneWay}" FontSize="24" FontWeight="Bold" Foreground="{StaticResource ElectricBlueBrush}" />
+                    <TextBlock Text="Based on real hardening audit" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap" />
+                </StackPanel></Border>
+                <Border Grid.Column="2" Style="{StaticResource CardStyle}"><StackPanel Spacing="4">
+                    <TextBlock Text="Detections (24h)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                    <TextBlock Text="{x:Bind ViewModel.DetectionsLast24, Mode=OneWay}" FontSize="30" FontWeight="Bold" />
+                    <TextBlock Text="Real event-log detections" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" />
+                </StackPanel></Border>
+                <Border Grid.Column="3" Style="{StaticResource CardStyle}"><StackPanel Spacing="4">
+                    <TextBlock Text="Remediations (24h)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                    <TextBlock Text="{x:Bind ViewModel.RemediationsLast24, Mode=OneWay}" FontSize="30" FontWeight="Bold" />
+                    <TextBlock Text="Real remediation events" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" />
+                </StackPanel></Border>
+                <Border Grid.Column="4" Style="{StaticResource CardStyle}"><StackPanel Spacing="4">
+                    <TextBlock Text="MTTD/MTTR proxy (min)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                    <TextBlock Text="{x:Bind ViewModel.MeanRemediationMinutes, Mode=OneWay}" FontSize="30" FontWeight="Bold" />
+                    <TextBlock Text="Avg detection→remediation gap" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap" />
+                </StackPanel></Border>
+            </Grid>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.4*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Threat Activity Trend (real event log, last 24h / 2h buckets)" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.ThreatActivityBars, Mode=OneWay}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" Height="90" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SocBucketBar">
+                                    <StackPanel VerticalAlignment="Bottom" Width="34">
+                                        <Border Height="{x:Bind BarHeight}" Background="{StaticResource ElectricBlueBrush}" CornerRadius="3" />
+                                        <TextBlock Text="{x:Bind ValueText}" FontSize="9" HorizontalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        <TextBlock Text="{x:Bind Label}" FontSize="8" HorizontalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="12">
+                            <Run Text="Events (24h): " /><Run Text="{x:Bind ViewModel.EventsLast24, Mode=OneWay}" />
+                            <Run Text=" / Total recorded: " /><Run Text="{x:Bind ViewModel.EventsTotal, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource CardStyle}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="YARA Engine (real scan telemetry)" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel><TextBlock Text="Files/sec" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.YaraFilesPerSec, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="1"><TextBlock Text="Matches" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.YaraLastMatches, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Text="Rules" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.YaraRulesLoaded, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        </Grid>
+                        <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap">
+                            <Run Text="Engine: " /><Run Text="{x:Bind ViewModel.YaraEngineVersion, Mode=OneWay}" />
+                            <Run Text=" | Files: " /><Run Text="{x:Bind ViewModel.YaraLastFiles, Mode=OneWay}" />
+                            <Run Text=" | Sec: " /><Run Text="{x:Bind ViewModel.YaraLastSeconds, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Text="Match categories (last scan)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.YaraCategories, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:NameValueMetric">
+                                    <Grid Margin="0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="*" /><ColumnDefinition Width="40" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind Name}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                                        <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{x:Bind ValueDouble}" Height="8" />
+                                        <TextBlock Grid.Column="2" Text="{x:Bind ValueText}" HorizontalAlignment="Right" FontSize="12" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ===================== MODULE 2: Threat Intel + Network Radar ===================== -->
+            <TextBlock Text="Module 2 — Threat Intelligence &amp; Network Radar" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0" />
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Live outbound / network telemetry" FontSize="16" FontWeight="SemiBold" />
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel><TextBlock Text="Active connections" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.ActiveConnections, Mode=OneWay}" FontSize="24" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="1"><TextBlock Text="Established" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.EstablishedConnections, Mode=OneWay}" FontSize="24" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Text="Listening" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.ListeningPorts, Mode=OneWay}" FontSize="24" FontWeight="Bold" /></StackPanel>
+                        </Grid>
+                        <TextBlock Text="Top remote endpoints (live)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.TopRemoteEndpoints, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:NameValueMetric">
+                                    <Grid Margin="0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="220" /><ColumnDefinition Width="*" /><ColumnDefinition Width="40" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind Name}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                                        <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{x:Bind ValueDouble}" Height="8" />
+                                        <TextBlock Grid.Column="2" Text="{x:Bind ValueText}" HorizontalAlignment="Right" FontSize="12" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource CardStyle}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Global threat feed (abuse.ch) breakdown" FontSize="16" FontWeight="SemiBold" />
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel><TextBlock Text="Total indicators" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.ThreatFeedIndicators, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="1"><TextBlock Text="C2 IPs" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.ThreatFeedC2, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Text="Domains" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.ThreatFeedDomains, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="3"><TextBlock Text="SHA-256" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.ThreatFeedHashes, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        </Grid>
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.ThreatFeedBreakdown, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:NameValueMetric">
+                                    <Grid Margin="0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="220" /><ColumnDefinition Width="*" /><ColumnDefinition Width="60" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind Name}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                                        <ProgressBar Grid.Column="1" Minimum="0" Maximum="50000" Value="{x:Bind ValueDouble}" Height="8" />
+                                        <TextBlock Grid.Column="2" Text="{x:Bind ValueText}" HorizontalAlignment="Right" FontSize="12" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{x:Bind ViewModel.ThreatFeedStatus, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ===================== MODULE 3: EDR / SecOps / MITRE ===================== -->
+            <TextBlock Text="Module 3 — Advanced EDR &amp; SecOps (MITRE ATT&amp;CK)" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0" />
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="1.1*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="MITRE ATT&amp;CK coverage matrix (24 mapped techniques)" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="12">
+                            <Run Text="Mapped: " /><Run Text="{x:Bind ViewModel.MitreMappedCount, Mode=OneWay}" />
+                            <Run Text=" | Detected in last persistence audit: " /><Run Text="{x:Bind ViewModel.MitreDetectedCount, Mode=OneWay}" />
+                        </TextBlock>
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.MitreCoverage, Mode=OneWay}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="3" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:MitreCoverageRow">
+                                    <Border Background="{StaticResource CardBackgroundBrush}" CornerRadius="6" Padding="8" Margin="0,0,8,8" Width="320">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="{x:Bind TechniqueId}" FontWeight="SemiBold" Foreground="{StaticResource ElectricBlueBrush}" FontSize="12" />
+                                            <TextBlock Text="{x:Bind TechniqueName}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                                            <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap">
+                                                <Run Text="{x:Bind Tactic}" /><Run Text=" · " /><Run Text="{x:Bind StatusText}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource CardStyle}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Live process / memory / persistence telemetry" FontSize="16" FontWeight="SemiBold" />
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel><TextBlock Text="Watcher" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.ProcessWatcherActive, Mode=OneWay}" FontSize="20" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="1"><TextBlock Text="Alerts (total)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.ProcessAlertsTotal, Mode=OneWay}" FontSize="20" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Text="Alerts (60s)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.ProcessAlertsLast60, Mode=OneWay}" FontSize="20" FontWeight="Bold" /></StackPanel>
+                        </Grid>
+                        <TextBlock Text="Process alerts sparkline (last 60s)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.ProcessBuckets, Mode=OneWay}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" Height="70" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SocBucketBar">
+                                    <StackPanel VerticalAlignment="Bottom" Width="18">
+                                        <Border Height="{x:Bind BarHeight}" Background="{StaticResource ElectricBlueBrush}" CornerRadius="2" />
+                                        <TextBlock Text="{x:Bind ValueText}" FontSize="9" HorizontalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Memory integrity risk (last unbacked scan)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                        <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind ViewModel.MemoryRiskPercent, Mode=OneWay}" Height="10" />
+                        <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap">
+                            <Run Text="Unbacked findings: " /><Run Text="{x:Bind ViewModel.UnbackedFindings, Mode=OneWay}" />
+                            <Run Text=" | Processes: " /><Run Text="{x:Bind ViewModel.UnbackedProcesses, Mode=OneWay}" />
+                            <Run Text=" | Threads: " /><Run Text="{x:Bind ViewModel.UnbackedThreads, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="12">
+                            <Run Text="Persistence findings: " /><Run Text="{x:Bind ViewModel.PersistenceFindings, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ===================== MODULE 4: Hardening + Privacy ===================== -->
+            <TextBlock Text="Module 4 — System Hardening &amp; Privacy" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0" />
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Hardening / misconfiguration severity (real audit)" FontSize="16" FontWeight="SemiBold" />
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel><TextBlock Text="Score" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.HardeningScore, Mode=OneWay}" FontSize="24" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="1"><TextBlock Text="Passed" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.HardeningPassed, Mode=OneWay}" FontSize="24" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Text="Warnings" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.HardeningWarnings, Mode=OneWay}" FontSize="24" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="3"><TextBlock Text="Failed" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.HardeningFailed, Mode=OneWay}" FontSize="24" FontWeight="Bold" /></StackPanel>
+                        </Grid>
+                        <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"><Run Text="Checks evaluated: " /><Run Text="{x:Bind ViewModel.HardeningTotal, Mode=OneWay}" /></TextBlock>
+                        <TextBlock Text="Findings by category (non-passed checks)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.HardeningByCategory, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:NameValueMetric">
+                                    <Grid Margin="0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="220" /><ColumnDefinition Width="*" /><ColumnDefinition Width="40" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind Name}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                                        <ProgressBar Grid.Column="1" Minimum="0" Maximum="20" Value="{x:Bind ValueDouble}" Height="8" />
+                                        <TextBlock Grid.Column="2" Text="{x:Bind ValueText}" HorizontalAlignment="Right" FontSize="12" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource CardStyle}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="AMSI script/macro shield (session telemetry)" FontSize="16" FontWeight="SemiBold" />
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel><TextBlock Text="Scans" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AmsiScansTotal, Mode=OneWay}" FontSize="24" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="1"><TextBlock Text="Blocked" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AmsiBlockedTotal, Mode=OneWay}" FontSize="24" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Text="Suspicious" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AmsiSuspiciousTotal, Mode=OneWay}" FontSize="24" FontWeight="Bold" /></StackPanel>
+                        </Grid>
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel><TextBlock Text="Avg latency (ms)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AmsiAvgLatencyMs, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="1"><TextBlock Text="Obfuscation ratio (%)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AmsiObfuscationRatio, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        </Grid>
+                        <TextBlock Text="AMSI telemetry is recorded from real scans run in Enterprise Threat Lab." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ===================== MODULE 5: AI + Multilingual + SIEM ===================== -->
+            <TextBlock Text="Module 5 — AI Assistant, SIEM &amp; Multilingual" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0" />
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="BECETTI AI / multilingual status" FontSize="16" FontWeight="SemiBold" />
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel><TextBlock Text="AI configured" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AiConfigured, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="1"><TextBlock Text="Provider" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AiProvider, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Text="Languages (RTL-ready)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.SupportedLanguages, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        </Grid>
+                        <TextBlock Text="Supports Arabic (RTL), English, French, Spanish, German, Turkish. AI chat/triage uses the configured provider for alert/script/link analysis." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource CardStyle}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="SIEM / Syslog export &amp; Sandbox status" FontSize="16" FontWeight="SemiBold" />
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel><TextBlock Text="Events exported" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.SiemExportedTotal, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="1"><TextBlock Text="Last EPS" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.SiemLastEps, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Text="Sandbox" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.SandboxAvailable, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        </Grid>
+                        <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap"><Run Text="SIEM destination: " /><Run Text="{x:Bind ViewModel.SiemLastDestination, Mode=OneWay}" /></TextBlock>
+                        <TextBlock Text="{x:Bind ViewModel.SiemLastStatus, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind ViewModel.SandboxStatus, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Anti-Infostealer &amp; Incident Correlation (real telemetry)" FontSize="16" FontWeight="SemiBold" />
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <StackPanel><TextBlock Text="Infostealer guard" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AntiInfostealerGuard, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        <StackPanel Grid.Column="1"><TextBlock Text="Sensitive targets" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AntiInfostealerTargets, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        <StackPanel Grid.Column="2"><TextBlock Text="Infostealer alerts" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AntiInfostealerAlerts, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        <StackPanel Grid.Column="3"><TextBlock Text="Incident stories" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.IncidentStories, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        <StackPanel Grid.Column="4"><TextBlock Text="Critical/High stories" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.IncidentCriticalHigh, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                    </Grid>
+                    <TextBlock Text="Infostealer guard monitors browser/wallet sensitive paths (Restart Manager lock detection + risky-location scan). Incident correlation groups real process/network/persistence/YARA/AMSI/infostealer signals into SOAR-lite attack stories." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Notes: This dashboard shows only real telemetry collected by BECETTI services (event log, WMI process watcher, YARA engine, hardening/persistence audits, threat-feed cache, network monitor, AMSI/SIEM session counters). No simulated metrics. For deep actions, use the dedicated module pages (YARA, Threat Intel, Enterprise Lab, Hardening, AI Chat)." 
+                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,12" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

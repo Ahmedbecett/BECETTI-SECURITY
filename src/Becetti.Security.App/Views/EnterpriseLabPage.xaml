@@ -1,0 +1,155 @@
+<Page
+    x:Class="Becetti.Security.App.Views.EnterpriseLabPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:helpers="using:Becetti.Security.App.Helpers"
+    xmlns:vm="using:Becetti.Security.App.ViewModels"
+    mc:Ignorable="d">
+
+    <ScrollViewer Background="{StaticResource AppBackgroundBrush}">
+        <StackPanel Padding="32" Spacing="16" MaxWidth="1200">
+            <TextBlock Text="Enterprise Threat Lab" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock Text="Advanced enterprise features: Windows Sandbox detonation, AMSI script scanning, unbacked-memory thread hunting, SIEM (CEF/Syslog) export, and live process threat watching."
+                       Style="{StaticResource SectionSubtitleStyle}" TextWrapping="Wrap" />
+
+            <InfoBar Title="Error" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" Severity="Error"
+                     IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" IsClosable="False" />
+            <InfoBar Title="Status" Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" Severity="Success"
+                     IsOpen="{x:Bind ViewModel.HasStatus, Mode=OneWay}" IsClosable="False" />
+            <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" Width="28" Height="28" />
+
+            <!-- 1) Windows Sandbox Detonator -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="1) Windows Sandbox Detonator" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Launch a suspicious file/folder in an isolated disposable Windows Sandbox VM (.wsb). Real Windows Sandbox host." Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" Header="Sample file/folder" Text="{x:Bind ViewModel.SandboxPath, Mode=TwoWay}" PlaceholderText="C:\path\to\suspicious.exe" />
+                        <Button Grid.Column="1" Content="Browse" Click="BrowseSandbox_Click" VerticalAlignment="Bottom" MinWidth="90" />
+                        <Button Grid.Column="2" Content="Check Sandbox" Click="CheckSandbox_Click" VerticalAlignment="Bottom" MinWidth="120" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="16">
+                        <CheckBox Content="Enable networking inside sandbox" IsChecked="{x:Bind ViewModel.SandboxNetworking, Mode=TwoWay}" />
+                        <CheckBox Content="Read-only mapped folder" IsChecked="{x:Bind ViewModel.SandboxReadOnly, Mode=TwoWay}" />
+                    </StackPanel>
+                    <Button Content="Launch in Windows Sandbox" Click="LaunchSandbox_Click" Style="{StaticResource PrimaryButtonStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.SandboxStatus, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- 2) AMSI Script Scanner -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="2) AMSI Script Scanner (Pre-Execution)" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Scans script content with Windows AMSI (AmsiScanString) and YARA. Useful for PowerShell/VBS/JS before execution." Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" Header="Script file path" Text="{x:Bind ViewModel.AmsiPath, Mode=TwoWay}" PlaceholderText="C:\path\to\script.ps1" />
+                        <Button Grid.Column="1" Content="Browse" Click="BrowseAmsi_Click" VerticalAlignment="Bottom" MinWidth="90" />
+                        <Button Grid.Column="2" Content="Scan File" Click="ScanAmsiFile_Click" VerticalAlignment="Bottom" MinWidth="100" />
+                    </Grid>
+                    <TextBox Header="Or paste script/text to scan" Text="{x:Bind ViewModel.AmsiText, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="120" FontFamily="Consolas" />
+                    <Button Content="Scan Pasted Text" Click="ScanAmsiText_Click" Style="{StaticResource PrimaryButtonStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.AmsiVerdict, Mode=OneWay}" Foreground="{StaticResource AccentGreenBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBox Text="{x:Bind ViewModel.AmsiDetails, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="120" FontFamily="Consolas" />
+                </StackPanel>
+            </Border>
+
+            <!-- 3) Unbacked Memory / Thread Hunter -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="3) Unbacked Memory / Suspicious Thread Hunter" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Scans running process threads for private executable start addresses not backed by a loaded module (fileless/injection indicator)." Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <Button Content="Scan Running Processes" Click="ScanMemory_Click" Style="{StaticResource PrimaryButtonStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.MemoryStatus, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <ListView ItemsSource="{x:Bind ViewModel.MemoryFindings}" SelectionMode="None" MaxHeight="320">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:UnbackedMemoryFindingRow">
+                                <StackPanel Spacing="2" Padding="0,6">
+                                    <TextBlock Text="{x:Bind Process}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}">
+                                        <Run Text="Risk: " /><Run Text="{x:Bind Risk}" />
+                                        <Run Text=" | TID: " /><Run Text="{x:Bind ThreadId}" />
+                                        <Run Text=" | Start: " /><Run Text="{x:Bind StartAddress}" />
+                                        <Run Text=" | " /><Run Text="{x:Bind Protection}" />
+                                    </TextBlock>
+                                    <TextBlock Text="{x:Bind Reason}" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+            </Border>
+
+            <!-- 4) Syslog / CEF Export -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="4) SIEM Export (Syslog / CEF / JSON)" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Export BECETTI SECURITY events to an external SIEM/SOC (Splunk/Elastic/Wazuh/Sentinel collector) over UDP or TCP." Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="140" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" Header="SIEM host" Text="{x:Bind ViewModel.SyslogHost, Mode=TwoWay}" PlaceholderText="127.0.0.1" />
+                        <TextBox Grid.Column="1" Header="Port" Text="{x:Bind ViewModel.SyslogPort, Mode=TwoWay}" PlaceholderText="514" />
+                        <ComboBox Grid.Column="2" Header="Transport" ItemsSource="{x:Bind ViewModel.TransportOptions}" SelectedItem="{x:Bind ViewModel.SyslogTransport, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                        <ComboBox Grid.Column="3" Header="Format" ItemsSource="{x:Bind ViewModel.FormatOptions}" SelectedItem="{x:Bind ViewModel.SyslogFormat, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Send Test Event" Click="SyslogTest_Click" />
+                        <Button Content="Export Recent Events" Click="SyslogExport_Click" Style="{StaticResource PrimaryButtonStyle}" />
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind ViewModel.SyslogStatus, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- 5) Live Process Threat Watcher -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="5) Live Process Threat Watcher (WMI Process Creation)" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Monitors new process creation events in real time and flags suspicious command lines (encoded PowerShell, LOLBins, LSASS dump patterns, Office-&gt;shell chains, Defender/AMSI tampering)." Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Start Watcher" Click="StartWatch_Click" Style="{StaticResource PrimaryButtonStyle}" />
+                        <Button Content="Stop Watcher" Click="StopWatch_Click" />
+                        <Button Content="Refresh Alerts" Click="RefreshWatch_Click" />
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind ViewModel.WatchStatus, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <ListView ItemsSource="{x:Bind ViewModel.WatchAlerts}" SelectionMode="None" MaxHeight="320">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="models:ProcessThreatAlert" xmlns:models="using:Becetti.Security.Core.Models">
+                                <StackPanel Spacing="2" Padding="0,6">
+                                    <TextBlock Text="{x:Bind ProcessName}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}">
+                                        <Run Text="Severity: " /><Run Text="{x:Bind Severity}" />
+                                        <Run Text=" | PID: " /><Run Text="{x:Bind ProcessId}" />
+                                        <Run Text=" | Parent: " /><Run Text="{x:Bind ParentName}" />
+                                        <Run Text=" | " /><Run Text="{x:Bind Technique}" />
+                                    </TextBlock>
+                                    <TextBlock Text="{x:Bind Reason}" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                                    <TextBlock Text="{x:Bind CommandLine}" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" FontFamily="Consolas" FontSize="12" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Note: some detections (unbacked memory, process watcher heuristics) are signal-based and can produce false positives; always review findings before taking action. ETW Threat-Intelligence provider requires PPL/AV context and is not claimed here."
+                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,16" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

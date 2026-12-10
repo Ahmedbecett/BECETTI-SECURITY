@@ -26,6 +26,38 @@
     <PackageReference Include="System.Management" Version="8.0.0" />
   </ItemGroup>
 
+
+  <!-- ── Restored from unmerged branches (2026-12-10 audit) ─────────────────────
+       The list below is COMPILE-ONLY and empty on purpose.
+
+       These sixteen services shipped only on older, never-merged branches. The
+       files are kept in the tree (their behaviour, comments and rules are the
+       only copy of that work), but they are not compiled yet: they were written
+       against an older Core surface (IEventLogService / IQuarantineService /
+       IYaraEngineService / IAppUpdaterService with different members), and a few
+       of them are Windows-only. Compiling them here would inject errors into the
+       product build. Each one is restored deliberately once its dependencies
+       have been reconciled - the App registers them the same day, so no page
+       ever resolves a service that does not compile. -->
+  <ItemGroup>
+    <!-- <Compile Include="Services/IncidentResponseService.cs.cs" /> -->
+    <!-- <Compile Include="Services/SelfHealingService.cs.cs" /> -->
+    <!-- <Compile Include="Services/ThreatGossipService.cs.cs" /> -->
+    <!-- <Compile Include="Services/TpmBindingService.cs.cs" /> -->
+    <!-- <Compile Include="Services/SupportTicketService.cs.cs" /> -->
+    <!-- <Compile Include="Services/AmsiScanService.cs.cs" /> -->
+    <!-- <Compile Include="Services/ProcessThreatWatchService.cs.cs" /> -->
+    <!-- <Compile Include="Services/SyslogExportService.cs.cs" /> -->
+    <!-- <Compile Include="Services/UnbackedMemoryHunterService.cs.cs" /> -->
+    <!-- <Compile Include="Services/WindowsSandboxService.cs.cs" /> -->
+    <!-- <Compile Include="Services/AntiInfostealerService.cs.cs" /> -->
+    <!-- <Compile Include="Services/SocAnalyticsService.cs.cs" /> -->
+    <!-- <Compile Include="Services/IncidentCorrelationService.cs.cs" /> -->
+    <!-- <Compile Include="Services/ThreatIntelLookupService.cs.cs" /> -->
+    <!-- <Compile Include="Services/EtwMonitoringService.cs.cs" /> -->
+    <!-- <Compile Include="Services/BehavioralBiometricsService.cs.cs" /> -->
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Becetti.Security.Core.Tests" />
   </ItemGroup>

@@ -58,6 +58,10 @@ CHECKS: list[tuple[str, str, str]] = [
 ]
 
 #: Values that are fixtures or historical records and must NOT be bumped.
+#: The recovered control plane (`services/control-plane/`) and the cloud platform
+#: (`platform/`) carry their OWN product version (1.0.0) and their own release
+#: cadence; they are separate deliverables, not coordinates of this desktop
+#: product, so the desktop bump must not rewrite them.
 ALLOWED = (
     "tests/Becetti.Security.Api.Tests/ApiTests.cs",
     "tests/Becetti.Security.Core.Tests/GlobalWaveFeaturesTests.cs",
@@ -71,6 +75,10 @@ ALLOWED = (
     "packaging/winget/Becetti.Security.yaml",
     "CHANGELOG.md",
     "scripts/check-version.py",
+    "services/control-plane/",
+    "platform/",
+    "docs/RESTORED-MODULES.md",
+    "docs/CHANGELOG.md",   # historical log: quotes the versions it released
 )
 
 
