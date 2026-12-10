@@ -1,0 +1,75 @@
+name: SOC engine host
+
+# Verifies the real-engine host: installs the actual libraries (libyara,
+# python-evtx, PyYAML), runs the verification suite against the bundled real
+# telemetry, and proves a full sweep plus the HTTP API work end to end.
+
+on:
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - "soc/**"
+      - ".github/workflows/soc-engines.yml"
+  pull_request:
+    paths:
+      - "soc/**"
+      - ".github/workflows/soc-engines.yml"
+  workflow_dispatch:
+
+jobs:
+  engines:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install engine libraries
+        run: python -m pip install --upgrade pip && python -m pip install -r soc/requirements.txt
+
+      - name: Engine availability probe
+        run: python soc/serve.py --probe
+
+      - name: Verification suite (real detections)
+        run: python -m pytest soc/tests -q --durations=8
+
+      - name: Full sweep over the bundled real telemetry
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, subprocess, sys
+          out = subprocess.run([sys.executable, "soc/serve.py", "--once"], capture_output=True, text=True)
+          print(out.stderr[-2000:] if out.returncode else "")
+          report = json.loads(out.stdout)
+          print("sweep:", report["sweep_id"], "events:", report["events"],
+                "findings:", report["findings"], "risk:", report["risk"]["score"])
+          for e in report["engines"]:
+              print(f"  {e['engine_id']:<10} {e['state']:<14} records={e['records_in']:<6} findings={e['findings_out']} {e['duration_ms']}ms")
+          assert report["events"] > 10000, "ingest produced too few events"
+          assert report["findings"] > 0, "no real detections produced"
+          ok = {e["engine_id"] for e in report["engines"] if e["state"] == "ok"}
+          assert {"yara", "sigma", "sysmon", "eventlog", "zeek"} <= ok, ok
+          PY
+
+      - name: Serve and exercise the API
+        shell: bash
+        run: |
+          python soc/serve.py --port 8787 &
+          SERVER=$!
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8787/api/health > /dev/null && break || sleep 2
+          done
+          curl -sf http://127.0.0.1:8787/api/health | head -c 400; echo
+          curl -sf http://127.0.0.1:8787/ | grep -q "BECETTI SECURITY — SOC Console"
+          curl -sf http://127.0.0.1:8787/api/findings?limit=3 | head -c 400; echo
+          curl -sf "http://127.0.0.1:8787/api/report?format=csv" | head -2
+          curl -sf -X POST http://127.0.0.1:8787/api/scan \
+            -H 'Content-Type: application/json' \
+            -d '{"targets":["soc/samples/files/EICAR.com"]}' | head -c 400; echo
+          kill $SERVER

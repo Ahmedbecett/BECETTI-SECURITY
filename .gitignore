@@ -53,3 +53,8 @@ __pycache__/
 src/Becetti.Security.App/Native/yara/win-x64/*.exe
 src/Becetti.Security.App/Native/yara/win-x64/yara-build-info.json
 src/Becetti.Security.App/Native/yara/win-x64/COPYING
+
+# SOC engine host runtime state (parsed offsets, metrics) - never committed
+soc/.state/
+__pycache__/
+*.pyc

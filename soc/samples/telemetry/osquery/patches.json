@@ -1,0 +1,16 @@
+[
+ {
+  "hotfix_id": "KB5004245",
+  "caption": "Security Update",
+  "description": "Security Update",
+  "installed_on": "9/8/2021",
+  "installed_by": "NT AUTHORITY\\SYSTEM"
+ },
+ {
+  "hotfix_id": "KB5003637",
+  "caption": "Update",
+  "description": "Security Update",
+  "installed_on": "6/8/2021",
+  "installed_by": "NT AUTHORITY\\SYSTEM"
+ }
+]

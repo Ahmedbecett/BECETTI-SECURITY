@@ -1,0 +1,1254 @@
+/* BECETTI SECURITY — SOC Console application (vanilla, no build step). */
+(function () {
+  "use strict";
+  const { $, $$, esc, num, compact, bytes, time, ago, clamp, debounce, icon, api, subscribe, toast } = BSO;
+  const { areaChart, barChart, donutChart, gauge, sparkline } = BSO.charts;
+  const SEV = BSO.SEV_COLORS;
+  const ENG = BSO.ENGINE_COLORS;
+
+  // ---------------------------------------------------------------- i18n
+  const I18N = {
+    en: {
+      nav_group_ops: "Operations", nav_group_intel: "Analysis",
+      nav_overview: "Command overview", nav_engines: "Analysis engines", nav_findings: "Detections",
+      nav_coverage: "ATT&CK coverage", nav_network: "Network (Zeek)", nav_telemetry: "Telemetry",
+      nav_rules: "Detection content", nav_scan: "Multi-engine scan",
+      h_overview: "Command overview", h_engines: "Analysis engines", h_findings: "Detections",
+      h_coverage: "MITRE ATT&CK coverage", h_network: "Network security monitoring",
+      h_telemetry: "Normalised telemetry", h_rules: "Detection content", h_scan: "Multi-engine scan",
+      risk: "Risk index", posture: "Sensor posture", findings: "Open findings", events: "Telemetry events",
+      engines_ok: "Sensors healthy", live: "LIVE", offline: "OFFLINE", refresh: "Refresh",
+      sweep: "Run sweep", search: "Search…", all: "All", engine: "Engine", severity: "Severity",
+      time: "Time", host: "Host", subject: "Subject", technique: "ATT&CK", evidence: "Evidence",
+      risk_col: "Risk", status: "Status", rule: "Rule", duration: "Duration", records: "Records",
+      installed: "installed", missing: "not installed", degraded: "degraded", error: "error",
+      no_data: "No data for this filter yet.", signals: "Live signal volume", severity_split: "Severity split",
+      engine_split: "Findings by engine", top_techniques: "Top ATT&CK techniques",
+      recent: "Most recent detections", topology: "Detection topology", host_health: "Host health",
+      activity: "Detection activity (sweeps)", ingest: "Telemetry ingest", coverage: "Coverage",
+      ack: "Acknowledge", close: "Close finding", copy: "Copy evidence", report: "Evidence report",
+      lang: "العربية", theme: "Toggle theme", kpi_24h: "last 24 h", kpi_open: "open now",
+      sensor_matrix: "Sensor matrix",
+    },
+    ar: {
+      nav_group_ops: "العمليات", nav_group_intel: "التحليل",
+      nav_overview: "لوحة القيادة", nav_engines: "محركات التحليل", nav_findings: "الاكتشافات",
+      nav_coverage: "تغطية ATT&CK", nav_network: "الشبكة (Zeek)", nav_telemetry: "البيانات الخام",
+      nav_rules: "محتوى الكشف", nav_scan: "فحص متعدد المحركات",
+      h_overview: "لوحة القيادة الأمنية", h_engines: "محركات التحليل", h_findings: "الاكتشافات",
+      h_coverage: "تغطية MITRE ATT&CK", h_network: "مراقبة أمن الشبكة",
+      h_telemetry: "البيانات الموحّدة", h_rules: "محتوى الكشف", h_scan: "فحص متعدد المحركات",
+      risk: "مؤشر المخاطر", posture: "صحة المستشعرات", findings: "اكتشافات مفتوحة", events: "أحداث مُجمّعة",
+      engines_ok: "مستشعرات سليمة", live: "مباشر", offline: "غير متصل", refresh: "تحديث",
+      sweep: "تشغيل الفحص", search: "بحث…", all: "الكل", engine: "المحرك", severity: "الخطورة",
+      time: "الوقت", host: "الجهاز", subject: "الموضوع", technique: "التقنية", evidence: "الدليل",
+      risk_col: "المخاطر", status: "الحالة", rule: "القاعدة", duration: "المدة", records: "السجلات",
+      installed: "مثبّت", missing: "غير مثبّت", degraded: "محدود", error: "خطأ",
+      no_data: "لايوجد بيانات لهذا التصفية بعد.", signals: "حجم الإشارات الحية", severity_split: "توزيع الخطورة",
+      engine_split: "الاكتشافات حسب المحرك", top_techniques: "أعلى تقنيات ATT&CK",
+      recent: "أحدث الاكتشافات", topology: "خريطة الاكتشاف", host_health: "صحة المضيف",
+      activity: "نشاط الكشف (دورات)", ingest: "تجميع البيانات", coverage: "التغطية",
+      ack: "تأكيد", close: "إغلاق الاكتشاف", copy: "نسخ الدليل", report: "تقرير الأدلة",
+      lang: "English", theme: "تغيير المظهر", kpi_24h: "آخر ٢٤ ساعة", kpi_open: "مفتوح الآن",
+      sensor_matrix: "مصفوفة المستشعرات",
+    },
+  };
+
+  const ENGINES = [
+    { id: "defender", name: "Microsoft Defender", vendor: "Microsoft · Windows native", icon: "shield",
+      role: "Signature & heuristic threat scan", dataset: "MpCmdRun.exe -Scan + Get-MpThreatDetection",
+      technique: "T1204 · Execution" },
+    { id: "yara", name: "YARA", vendor: "VirusTotal libyara", icon: "rules",
+      role: "Rule-based file matching", dataset: "rules/yara (382 compiled rules)",
+      technique: "T1027 · Obfuscation" },
+    { id: "clamav", name: "ClamAV", vendor: "Cisco Talos · GPLv2", icon: "lock",
+      role: "Malware signature scanning", dataset: "clamscan + freshclam database",
+      technique: "T1204.002 · Malicious file" },
+    { id: "eventlog", name: "Windows Event Log", vendor: "wevtutil / python-evtx", icon: "file",
+      role: "Audit log analysis", dataset: "Security · System · Application channels",
+      technique: "T1070.001 · Log clearing" },
+    { id: "sysmon", name: "Sysmon", vendor: "Sysinternals · behavioural", icon: "activity",
+      role: "Process & event monitoring", dataset: "Microsoft-Windows-Sysmon/Operational",
+      technique: "T1003.001 · LSASS access" },
+    { id: "sigma", name: "Sigma", vendor: "SigmaHQ · DRL 1.1", icon: "layers",
+      role: "Detection rule evaluation", dataset: "1,458 community rules",
+      technique: "ATT&CK tagged coverage" },
+    { id: "osquery", name: "OSQuery", vendor: "Linux Foundation · Apache-2.0", icon: "cpu",
+      role: "Endpoint state inventory", dataset: "processes · ports · services · patches",
+      technique: "T1057 · Discovery" },
+    { id: "zeek", name: "Zeek", vendor: "Zeek Project · BSD", icon: "network",
+      role: "Network traffic analysis", dataset: "conn · dns · ssl · notice · files",
+      technique: "T1071 · C2 channel" },
+  ];
+
+  const NAV = [
+    { group: "ops", items: [
+      { id: "overview", label: "nav_overview", icon: "dashboard" },
+      { id: "engines", label: "nav_engines", icon: "engines" },
+      { id: "findings", label: "nav_findings", icon: "findings" },
+      { id: "scan", label: "nav_scan", icon: "scan" },
+    ]},
+    { group: "intel", items: [
+      { id: "coverage", label: "nav_coverage", icon: "attack" },
+      { id: "network", label: "nav_network", icon: "network" },
+      { id: "telemetry", label: "nav_telemetry", icon: "telemetry" },
+      { id: "rules", label: "nav_rules", icon: "rules" },
+    ]},
+  ];
+
+  // ---------------------------------------------------------------- state
+  const state = {
+    lang: localStorage.getItem("becetti.lang") || "en",
+    theme: localStorage.getItem("becetti.theme") || "dark",
+    route: (location.hash || "#/overview").replace(/^#\/?/, "") || "overview",
+    overview: null,
+    engines: [],
+    health: null,
+    findings: [],
+    events: [],
+    filters: { severity: new Set(), engine: new Set(), q: "" },
+    live: false,
+    lastPulse: Date.now(),
+    engineFilter: null,
+    spark: { risk: [], events: [], findings: [] },
+    history: [],
+  };
+  const t = (k) => (I18N[state.lang] || I18N.en)[k] || k;
+
+  // ---------------------------------------------------------------- boot
+  function applyTheme() {
+    document.documentElement.dataset.theme = state.theme;
+  }
+  function applyLang() {
+    document.documentElement.lang = state.lang;
+    document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
+  }
+
+  function shell() {
+    const app = document.createElement("div");
+    app.className = "app";
+    app.innerHTML = `
+      <aside class="rail">
+        <div class="brand">
+          <div class="brand-mark">${icon("shield", 21)}</div>
+          <div class="brand-text"><b>BECETTI</b><span>SECURITY SOC</span></div>
+        </div>
+        <nav class="nav" id="nav"></nav>
+        <div class="rail-foot">
+          <div class="rail-stat"><span>Sensors</span><b id="rail-sensors">—</b></div>
+          <div class="rail-stat"><span>Sweeps</span><b id="rail-sweeps">—</b></div>
+          <div class="rail-stat"><span>Uptime</span><b id="rail-uptime">—</b></div>
+          <div class="rail-stat"><span>Version</span><b>1.0.0</b></div>
+        </div>
+      </aside>
+      <div class="main">
+        <header class="topbar">
+          <div class="crumbs">
+            <span class="k">BECETTI SOC</span>
+            <h1 id="page-title">Overview</h1>
+            <span class="sub" id="page-sub"></span>
+          </div>
+          <div class="spacer"></div>
+          <span class="pill live" id="live-pill"><span class="dot"></span><span>${t("live")}</span></span>
+          <span class="pill mono" id="risk-pill">RISK —</span>
+          <button class="btn ghost sm" id="btn-lang">${t("lang")}</button>
+          <button class="icon-btn" id="btn-theme" title="${t("theme")}">${icon(state.theme === "dark" ? "sun" : "moon")}</button>
+          <button class="btn" id="btn-sweep">${icon("refresh", 14)}<span>${t("sweep")}</span></button>
+        </header>
+        <main class="view" id="view"></main>
+      </div>
+      <div class="overlay" id="overlay"></div>
+      <aside class="drawer" id="drawer"><div class="drawer-h"><h2 id="drawer-title">—</h2><div class="spacer" style="flex:1"></div>
+        <button class="icon-btn" id="drawer-close">${icon("close")}</button></div>
+        <div class="drawer-b" id="drawer-body"></div></aside>
+      <div class="cmdk" id="cmdk"><input id="cmdk-input" placeholder="Jump to… (Ctrl+K)" autocomplete="off"><div class="list" id="cmdk-list"></div></div>
+    `;
+    document.body.innerHTML = "";
+    document.body.appendChild(app);
+  }
+
+  function renderNav() {
+    const nav = $("#nav");
+    nav.innerHTML = "";
+    NAV.forEach((g) => {
+      const label = document.createElement("div");
+      label.className = "nav-label";
+      label.textContent = t(`nav_group_${g.group}`);
+      nav.appendChild(label);
+      g.items.forEach((item) => {
+        const btn = document.createElement("button");
+        btn.className = `nav-item ${state.route === item.id ? "active" : ""}`;
+        btn.dataset.route = item.id;
+        btn.innerHTML = `<span class="ic">${icon(item.icon, 15)}</span><span class="lbl">${t(item.label)}</span><span class="badge" data-badge="${item.id}"></span>`;
+        btn.onclick = () => navigate(item.id);
+        nav.appendChild(btn);
+      });
+      // engine sub-nav under "engines"
+      if (g.group === "intel") {
+        const label2 = document.createElement("div");
+        label2.className = "nav-label";
+        label2.textContent = state.lang === "ar" ? "المحركات" : "Engines";
+        nav.appendChild(label2);
+        ENGINES.forEach((e) => {
+          const res = state.engines.find((r) => r.engine_id === e.id);
+          const st = res ? res.state : "pending";
+          const btn = document.createElement("button");
+          btn.className = `nav-item ${state.route === `engine/${e.id}` ? "active" : ""}`;
+          btn.innerHTML = `<span class="ic"><span class="dot ${st}"></span></span><span class="lbl">${esc(e.name)}</span>`;
+          btn.onclick = () => navigate(`engine/${e.id}`);
+          nav.appendChild(btn);
+        });
+      }
+    });
+    updateBadges();
+  }
+
+  function updateBadges() {
+    const open = state.overview ? state.overview.kpis.open_findings : null;
+    const crit = state.overview ? state.overview.kpis.critical : 0;
+    const b1 = $('[data-badge="findings"]');
+    if (b1 && open != null) { b1.textContent = num(open); b1.classList.toggle("hot", crit > 0); }
+    const b2 = $('[data-badge="engines"]');
+    if (b2 && state.health) b2.textContent = `${state.health.ok}/${state.health.total}`;
+  }
+
+  function navigate(route) {
+    state.route = route;
+    location.hash = `#/${route}`;
+    $$(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.route === route));
+    render();
+  }
+
+  // ---------------------------------------------------------------- views
+  function render() {
+    const view = $("#view");
+    view.scrollTop = 0;
+    const route = state.route;
+    const titles = {
+      overview: "h_overview", engines: "h_engines", findings: "h_findings", coverage: "h_coverage",
+      network: "h_network", telemetry: "h_telemetry", rules: "h_rules", scan: "h_scan",
+    };
+    const engine = route.startsWith("engine/") ? ENGINES.find((e) => e.id === route.split("/")[1]) : null;
+    $("#page-title").textContent = engine ? engine.name : t(titles[route] || "h_overview");
+    $("#page-sub").textContent = engine ? engine.vendor : (state.overview ? `${state.overview.kpis.events} events · ${state.overview.kpis.sweeps} sweeps` : "");
+
+    if (engine) return renderEngineDetail(engine);
+    if (route === "engines") return renderEngines();
+    if (route === "findings") return renderFindings();
+    if (route === "coverage") return renderCoverage();
+    if (route === "network") return renderNetwork();
+    if (route === "telemetry") return renderTelemetry();
+    if (route === "rules") return renderRules();
+    if (route === "scan") return renderScan();
+    return renderOverview();
+  }
+
+  // ------------------------------------------------------------- overview
+  function renderOverview() {
+    const view = $("#view");
+    const o = state.overview;
+    if (!o) { view.innerHTML = `<div class="view-inner">${skeleton()}</div>`; return; }
+    const k = o.kpis;
+    view.innerHTML = `
+      <div class="view-inner">
+        <div class="grid g-kpi">
+          ${kpiCard({ label: t("risk"), value: k.risk, suffix: "/100", icon: "alert", accent: "accent-danger",
+                      meta: `<span class="sev ${k.risk_level === "baseline" ? "low" : k.risk_level === "guarded" ? "medium" : k.risk_level === "elevated" ? "high" : "critical"}">${esc(k.risk_level)}</span><span class="muted">${esc(o.risk.trend)}</span>`,
+                      spark: state.spark.risk, color: "#ff5c7c", id: "sp-risk" })}
+          ${kpiCard({ label: t("findings"), value: k.open_findings, icon: "findings", accent: "accent-violet",
+                      meta: `<span class="sev critical">${k.critical} crit</span><span class="sev high">${k.high} high</span><span class="sev medium">${k.medium} med</span>`,
+                      spark: state.spark.findings, color: "#a06bff", id: "sp-findings" })}
+          ${kpiCard({ label: t("events"), value: k.events, icon: "telemetry", accent: "accent-blue",
+                      meta: `<span class="muted">${k.ingested_mb} MB ingested</span><span class="muted">${k.sweeps} sweeps</span>`,
+                      spark: state.spark.events, color: "#2ee6ff", id: "sp-events" })}
+          ${kpiCard({ label: t("posture"), value: k.posture, suffix: `/100 · ${esc(k.grade)}`, icon: "shield", accent: "accent-ok",
+                      meta: `<span class="muted">${k.engines_ok}/${k.engines_total} ${t("engines_ok").toLowerCase()}</span>`,
+                      spark: (o.metrics || []).map((m) => m.health), color: "#34d399", id: "sp-posture" })}
+        </div>
+
+        <div class="grid g-2-1">
+          <section class="card">
+            <div class="card-h"><h3>${t("signals")}</h3><span class="sub">${esc(o.last_sweep ? "updated " + ago(o.last_sweep) : "")}</span>
+              <div class="spacer"></div>
+              <div class="chart-legend" id="sig-legend"></div></div>
+            <div class="card-b"><div id="chart-signals"></div></div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h3>${t("severity_split")}</h3><div class="spacer"></div><span class="sub">${k.open_findings} open</span></div>
+            <div class="card-b">
+              <div class="donut-wrap">
+                <div id="donut-sev" style="position:relative"></div>
+                <div class="legend-list" id="legend-sev"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="grid g-2-1-1">
+          <section class="card">
+            <div class="card-h"><h3>${t("activity")}</h3><div class="spacer"></div><span class="sub">${(o.metrics || []).length} samples</span></div>
+            <div class="card-b"><div id="chart-activity"></div></div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h3>${t("engine_split")}</h3><div class="spacer"></div><span class="sub">${Object.values(o.by_engine || {}).reduce((a, b) => a + b, 0)} hits</span></div>
+            <div class="card-b"><div class="donut-wrap"><div id="donut-engine" style="position:relative"></div><div class="legend-list" id="legend-engine"></div></div></div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h3>${t("host_health")}</h3><div class="spacer"></div><span class="state ${k.engines_ok === k.engines_total ? "ok" : "degraded"}">${k.engines_ok}/${k.engines_total}</span></div>
+            <div class="card-b"><div id="host-bars" class="bars"></div></div>
+          </section>
+        </div>
+
+        <div class="grid g-2-1">
+          <section class="card">
+            <div class="card-h"><h3>${t("sensor_matrix")}</h3><div class="spacer"></div><span class="sub">${k.engines_total} engines · click any tile</span></div>
+            <div class="card-b"><div class="eng-grid" id="eng-tiles"></div></div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h3>${t("recent")}</h3><div class="spacer"></div><button class="btn sm ghost" id="go-findings">View all ${icon("chevron", 12)}</button></div>
+            <div class="card-b tight"><div class="feed" id="feed"></div></div>
+          </section>
+        </div>
+
+        <div class="grid g-2-1">
+          <section class="card">
+            <div class="card-h"><h3>${t("top_techniques")}</h3><div class="spacer"></div><button class="btn sm ghost" id="go-coverage">ATT&CK ${icon("chevron", 12)}</button></div>
+            <div class="card-b"><div id="tech-bars" class="bars"></div></div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h3>${t("topology")}</h3><div class="spacer"></div><span class="sub">hosts → engines</span></div>
+            <div class="card-b"><div id="topology"></div></div>
+          </section>
+        </div>
+      </div>`;
+
+    // charts
+    const metrics = (o.metrics || []).slice(-60);
+    const labels = metrics.map((m) => time(m.ts));
+    const legend = $("#sig-legend");
+    const series = [
+      { key: "findings", color: "#a06bff", values: metrics.map((m) => m.findings) },
+      { key: "critical+high", color: "#ff5c7c", values: metrics.map((m) => m.critical + m.high) },
+      { key: "events", color: "#2ee6ff", values: metrics.map((m) => m.events / 120) },
+    ];
+    if (legend) legend.innerHTML = series.map((s) => `<span class="item"><span class="swatch" style="background:${s.color}"></span>${s.key}${s.key === "events" ? " (÷120)" : ""}</span>`).join("");
+    areaChart($("#chart-signals"), { series, labels, height: 186 });
+
+    donutChart($("#donut-sev"), {
+      segments: ["critical", "high", "medium", "low", "info"].filter((s) => (o.by_severity||{})[s] > 0)
+        .map((s) => ({ label: s, value: o.by_severity[s] || 0, color: SEV[s] })),
+      centerValue: String(k.open_findings), centerLabel: "open findings", size: 142,
+    });
+    $("#legend-sev").innerHTML = ["critical", "high", "medium", "low", "info"].map((s) => {
+      const v = (o.by_severity || {})[s] || 0;
+      return `<div class="row"><span class="swatch" style="background:${SEV[s]}"></span><span class="n">${s}</span><span class="v">${num(v)}</span></div>`;
+    }).join("");
+
+    areaChart($("#chart-activity"), {
+      series: [
+        { key: "risk", color: "#ff5c7c", values: metrics.map((m) => m.risk) },
+        { key: "health", color: "#34d399", values: metrics.map((m) => m.health) },
+      ],
+      labels, height: 168, maxY: 100,
+    });
+
+    const engEntries = Object.entries(o.by_engine || {}).sort((a, b) => b[1] - a[1]);
+    donutChart($("#donut-engine"), {
+      segments: engEntries.map(([id, v]) => ({ label: id, value: v, color: ENG[id] || "#8b93b5" })),
+      centerValue: String(engEntries.reduce((a, [, v]) => a + v, 0)), centerLabel: "detections", size: 132, thickness: 12,
+    });
+    $("#legend-engine").innerHTML = (engEntries.length ? engEntries : [["—", 0]]).slice(0, 6).map(([id, v]) =>
+      `<div class="row"><span class="swatch" style="background:${ENG[id] || "#8b93b5"}"></span><span class="n">${esc(id)}</span><span class="v">${num(v)}</span></div>`).join("");
+
+    const host = o.host || {};
+    const memUsed = (host.memory || {}).used_percent || 0;
+    const diskFree = (host.disk || {}).free_percent || 0;
+    const cpu = host.cpu_percent || 0;
+    $("#host-bars").innerHTML = [
+      { label: "CPU load", value: cpu, unit: "%" },
+      { label: "Memory used", value: memUsed, unit: "%" },
+      { label: "Disk headroom", value: diskFree, unit: "%", invert: true },
+      { label: "Engines OK", value: k.engines_total ? (k.engines_ok / k.engines_total) * 100 : 0, unit: "%" },
+    ].map((b) => `
+      <div class="row"><div style="grid-column:1/-1">
+        <div class="label"><span>${esc(b.label)}</span><span class="v">${b.value.toFixed(1)}${b.unit}</span></div>
+        <div class="track"><div class="fill" style="width:${clamp(b.value, 2, 100)}%;background:${b.invert ? "linear-gradient(90deg,#34d399,#ffd166)" : "linear-gradient(90deg,#2ee6ff,#7b61ff)"}"></div></div>
+      </div></div>`).join("");
+
+    $("#eng-tiles").innerHTML = ENGINES.map((e) => {
+      const r = state.engines.find((x) => x.engine_id === e.id) || { state: "pending", detail: "not executed yet", version: "", findings_out: 0, records_in: 0, duration_ms: 0 };
+      return `<button class="eng-tile" data-state="${r.state}" data-eng="${e.id}">
+        <div class="head">${icon(e.icon, 14)}<b>${esc(e.name)}</b><span class="spacer"></span><span class="state ${r.state}">${r.state.replace("_", " ")}</span></div>
+        <div class="v">${esc(r.version || e.vendor)}</div>
+        <div class="stats"><span>${icon("telemetry", 11)}${compact(r.records_in)}</span><span>${icon("findings", 11)}${compact(r.findings_out)}</span><span>${icon("clock", 11)}${r.duration_ms}ms</span></div>
+        <div class="note">${esc((r.detail || "").slice(0, 130))}</div>
+      </button>`;
+    }).join("");
+    $$("#eng-tiles .eng-tile").forEach((el) => { el.onclick = () => navigate(`engine/${el.dataset.eng}`); });
+
+    renderFeed($("#feed"), state.findings.slice(0, 9));
+    const tech = (o.top_techniques || []).slice(0, 7);
+    const maxTech = Math.max(1, ...tech.map((x) => x.count));
+    $("#tech-bars").innerHTML = tech.length ? tech.map((x) => `
+      <div class="row"><div style="grid-column:1/-1">
+        <div class="label"><span class="mono">${esc(x.technique)}</span><span class="v">${x.count}</span></div>
+        <div class="track"><div class="fill" style="width:${clamp((x.count / maxTech) * 100, 3, 100)}%"></div></div>
+      </div></div>`).join("") : `<div class="empty">${t("no_data")}</div>`;
+
+    drawTopology($("#topology"), o);
+
+    // sparklines
+    sparkline($("#sp-risk"), state.spark.risk.length ? state.spark.risk : [0, 0], "#ff5c7c");
+    sparkline($("#sp-findings"), state.spark.findings.length ? state.spark.findings : [0, 0], "#a06bff");
+    sparkline($("#sp-events"), state.spark.events.length ? state.spark.events : [0, 0], "#2ee6ff");
+    sparkline($("#sp-posture"), (o.metrics || []).length ? o.metrics.map((m) => m.health) : [0, 0], "#34d399");
+
+    $("#go-findings").onclick = () => navigate("findings");
+    $("#go-coverage").onclick = () => navigate("coverage");
+  }
+
+  function kpiCard({ label, value, suffix = "", icon: ic, accent = "", meta = "", spark = [], color = "#2ee6ff", id = "" }) {
+    return `<section class="card kpi ${accent}">
+      <div class="top"><span class="ic">${icon(ic, 13)}</span>${esc(label)}</div>
+      <div class="val">${typeof value === "number" ? compact(value) : esc(value)}<small>${esc(suffix)}</small></div>
+      <div class="meta">${meta}</div>
+      <div class="spark" id="${id}"></div>
+    </section>`;
+  }
+
+  function renderFeed(host, items) {
+    if (!items.length) { host.innerHTML = `<div class="empty">${t("no_data")}</div>`; return; }
+    host.innerHTML = items.map((f) => `
+      <div class="item" data-id="${f.id}">
+        <span class="bar ${f.severity}"></span>
+        <span class="t">${time(f.ts)}</span>
+        <div class="msg"><b>${esc(f.title)}</b><span>${esc(f.engine)} · ${esc(f.rule_name).slice(0, 64)}</span></div>
+        <span class="sev ${f.severity}">${f.severity}</span>
+      </div>`).join("");
+    $$(".item", host).forEach((el) => { el.onclick = () => openFinding(el.dataset.id); });
+  }
+
+  function drawTopology(host, o) {
+    const nodes = [];
+    const center = { x: 50, y: 50 };
+    const engines = (o.engines || []).filter((e) => e.findings_out > 0);
+    const hosts = (o.top_hosts || []).slice(0, 5);
+    host.innerHTML = `<svg viewBox="0 0 100 100" style="width:100%;height:190px" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <radialGradient id="topoGlow"><stop offset="0%" stop-color="#7b61ff" stop-opacity=".45"/><stop offset="100%" stop-color="#7b61ff" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="26" fill="url(#topoGlow)"/>
+      ${hosts.map((h, i) => {
+        const ang = (Math.PI * 2 * i) / Math.max(1, hosts.length) - Math.PI / 2;
+        const x = 50 + Math.cos(ang) * 34;
+        const y = 50 + Math.sin(ang) * 32;
+        return `<line x1="50" y1="50" x2="${x}" y2="${y}" stroke="rgba(123,97,255,.35)" stroke-width=".5" stroke-dasharray="2 2"/>
+          <circle cx="${x}" cy="${y}" r="3.2" fill="#0a1120" stroke="#2ee6ff" stroke-width=".7"/>
+          <text x="${x}" y="${y - 5}" text-anchor="middle" fill="#7d89ad" font-size="2.6" font-family="monospace">${esc((h.host || "").slice(0, 18))}</text>`;
+      }).join("")}
+      ${engines.slice(0, 8).map((e, i) => {
+        const ang = (Math.PI * 2 * i) / Math.max(1, Math.min(8, engines.length)) + Math.PI / 4;
+        const x = 50 + Math.cos(ang) * 15;
+        const y = 50 + Math.sin(ang) * 15;
+        const c = ENG[e.engine_id] || "#a06bff";
+        return `<circle cx="${x}" cy="${y}" r="${2.4 + Math.min(3, e.findings_out / 60)}" fill="${c}" opacity=".9">
+          <title>${esc(e.engine_name)} · ${e.findings_out} findings</title></circle>`;
+      }).join("")}
+      <circle cx="50" cy="50" r="8.5" fill="#0a1120" stroke="#7b61ff" stroke-width=".8"/>
+      <text x="50" y="49" text-anchor="middle" fill="#e9eeff" font-size="3" font-family="monospace">BECETTI</text>
+      <text x="50" y="53" text-anchor="middle" fill="#7d89ad" font-size="2.4" font-family="monospace">SOC CORE</text>
+    </svg>`;
+  }
+
+  // -------------------------------------------------------------- engines
+  function renderEngines() {
+    const view = $("#view");
+    const health = state.health || { ok: 0, total: 8 };
+    view.innerHTML = `
+      <div class="view-inner">
+        <section class="card">
+          <div class="card-h"><h3>${t("nav_engines")}</h3><span class="sub">8 real engines · independent consoles</span><div class="spacer"></div>
+            <span class="pill ${health.ok === health.total ? "live" : "gap"}">${health.ok}/${health.total} ${t("engines_ok").toLowerCase()}</span></div>
+          <div class="card-b">
+            <div class="eng-grid" id="eng-grid"></div>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-h"><h3>Execution ledger</h3><span class="sub">every engine run with its real command and exit code</span></div>
+          <div class="card-b tight">
+            <div class="tbl-wrap"><table class="tbl">
+              <thead><tr><th>${t("engine")}</th><th>State</th><th>Version</th><th>Executable</th><th class="num">Records</th><th class="num">Findings</th><th class="num">${t("duration")}</th><th>Command / detail</th></tr></thead>
+              <tbody id="ledger"></tbody>
+            </table></div>
+          </div>
+        </section>
+      </div>`;
+    $("#eng-grid").innerHTML = ENGINES.map((e) => {
+      const r = state.engines.find((x) => x.engine_id === e.id) || { state: "pending", detail: "", version: "", records_in: 0, findings_out: 0, duration_ms: 0 };
+      return `<button class="eng-tile" data-state="${r.state}" data-eng="${e.id}">
+        <div class="head">${icon(e.icon, 14)}<b>${esc(e.name)}</b><span class="spacer"></span><span class="state ${r.state}">${r.state.replace("_", " ")}</span></div>
+        <div class="v">${esc(r.version || e.vendor)}</div>
+        <div class="stats"><span>${compact(r.records_in)} rec</span><span>${compact(r.findings_out)} find</span><span>${r.duration_ms}ms</span></div>
+        <div class="note">${esc(e.role)} — ${esc(e.dataset)}</div>
+      </button>`;
+    }).join("");
+    $$("#eng-grid .eng-tile").forEach((el) => { el.onclick = () => navigate(`engine/${el.dataset.eng}`); });
+
+    $("#ledger").innerHTML = ENGINES.map((e) => {
+      const r = state.engines.find((x) => x.engine_id === e.id) || {};
+      return `<tr class="clickable" data-eng="${e.id}">
+        <td><span class="cell-main">${esc(e.name)}</span><div class="cell-sub">${esc(e.vendor)}</div></td>
+        <td><span class="state ${r.state || "pending"}">${(r.state || "pending").replace("_", " ")}</span></td>
+        <td class="mono small">${esc(r.version || "—")}</td>
+        <td class="mono small truncate" style="max-width:230px">${esc(r.executable || "—")}</td>
+        <td class="num">${num(r.records_in)}</td>
+        <td class="num">${num(r.findings_out)}</td>
+        <td class="num">${num(r.duration_ms)} ms</td>
+        <td class="small">${esc((r.detail || r.error || "").slice(0, 130))}</td>
+      </tr>`;
+    }).join("");
+    $$("#ledger tr").forEach((tr) => { tr.onclick = () => navigate(`engine/${tr.dataset.eng}`); });
+  }
+
+  // -------------------------------------------------------- engine detail
+  function renderEngineDetail(e) {
+    const view = $("#view");
+    const r = state.engines.find((x) => x.engine_id === e.id) || { state: "pending", detail: "not executed yet" };
+    const findings = state.findings.filter((f) => f.engine === e.id || f.rule_id.indexOf(e.id + ":") === 0);
+    const bySev = ["critical", "high", "medium", "low", "info"].reduce((acc, s) => { acc[s] = findings.filter((f) => f.severity === s).length; return acc; }, {});
+    const techniques = {};
+    findings.forEach((f) => f.technique_ids.forEach((tc) => { techniques[tc] = (techniques[tc] || 0) + 1; }));
+    const topTech = Object.entries(techniques).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const affected = Object.entries(findings.reduce((a, f) => { const k = f.subject || "—"; a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+    view.innerHTML = `
+      <div class="view-inner">
+        <section class="card">
+          <div class="card-h">
+            <span class="eng-tile" data-state="${r.state}" style="padding:8px 10px;cursor:default;width:auto;flex-direction:row;align-items:center;gap:9px">
+              ${icon(e.icon, 16)}<b>${esc(e.name)}</b><span class="state ${r.state}">${r.state.replace("_", " ")}</span>
+            </span>
+            <div class="spacer"></div>
+            <button class="btn sm" id="btn-probe">${icon("refresh", 12)} Re-probe</button>
+            <button class="btn sm" id="btn-engine-sweep">${icon("play", 12)} Run engine</button>
+          </div>
+          <div class="card-b">
+            <div class="hd-strip">
+              <div class="hd-cell"><span class="k">Role</span><span class="v">${esc(e.role)}</span></div>
+              <div class="hd-cell"><span class="k">Dataset</span><span class="v">${esc(e.dataset)}</span></div>
+              <div class="hd-cell"><span class="k">Version</span><span class="v mono">${esc(r.version || "—")}</span></div>
+              <div class="hd-cell"><span class="k">Records analysed</span><span class="v mono">${num(r.records_in)}</span></div>
+              <div class="hd-cell"><span class="k">Findings</span><span class="v mono">${num(r.findings_out)}</span></div>
+              <div class="hd-cell"><span class="k">Duration</span><span class="v mono">${num(r.duration_ms)} ms</span></div>
+            </div>
+            <div style="height:12px"></div>
+            <dl class="kv">
+              <dt>Executable</dt><dd class="mono small">${esc(r.executable || "—")}</dd>
+              <dt>Command</dt><dd class="mono small">${esc(r.command || "—")}</dd>
+              <dt>Exit code</dt><dd class="mono small">${r.exit_code == null ? "—" : esc(r.exit_code)}</dd>
+              <dt>Detail</dt><dd class="small">${esc(r.detail || "—")}</dd>
+              ${r.error ? `<dt style="color:var(--danger)">Error</dt><dd class="small" style="color:var(--danger)">${esc(r.error)}</dd>` : ""}
+              ${r.install_hint ? `<dt>Install</dt><dd class="small mono">${esc(r.install_hint)}</dd>` : ""}
+              ${(r.artifacts || []).length ? `<dt>Artifacts</dt><dd class="small mono">${r.artifacts.map(esc).join(" · ")}</dd>` : ""}
+            </dl>
+          </div>
+        </section>
+
+        <div class="grid g-1-1-1">
+          <section class="card"><div class="card-h"><h3>Severity</h3></div>
+            <div class="card-b"><div class="donut-wrap"><div id="ed-sev" style="position:relative"></div><div class="legend-list" id="ed-legend"></div></div></div></section>
+          <section class="card"><div class="card-h"><h3>Top subjects</h3><span class="sub">where this engine is firing</span></div>
+            <div class="card-b"><div class="bars" id="ed-subjects"></div></div></section>
+          <section class="card"><div class="card-h"><h3>Techniques</h3><span class="sub">ATT&amp;CK</span></div>
+            <div class="card-b"><div class="bars" id="ed-tech"></div></div></section>
+        </div>
+
+        <section class="card">
+          <div class="card-h"><h3>${esc(e.name)} detections</h3><span class="sub">${findings.length} findings · newest first</span></div>
+          <div class="card-b tight">
+            <div class="tbl-wrap"><table class="tbl">
+              <thead><tr><th>${t("severity")}</th><th>${t("rule")} / ${t("subject")}</th><th>${t("technique")}</th><th>${t("host")}</th><th>${t("time")}</th><th class="num">${t("risk_col")}</th></tr></thead>
+              <tbody id="ed-rows"></tbody>
+            </table></div>
+          </div>
+        </section>
+      </div>`;
+
+    donutChart($("#ed-sev"), {
+      segments: Object.entries(bySev).filter(([, v]) => v > 0).map(([s, v]) => ({ label: s, value: v, color: SEV[s] })),
+      centerValue: String(findings.length), centerLabel: "findings", size: 132,
+    });
+    $("#ed-legend").innerHTML = Object.entries(bySev).map(([s, v]) =>
+      `<div class="row"><span class="swatch" style="background:${SEV[s]}"></span><span class="n">${s}</span><span class="v">${v}</span></div>`).join("");
+
+    const maxSub = Math.max(1, ...affected.map((x) => x[1]));
+    $("#ed-subjects").innerHTML = affected.length ? affected.map(([k, v]) => `
+      <div class="row"><div style="grid-column:1/-1">
+        <div class="label"><span class="truncate" title="${esc(k)}">${esc(k)}</span><span class="v">${v}</span></div>
+        <div class="track"><div class="fill" style="width:${clamp((v / maxSub) * 100, 4, 100)}%"></div></div></div></div>`).join("")
+      : `<div class="empty">${t("no_data")}</div>`;
+
+    const maxT = Math.max(1, ...topTech.map((x) => x[1]));
+    $("#ed-tech").innerHTML = topTech.length ? topTech.map(([k, v]) => `
+      <div class="row"><div style="grid-column:1/-1">
+        <div class="label"><span class="mono">${esc(k)}</span><span class="v">${v}</span></div>
+        <div class="track"><div class="fill" style="width:${clamp((v / maxT) * 100, 4, 100)}%;background:linear-gradient(90deg,#ff9f45,#ff5c7c)"></div></div></div></div>`).join("")
+      : `<div class="empty">${t("no_data")}</div>`;
+
+    $("#ed-rows").innerHTML = findings.slice(0, 120).map((f) => `
+      <tr class="clickable" data-id="${f.id}">
+        <td><span class="sev ${f.severity}">${f.severity}</span></td>
+        <td><span class="cell-main">${esc(f.rule_name)}</span><div class="cell-sub mono">${esc(String(f.subject).slice(0, 96))}</div></td>
+        <td class="mono small">${f.technique_ids.map((x) => `<span class="tag">${esc(x)}</span>`).join(" ") || "—"}</td>
+        <td class="mono small">${esc(f.host || "local")}</td>
+        <td class="mono small">${time(f.ts, true)}</td>
+        <td class="num">${f.risk_score}</td>
+      </tr>`).join("") || `<tr><td colspan="6"><div class="empty">${t("no_data")}</div></td></tr>`;
+    $$("#ed-rows tr[data-id]").forEach((tr) => { tr.onclick = () => openFinding(tr.dataset.id); });
+
+    $("#btn-probe").onclick = async () => {
+      const btn = $("#btn-probe");
+      btn.disabled = true;
+      try {
+        const res = await api(`/api/engines/${e.id}/probe`, { method: "POST" });
+        toast(`${e.name}: ${res.state} — ${(res.detail || "").slice(0, 80)}`, res.state === "ok" ? "ok" : "err");
+        await refreshCore();
+        render();
+      } catch (err) { toast(String(err.message), "err"); }
+      btn.disabled = false;
+    };
+    $("#btn-engine-sweep").onclick = async () => {
+      try {
+        await api("/api/sweep", { method: "POST" });
+        toast("Sweep complete — all engines re-executed", "ok");
+        await refreshCore();
+        render();
+      } catch (err) { toast(String(err.message), "err"); }
+    };
+  }
+
+  // -------------------------------------------------------------- findings
+  function renderFindings() {
+    const view = $("#view");
+    const facets = { severity: {}, engine: {}, status: {} };
+    state.findings.forEach((f) => {
+      facets.severity[f.severity] = (facets.severity[f.severity] || 0) + 1;
+      facets.engine[f.engine] = (facets.engine[f.engine] || 0) + 1;
+      facets.status[f.status] = (facets.status[f.status] || 0) + 1;
+    });
+    const filtered = state.findings.filter((f) => {
+      if (state.filters.severity.size && !state.filters.severity.has(f.severity)) return false;
+      if (state.filters.engine.size && !state.filters.engine.has(f.engine)) return false;
+      if (state.filters.q) {
+        const hay = `${f.title} ${f.rule_name} ${f.subject} ${f.description}`.toLowerCase();
+        if (!hay.includes(state.filters.q)) return false;
+      }
+      return true;
+    });
+
+    view.innerHTML = `
+      <div class="view-inner">
+        <section class="card">
+          <div class="card-h">
+            <h3>${filtered.length} detections</h3>
+            <div class="spacer"></div>
+            <div class="search">${icon("search", 14)}<input id="f-q" placeholder="${t("search")}" value="${esc(state.filters.q)}"></div>
+            <button class="btn sm" id="f-clear">Clear</button>
+            <a class="btn sm" href="/api/report?format=html" target="_blank">${icon("download", 12)} Report</a>
+          </div>
+          <div class="card-b">
+            <div class="chips" id="chips-sev"></div>
+            <div style="height:8px"></div>
+            <div class="chips" id="chips-eng"></div>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-b tight">
+            <div class="tbl-wrap"><table class="tbl">
+              <thead><tr><th style="width:88px">${t("severity")}</th><th>Detection</th><th>${t("engine")}</th>
+                <th>${t("technique")}</th><th>${t("host")}</th><th>${t("evidence")}</th><th class="num">${t("risk_col")}</th><th>${t("time")}</th></tr></thead>
+              <tbody id="f-rows"></tbody>
+            </table></div>
+          </div>
+        </section>
+      </div>`;
+
+    const chip = (kind, key, label, count) => {
+      const on = state.filters[kind].has(key);
+      return `<button class="chip ${on ? "on" : ""}" data-kind="${kind}" data-key="${esc(key)}">${esc(label)}<span class="n">${count}</span></button>`;
+    };
+    $("#chips-sev").innerHTML = ["critical", "high", "medium", "low", "info"]
+      .filter((s) => facets.severity[s]).map((s) => chip("severity", s, s, facets.severity[s])).join("");
+    $("#chips-eng").innerHTML = Object.entries(facets.engine).sort((a, b) => b[1] - a[1])
+      .map(([e, c]) => chip("engine", e, e, c)).join("");
+    $$(".chip").forEach((el) => {
+      el.onclick = () => {
+        const { kind, key } = el.dataset;
+        const set = state.filters[kind];
+        if (set.has(key)) set.delete(key); else set.add(key);
+        renderFindings();
+      };
+    });
+    $("#f-q").oninput = debounce((ev) => { state.filters.q = ev.target.value.toLowerCase().trim(); renderFindings(); }, 250);
+    $("#f-clear").onclick = () => { state.filters = { severity: new Set(), engine: new Set(), q: "" }; renderFindings(); };
+
+    $("#f-rows").innerHTML = filtered.slice(0, 220).map((f) => `
+      <tr class="clickable" data-id="${f.id}">
+        <td><span class="sev ${f.severity}">${f.severity}</span></td>
+        <td><span class="cell-main">${esc(f.title)}</span><div class="cell-sub mono">${esc(f.rule_name)}</div></td>
+        <td><span class="tag" style="background:${(ENG[f.engine] || "#8b93b5")}18;color:${ENG[f.engine] || "#8b93b5"};border-color:${(ENG[f.engine] || "#8b93b5")}44">${esc(f.engine)}</span></td>
+        <td class="mono small">${f.technique_ids.slice(0, 2).map((x) => `<span class="tag">${esc(x)}</span>`).join(" ") || "—"}</td>
+        <td class="mono small">${esc(f.host || "local")}</td>
+        <td class="mono small truncate" style="max-width:260px">${esc(f.source_ref.origin || "")}:${f.source_ref.line || ""}</td>
+        <td class="num">${f.risk_score}</td>
+        <td class="mono small nowrap">${time(f.ts, true)}</td>
+      </tr>`).join("") || `<tr><td colspan="8"><div class="empty">${t("no_data")}</div></td></tr>`;
+    $$("#f-rows tr[data-id]").forEach((tr) => { tr.onclick = () => openFinding(tr.dataset.id); });
+  }
+
+  // ----------------------------------------------------------- finding drawer
+  async function openFinding(id) {
+    const overlay = $("#overlay"), drawer = $("#drawer");
+    overlay.classList.add("open");
+    drawer.classList.add("open");
+    $("#drawer-title").textContent = "Loading…";
+    $("#drawer-body").innerHTML = `<div class="skel" style="height:120px"></div>`;
+    try {
+      const f = await api(`/api/findings/${id}`);
+      $("#drawer-title").textContent = f.title;
+      const evidence = JSON.stringify(f.evidence, null, 2);
+      $("#drawer-body").innerHTML = `
+        <div class="chips">
+          <span class="sev ${f.severity}">${f.severity}</span>
+          <span class="tag" style="background:${(ENG[f.engine] || "#8b93b5")}18;color:${ENG[f.engine] || "#8b93b5"};border-color:${(ENG[f.engine] || "#8b93b5")}44">${esc(f.engine)}</span>
+          ${f.technique_ids.map((x) => `<span class="tag">${esc(x)}</span>`).join("")}
+          <span class="state ${f.status === "open" ? "degraded" : "ok"}">${esc(f.status)}</span>
+        </div>
+        <dl class="kv">
+          <dt>Rule</dt><dd>${esc(f.rule_name)}<div class="mono faint small">${esc(f.rule_id)}</div></dd>
+          <dt>Tactic</dt><dd>${esc(f.tactic || "—")}</dd>
+          <dt>Host</dt><dd class="mono">${esc(f.host || "local")}</dd>
+          <dt>Subject</dt><dd class="mono small">${esc(f.subject)}</dd>
+          <dt>Detected</dt><dd class="mono small">${esc(f.ts)} <span class="faint">(${ago(f.ts)})</span></dd>
+          <dt>Confidence</dt><dd>${f.confidence}% · risk ${f.risk_score}/100</dd>
+          <dt>Evidence</dt><dd class="mono small">${esc(f.source_ref.origin || f.source_ref.tool || "—")}${f.source_ref.line ? ":" + f.source_ref.line : ""}</dd>
+          ${f.source_ref.command ? `<dt>Command</dt><dd class="mono small">${esc(f.source_ref.command)}</dd>` : ""}
+        </dl>
+        <h4>Description</h4>
+        <div class="small">${esc(f.description || "—")}</div>
+        <h4>Raw evidence (verbatim from the engine)</h4>
+        <pre class="code">${esc(evidence)}</pre>
+        <div class="toolbar">
+          <button class="btn sm" id="d-ack">${icon("check", 12)} ${t("ack")}</button>
+          <button class="btn sm" id="d-close">${icon("close", 12)} ${t("close")}</button>
+          <button class="btn sm ghost" id="d-copy">${icon("file", 12)} ${t("copy")}</button>
+        </div>`;
+      $("#d-ack").onclick = () => setStatus(f.id, "acknowledged");
+      $("#d-close").onclick = () => setStatus(f.id, "closed");
+      $("#d-copy").onclick = async () => {
+        try { await navigator.clipboard.writeText(evidence); toast("Evidence copied", "ok"); }
+        catch (e) { toast("Clipboard blocked by browser", "err"); }
+      };
+    } catch (err) {
+      $("#drawer-body").innerHTML = `<div class="empty">${esc(String(err.message))}</div>`;
+    }
+  }
+  function closeDrawer() {
+    $("#overlay").classList.remove("open");
+    $("#drawer").classList.remove("open");
+  }
+  async function setStatus(id, status) {
+    try {
+      await api(`/api/findings/${id}/status`, { method: "POST", body: { status } });
+      toast(`Finding ${status}`, "ok");
+      await refreshCore();
+      render();
+      closeDrawer();
+    } catch (err) { toast(String(err.message), "err"); }
+  }
+
+  // ------------------------------------------------------------- coverage
+  async function renderCoverage() {
+    const view = $("#view");
+    view.innerHTML = `<div class="view-inner">${skeleton()}</div>`;
+    let data;
+    try { data = await api("/api/attack"); } catch (e) { data = { techniques: [], tactics: {} }; }
+    const total = data.techniques.length;
+    const matrixTech = ["T1059", "T1059.001", "T1055", "T1003", "T1003.001", "T1070", "T1070.001",
+      "T1543", "T1543.003", "T1547.001", "T1053.005", "T1110", "T1021.001", "T1021.002",
+      "T1071", "T1071.001", "T1071.004", "T1048", "T1105", "T1204", "T1204.002", "T1566.001",
+      "T1218", "T1057", "T1049", "T1069.001", "T1136.001", "T1027", "T1571", "T1568.002"];
+    const hits = new Set(data.techniques.map((x) => x.technique));
+    view.innerHTML = `
+      <div class="view-inner">
+        <div class="grid g-kpi">
+          ${kpiCard({ label: "Techniques observed", value: total, icon: "attack", accent: "accent-violet", meta: `<span class="muted">from real detections</span>` })}
+          ${kpiCard({ label: "Tactics touched", value: Object.keys(data.tactics).length, icon: "layers", accent: "accent-blue", meta: `<span class="muted">kill-chain phases</span>` })}
+          ${kpiCard({ label: "Top technique", value: data.techniques[0] ? data.techniques[0].technique : "—", icon: "target", accent: "accent-danger", meta: `<span class="muted">${data.techniques[0] ? data.techniques[0].count + " detections" : ""}</span>` })}
+          ${kpiCard({ label: "Engines contributing", value: new Set(data.techniques.flatMap((x) => x.engines)).size, icon: "engines", accent: "accent-ok", meta: `<span class="muted">of 8 sensors</span>` })}
+        </div>
+        <div class="grid g-2-1">
+          <section class="card">
+            <div class="card-h"><h3>Technique matrix</h3><span class="sub">green = observed in this environment</span><div class="spacer"></div>
+              <span class="pill mono">${hits.size}/${matrixTech.length}</span></div>
+            <div class="card-b"><div class="att-grid">
+              ${matrixTech.map((tc) => {
+                const hit = hits.has(tc);
+                const count = (data.techniques.find((x) => x.technique === tc) || {}).count || 0;
+                const bg = hit ? `background:linear-gradient(135deg,#2ee6ff,#7b61ff);border-color:transparent` : "";
+                return `<div class="att-cell ${hit ? "hit" : ""}" style="${bg}" title="${tc} · ${count} detections">${esc(tc.replace("T", ""))}<div style="font-size:8.4px;opacity:.72">${count ? count + "x" : ""}</div></div>`;
+              }).join("")}
+            </div></div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h3>Tactic distribution</h3></div>
+            <div class="card-b"><div class="bars">
+              ${Object.entries(data.tactics).sort((a, b) => b[1] - a[1]).map(([k, v], i) => {
+                const max = Math.max(...Object.values(data.tactics), 1);
+                return `<div class="row"><div style="grid-column:1/-1">
+                  <div class="label"><span>${esc(k)}</span><span class="v">${v}</span></div>
+                  <div class="track"><div class="fill" style="width:${clamp((v / max) * 100, 5, 100)}%;background:linear-gradient(90deg,${BSO.PALETTE[i % 8]},#7b61ff)"></div></div>
+                </div></div>`;
+              }).join("") || `<div class="empty">${t("no_data")}</div>`}
+            </div></div>
+          </section>
+        </div>
+        <section class="card">
+          <div class="card-h"><h3>Observed techniques</h3><span class="sub">each row is a real detection from a real engine</span></div>
+          <div class="card-b tight"><div class="tbl-wrap"><table class="tbl">
+            <thead><tr><th>${t("technique")}</th><th class="num">Detections</th><th>Engines</th><th>Peak severity</th></tr></thead>
+            <tbody>${data.techniques.map((x) => `<tr>
+              <td><span class="tag">${esc(x.technique)}</span></td>
+              <td class="num">${x.count}</td>
+              <td>${x.engines.map((e) => `<span class="mono small" style="color:${ENG[e] || "#8b93b5"}">${esc(e)}</span>`).join(" · ")}</td>
+              <td><span class="sev ${x.severity}">${x.severity}</span></td>
+            </tr>`).join("") || `<tr><td colspan="4"><div class="empty">${t("no_data")}</div></td></tr>`}</tbody>
+          </table></div></div>
+        </section>
+      </div>`;
+  }
+
+  // -------------------------------------------------------------- network
+  async function renderNetwork() {
+    const view = $("#view");
+    view.innerHTML = `<div class="view-inner">${skeleton()}</div>`;
+    let ev, findings;
+    try {
+      ev = await api("/api/events?source=zeek&limit=600");
+    } catch (e) { ev = { items: [], facets: {} }; }
+    findings = state.findings.filter((f) => f.engine === "zeek" || f.rule_id.startsWith("zeek:"));
+    const streams = {};
+    ev.items.forEach((e) => { streams[e.event_id] = (streams[e.event_id] || 0) + 1; });
+    const ports = {};
+    ev.items.filter((e) => e.event_id === "conn").forEach((e) => {
+      const p = e.fields["id.resp_p"];
+      ports[p] = (ports[p] || 0) + 1;
+    });
+    const topPorts = Object.entries(ports).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const peers = {};
+    ev.items.forEach((e) => {
+      const k = e.fields["id.resp_h"];
+      if (k) peers[k] = (peers[k] || 0) + 1;
+    });
+    const topPeers = Object.entries(peers).sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+    view.innerHTML = `
+      <div class="view-inner">
+        <div class="grid g-kpi">
+          ${kpiCard({ label: "Zeek records", value: ev.items.length, icon: "network", accent: "accent-blue", meta: `<span class="muted">${Object.keys(streams).length} log streams</span>` })}
+          ${kpiCard({ label: "Network findings", value: findings.length, icon: "findings", accent: "accent-danger", meta: `<span class="muted">beacons · exfil · fan-out</span>` })}
+          ${kpiCard({ label: "Unique peers", value: Object.keys(peers).length, icon: "globe", accent: "accent-violet", meta: `<span class="muted">remote hosts contacted</span>` })}
+          ${kpiCard({ label: "Sensors", value: "conn/dns/ssl", icon: "layers", accent: "accent-ok", meta: `<span class="muted">notice · files · smb</span>` })}
+        </div>
+        <div class="grid g-2-1">
+          <section class="card">
+            <div class="card-h"><h3>Log stream volume</h3><div class="spacer"></div><span class="sub">parsed from real Zeek logs</span></div>
+            <div class="card-b"><div id="zw-chart"></div></div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h3>Top destination ports</h3></div>
+            <div class="card-b"><div class="bars" id="zw-ports"></div></div>
+          </section>
+        </div>
+        <div class="grid g-1-1-1">
+          <section class="card"><div class="card-h"><h3>Top peers</h3></div><div class="card-b"><div class="bars" id="zw-peers"></div></div></section>
+          <section class="card"><div class="card-h"><h3>Network findings</h3></div>
+            <div class="card-b tight"><div class="feed" id="zw-feed"></div></div></section>
+          <section class="card"><div class="card-h"><h3>Zeek notices</h3><span class="sub">engine-authored</span></div>
+            <div class="card-b tight"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Notice</th><th class="num">Hits</th></tr></thead>
+            <tbody>${findings.filter((f) => f.rule_id.startsWith("zeek:notice")).map((f) => `<tr><td class="mono small">${esc(f.subject)}</td><td class="num">${f.evidence.occurrences || 1}</td></tr>`).join("") || `<tr><td colspan="2"><div class="empty">${t("no_data")}</div></td></tr>`}</tbody>
+            </table></div></div></section>
+        </div>
+        <section class="card">
+          <div class="card-h"><h3>Live connection log</h3><span class="sub">newest 60 conn records</span></div>
+          <div class="card-b tight"><div class="tbl-wrap"><table class="tbl">
+            <thead><tr><th>${t("time")}</th><th>Source</th><th>Destination</th><th>Port</th><th>Proto</th><th>Duration</th><th class="num">Bytes out</th><th class="num">Bytes in</th></tr></thead>
+            <tbody>${ev.items.filter((e) => e.event_id === "conn").slice(0, 60).map((e) => `<tr>
+              <td class="mono small">${time(e.ts)}</td>
+              <td class="mono small">${esc(e.fields["id.orig_h"] || "")}</td>
+              <td class="mono small">${esc(e.fields["id.resp_h"] || "")}</td>
+              <td class="mono small">${esc(e.fields["id.resp_p"] || "")}</td>
+              <td class="mono small">${esc(e.fields.proto || "")}</td>
+              <td class="mono small">${Number(e.fields.duration || 0).toFixed(1)}s</td>
+              <td class="num small">${compact(Number(e.fields.orig_bytes || 0))}</td>
+              <td class="num small">${compact(Number(e.fields.resp_bytes || 0))}</td>
+            </tr>`).join("") || `<tr><td colspan="8"><div class="empty">${t("no_data")}</div></td></tr>`}</tbody>
+          </table></div></div>
+        </section>
+      </div>`;
+
+    const entries = Object.entries(streams).sort((a, b) => b[1] - a[1]);
+    barChart($("#zw-chart"), {
+      values: entries.map((x) => x[1]), labels: entries.map((x) => x[0]),
+      colors: entries.map((x, i) => BSO.PALETTE[i % 8]), height: 190, format: num,
+    });
+    const maxPort = Math.max(1, ...topPorts.map((x) => x[1]));
+    $("#zw-ports").innerHTML = topPorts.map(([p, v]) => `
+      <div class="row"><div style="grid-column:1/-1">
+        <div class="label"><span class="mono">:${esc(p)} ${portName(p)}</span><span class="v">${v}</span></div>
+        <div class="track"><div class="fill" style="width:${clamp((v / maxPort) * 100, 4, 100)}%"></div></div></div></div>`).join("") || `<div class="empty">${t("no_data")}</div>`;
+    const maxPeer = Math.max(1, ...topPeers.map((x) => x[1]));
+    $("#zw-peers").innerHTML = topPeers.map(([p, v]) => `
+      <div class="row"><div style="grid-column:1/-1">
+        <div class="label"><span class="mono">${esc(p)}</span><span class="v">${v}</span></div>
+        <div class="track"><div class="fill" style="width:${clamp((v / maxPeer) * 100, 4, 100)}%;background:linear-gradient(90deg,#7b61ff,#c13bff)"></div></div></div></div>`).join("") || `<div class="empty">${t("no_data")}</div>`;
+    renderFeed($("#zw-feed"), findings.slice(0, 8));
+  }
+
+  function portName(p) {
+    const map = { "53": "dns", "88": "kerberos", "135": "rpc", "139": "netbios", "389": "ldap", "443": "https",
+      "445": "smb", "80": "http", "8443": "https-alt", "3389": "rdp", "5985": "winrm", "22": "ssh", "123": "ntp" };
+    return map[String(p)] ? `<span class="faint">${map[String(p)]}</span>` : "";
+  }
+
+  // ------------------------------------------------------------ telemetry
+  async function renderTelemetry() {
+    const view = $("#view");
+    view.innerHTML = `<div class="view-inner">${skeleton()}</div>`;
+    let data;
+    try { data = await api("/api/events?limit=250"); } catch (e) { data = { items: [], facets: {} }; }
+    const sources = data.facets.source || {};
+    view.innerHTML = `
+      <div class="view-inner">
+        <div class="grid g-2-1">
+          <section class="card">
+            <div class="card-h"><h3>Events by source</h3><div class="spacer"></div><span class="pill mono">${num(data.total)} normalised</span></div>
+            <div class="card-b"><div id="tm-chart"></div></div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h3>Source split</h3></div>
+            <div class="card-b"><div class="donut-wrap"><div id="tm-donut" style="position:relative"></div><div class="legend-list" id="tm-legend"></div></div></div>
+          </section>
+        </div>
+        <section class="card">
+          <div class="card-h"><h3>Event stream</h3><span class="sub">verbatim normalised records with their source offset</span></div>
+          <div class="card-b tight"><div class="tbl-wrap"><table class="tbl">
+            <thead><tr><th>${t("time")}</th><th>Source</th><th>Channel</th><th>Event</th><th>Host</th><th>Message</th><th>Origin</th></tr></thead>
+            <tbody id="tm-rows"></tbody>
+          </table></div></div>
+        </section>
+      </div>`;
+    const entries = Object.entries(sources).sort((a, b) => b[1] - a[1]);
+    barChart($("#tm-chart"), {
+      values: entries.map((x) => x[1]), labels: entries.map((x) => x[0]), height: 180,
+      colors: entries.map((_, i) => BSO.PALETTE[i % 8]),
+    });
+    donutChart($("#tm-donut"), {
+      segments: entries.map(([k, v], i) => ({ label: k, value: v, color: BSO.PALETTE[i % 8] })),
+      centerValue: compact(data.total), centerLabel: "events", size: 132,
+    });
+    $("#tm-legend").innerHTML = entries.map(([k, v], i) =>
+      `<div class="row"><span class="swatch" style="background:${BSO.PALETTE[i % 8]}"></span><span class="n">${esc(k)}</span><span class="v">${num(v)}</span></div>`).join("");
+    $("#tm-rows").innerHTML = data.items.slice(0, 180).map((e) => `
+      <tr><td class="mono small nowrap">${time(e.ts, true)}</td>
+      <td><span class="tag" style="background:${BSO.PALETTE[(Object.keys(sources).indexOf(e.source) + 8) % 8]}18;color:${BSO.PALETTE[(Object.keys(sources).indexOf(e.source) + 8) % 8]}">${esc(e.source)}</span></td>
+      <td class="mono small">${esc(e.channel)}</td>
+      <td class="mono small">${esc(e.event_id)}</td>
+      <td class="mono small">${esc(e.host || "—")}</td>
+      <td class="small truncate" style="max-width:460px" title="${esc(e.message)}">${esc(e.message.slice(0, 160))}</td>
+      <td class="mono small faint">${esc((e.origin || "").split("/").pop())}:${e.line}</td></tr>`).join("")
+      || `<tr><td colspan="7"><div class="empty">${t("no_data")}</div></td></tr>`;
+  }
+
+  // ---------------------------------------------------------------- rules
+  async function renderRules() {
+    const view = $("#view");
+    view.innerHTML = `<div class="view-inner">${skeleton()}</div>`;
+    let data;
+    try { data = await api("/api/rules"); } catch (e) { data = { sigma: { items: [], count: 0 }, yara: { files: [], count: 0 } }; }
+    const sigma = data.sigma.items || [];
+    const yara = data.yara || {};
+    const yaraDirs = {};
+    (yara.files || []).forEach((f) => {
+      const parts = f.split("/");
+      const dir = parts.slice(0, 4).join("/");
+      yaraDirs[dir] = (yaraDirs[dir] || 0) + 1;
+    });
+    view.innerHTML = `
+      <div class="view-inner">
+        <div class="grid g-kpi">
+          ${kpiCard({ label: "Sigma rules", value: sigma.length, icon: "layers", accent: "accent-violet", meta: `<span class="muted">SigmaHQ · DRL 1.1</span>` })}
+          ${kpiCard({ label: "YARA files", value: yara.count || 0, icon: "rules", accent: "accent-blue", meta: `<span class="muted">${(yara.compiled || {}).rules || 0} rules compiled</span>` })}
+          ${kpiCard({ label: "YARA rule families", value: Object.keys(yaraDirs).length, icon: "file", accent: "accent-ok", meta: `<span class="muted">builtin + community</span>` })}
+          ${kpiCard({ label: "Parse failures", value: (data.sigma.skipped || []).length, icon: "alert", accent: "accent-danger", meta: `<span class="muted">reported, never hidden</span>` })}
+        </div>
+        <div class="grid g-2-1">
+          <section class="card">
+            <div class="card-h"><h3>Sigma rule inventory</h3><span class="sub">filtered live from the loaded pack</span></div>
+            <div class="card-b">
+              <div class="search">${icon("search", 14)}<input id="r-q" placeholder="Filter by title, ATT&CK tag or path…"></div>
+              <div style="height:10px"></div>
+              <div class="tbl-wrap" style="max-height:520px;overflow-y:auto"><table class="tbl">
+                <thead><tr><th>Title</th><th>Level</th><th>ATT&amp;CK</th><th>Logsource</th></tr></thead>
+                <tbody id="r-rows"></tbody>
+              </table></div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h3>YARA rule files</h3><span class="sub">compiled at boot</span></div>
+            <div class="card-b">
+              <div class="bars">${Object.entries(yaraDirs).map(([d, v], i) => `
+                <div class="row"><div style="grid-column:1/-1">
+                  <div class="label"><span class="mono small">${esc(d)}</span><span class="v">${v}</span></div>
+                  <div class="track"><div class="fill" style="width:${clamp((v / Math.max(...Object.values(yaraDirs), 1)) * 100, 4, 100)}%;background:linear-gradient(90deg,${BSO.PALETTE[i % 8]},#7b61ff)"></div></div>
+                </div></div>`).join("") || `<div class="empty">${t("no_data")}</div>`}</div>
+            </div>
+          </section>
+        </div>
+      </div>`;
+    const draw = (q = "") => {
+      const items = sigma.filter((r) => !q || `${r.title} ${r.path} ${(r.techniques || []).join(" ")}`.toLowerCase().includes(q)).slice(0, 240);
+      $("#r-rows").innerHTML = items.map((r) => `
+        <tr><td><span class="cell-main">${esc(r.title)}</span><div class="cell-sub mono">${esc(r.path)}</div></td>
+        <td><span class="sev ${r.severity}">${r.severity}</span></td>
+        <td class="mono small">${(r.techniques || []).map((x) => `<span class="tag">${esc(x)}</span>`).join(" ") || "—"}</td>
+        <td class="mono small">${esc(Object.entries(r.logsource || {}).map(([k, v]) => `${k}:${v}`).join(" "))}</td></tr>`).join("")
+        || `<tr><td colspan="4"><div class="empty">${t("no_data")}</div></td></tr>`;
+    };
+    draw();
+    $("#r-q").oninput = debounce((ev) => draw(ev.target.value.toLowerCase().trim()), 200);
+  }
+
+  // ----------------------------------------------------------------- scan
+  function renderScan() {
+    const view = $("#view");
+    view.innerHTML = `
+      <div class="view-inner">
+        <section class="card">
+          <div class="card-h"><h3>${t("nav_scan")}</h3><span class="sub">Defender · YARA · ClamAV executed on a real path</span></div>
+          <div class="card-b">
+            <div class="toolbar">
+              <div class="search" style="flex:1;min-width:320px">${icon("file", 14)}<input id="scan-path" placeholder="Absolute path to a file or folder on the host…" value="${esc((window.__socLastScanPath || ""))}"></div>
+              <button class="btn primary" id="scan-go">${icon("play", 13)} Scan</button>
+              <button class="btn" id="scan-sample">Scan built-in EICAR sample</button>
+            </div>
+            <div class="small muted" style="margin-top:9px">Engines that cannot run are reported as <span class="state not_installed">not installed</span> rather than omitted.</div>
+          </div>
+        </section>
+        <div id="scan-result"></div>
+      </div>`;
+    const run = async (targets) => {
+      const host = $("#scan-result");
+      host.innerHTML = `<section class="card"><div class="card-b"><div class="toolbar"><div class="spin"></div><span class="muted">Executing engines…</span></div></div></section>`;
+      try {
+        const res = await api("/api/scan", { method: "POST", body: { targets } });
+        host.innerHTML = `
+          <section class="card">
+            <div class="card-h"><h3>Consensus verdict</h3><div class="spacer"></div>
+              <span class="sev ${res.verdict === "malicious" ? "critical" : res.verdict === "clean" ? "low" : "info"}">${esc(res.verdict)}</span></div>
+            <div class="card-b">
+              <div class="hd-strip">
+                <div class="hd-cell"><span class="k">Target(s)</span><span class="v mono small">${res.targets.map(esc).join("<br>")}</span></div>
+                <div class="hd-cell"><span class="k">Engines executed</span><span class="v">${res.engines_executed}</span></div>
+                <div class="hd-cell"><span class="k">Engines flagged</span><span class="v">${res.engines_flagged}</span></div>
+                <div class="hd-cell"><span class="k">Not installed</span><span class="v mono small">${res.engines_not_installed.join(", ") || "—"}</span></div>
+              </div>
+              <div style="height:12px"></div>
+              <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Engine</th><th>State</th><th>Version</th><th class="num">Findings</th><th class="num">Duration</th><th>Command</th></tr></thead>
+              <tbody>${res.results.map((r) => `<tr><td><span class="cell-main">${esc(r.engine_name)}</span></td>
+                <td><span class="state ${r.state}">${r.state.replace("_", " ")}</span></td>
+                <td class="mono small">${esc(r.version || "—")}</td>
+                <td class="num">${r.findings_out}</td><td class="num">${r.duration_ms} ms</td>
+                <td class="mono small truncate" style="max-width:320px">${esc(r.command || "—")}</td></tr>`).join("")}</tbody></table></div>
+            </div>
+          </section>
+          ${res.findings.length ? `<section class="card"><div class="card-h"><h3>Matches</h3></div><div class="card-b tight">
+            <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Severity</th><th>Rule</th><th>Engine</th><th>Subject</th></tr></thead>
+            <tbody>${res.findings.map((f) => `<tr class="clickable" data-id="${f.id}"><td><span class="sev ${f.severity}">${f.severity}</span></td>
+              <td>${esc(f.rule_name)}</td><td class="mono small">${esc(f.engine)}</td><td class="mono small">${esc(f.subject)}</td></tr>`).join("")}</tbody></table></div>
+          </div></section>` : ""}`;
+        $$("#scan-result tr[data-id]").forEach((tr) => { tr.onclick = () => openFinding(tr.dataset.id); });
+        await refreshCore();
+      } catch (err) {
+        host.innerHTML = `<section class="card"><div class="card-b"><div class="empty">${esc(String(err.message))}</div></div></section>`;
+      }
+    };
+    $("#scan-go").onclick = () => {
+      const p = $("#scan-path").value.trim();
+      if (!p) { toast("Enter a real path on the host", "err"); return; }
+      window.__socLastScanPath = p;
+      run([p]);
+    };
+    $("#scan-sample").onclick = () => {
+      const p = state.overview && state.overview.sample_dir ? state.overview.sample_dir : "/home/user/BECETTI-SECURITY/soc/samples/files/EICAR.com";
+      $("#scan-path").value = p;
+      run([p]);
+    };
+  }
+
+  function skeleton() {
+    return `<div class="grid g-kpi">${Array.from({ length: 4 }).map(() => `<div class="card"><div class="card-b"><div class="skel" style="height:74px"></div></div></div>`).join("")}</div>
+      <div class="card"><div class="card-b"><div class="skel" style="height:190px"></div></div></div>
+      <div class="card"><div class="card-b"><div class="skel" style="height:150px"></div></div></div>`;
+  }
+
+  // ---------------------------------------------------------------- data
+  async function refreshCore() {
+    const [ov, en] = await Promise.all([
+      api("/api/overview").catch(() => null),
+      api("/api/engines").catch(() => null),
+    ]);
+    if (ov) {
+      state.overview = ov;
+      state.engines = ov.engines || [];
+      state.health = ov.engine_health;
+      state.spark.risk.push(ov.kpis.risk);
+      state.spark.findings.push(ov.kpis.open_findings);
+      state.spark.events.push(ov.kpis.events);
+      ["risk", "findings", "events"].forEach((k) => { if (state.spark[k].length > 60) state.spark[k].shift(); });
+      $("#risk-pill").textContent = `RISK ${ov.kpis.risk}/100`;
+      $("#rail-sensors").textContent = `${ov.kpis.engines_ok}/${ov.kpis.engines_total}`;
+      $("#rail-sweeps").textContent = ov.kpis.sweeps;
+      const up = (Date.now() - new Date(ov.started_at).getTime()) / 1000;
+      $("#rail-uptime").textContent = up > 3600 ? `${(up / 3600).toFixed(1)}h` : `${Math.max(1, Math.round(up / 60))}m`;
+      $("#page-sub").textContent = `${num(ov.kpis.events)} events · ${ov.kpis.sweeps} sweeps`;
+    }
+    if (en && en.items) {
+      state.engines = en.items;
+      state.health = en.health;
+    }
+    const fd = await api("/api/findings?limit=400").catch(() => null);
+    if (fd) state.findings = fd.items;
+    updateBadges();
+  }
+
+  function bindChrome() {
+    $("#btn-theme").onclick = () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      localStorage.setItem("becetti.theme", state.theme);
+      applyTheme();
+      $("#btn-theme").innerHTML = icon(state.theme === "dark" ? "sun" : "moon");
+      render();
+    };
+    $("#btn-lang").onclick = () => {
+      state.lang = state.lang === "en" ? "ar" : "en";
+      localStorage.setItem("becetti.lang", state.lang);
+      applyLang();
+      shell();
+      bindChrome();
+      renderNav();
+      render();
+    };
+    $("#btn-sweep").onclick = async () => {
+      const btn = $("#btn-sweep");
+      btn.disabled = true;
+      btn.innerHTML = `<div class="spin"></div><span>${t("sweep")}</span>`;
+      try {
+        await api("/api/sweep", { method: "POST" });
+        await refreshCore();
+        render();
+        toast("Sweep complete", "ok");
+      } catch (err) { toast(String(err.message), "err"); }
+      btn.disabled = false;
+      btn.innerHTML = `${icon("refresh", 14)}<span>${t("sweep")}</span>`;
+    };
+    $("#overlay").onclick = closeDrawer;
+    $("#drawer-close").onclick = closeDrawer;
+    window.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") { closeDrawer(); $("#cmdk").classList.remove("open"); }
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
+        ev.preventDefault();
+        $("#cmdk").classList.add("open");
+        $("#cmdk-input").focus();
+      }
+    });
+    // command palette
+    const opts = [
+      ...NAV.flatMap((g) => g.items.map((i) => ({ label: t(i.label), route: i.id }))),
+      ...ENGINES.map((e) => ({ label: `${t("nav_engines")} — ${e.name}`, route: `engine/${e.id}` })),
+    ];
+    const drawCmdk = (q = "") => {
+      const list = opts.filter((o) => o.label.toLowerCase().includes(q.toLowerCase()));
+      $("#cmdk-list").innerHTML = list.map((o, i) => `<div class="opt ${i === 0 ? "sel" : ""}" data-route="${o.route}">${icon("chevron", 12)}<span>${esc(o.label)}</span><small>↵</small></div>`).join("");
+      $$("#cmdk-list .opt").forEach((el) => {
+        el.onclick = () => { $("#cmdk").classList.remove("open"); navigate(el.dataset.route); };
+      });
+    };
+    drawCmdk();
+    $("#cmdk-input").oninput = (ev) => drawCmdk(ev.target.value);
+    $("#cmdk-input").onkeydown = (ev) => {
+      if (ev.key === "Enter") {
+        const first = $("#cmdk-list .opt");
+        if (first) { $("#cmdk").classList.remove("open"); navigate(first.dataset.route); }
+      }
+    };
+  }
+
+  function wireLive() {
+    const es = subscribe((type) => {
+      state.live = true;
+      state.lastPulse = Date.now();
+      const pill = $("#live-pill");
+      if (pill) { pill.className = "pill live"; pill.innerHTML = `<span class="dot"></span><span>${t("live")}</span>`; }
+      if (type === "findings" || type === "metrics") {
+        clearTimeout(wireLive._t);
+        wireLive._t = setTimeout(async () => {
+          await refreshCore();
+          if (["overview", "findings", "engines", "coverage", "network", "telemetry"].includes(state.route)) render();
+        }, 900);
+      }
+      if (type === "engine") {
+        clearTimeout(wireLive._e);
+        wireLive._e = setTimeout(async () => {
+          const en = await api("/api/engines").catch(() => null);
+          if (en) { state.engines = en.items; state.health = en.health; }
+          if (state.route === "overview" || state.route === "engines") render();
+        }, 700);
+      }
+    });
+    setInterval(() => {
+      const pill = $("#live-pill");
+      const stale = Date.now() - state.lastPulse > 45000;
+      if (pill) {
+        pill.className = `pill ${stale ? "gap" : "live"}`;
+        pill.innerHTML = `<span class="dot"></span><span>${stale ? t("offline") : t("live")}</span>`;
+      }
+    }, 5000);
+    // Safety net: SSE may be buffered by a proxy — poll lightly as well.
+    setInterval(async () => {
+      if (Date.now() - state.lastPulse > 45000) {
+        await refreshCore().catch(() => {});
+        render();
+        state.lastPulse = Date.now();
+      }
+    }, 30000);
+    return es;
+  }
+
+  // ---------------------------------------------------------------- start
+  (async function start() {
+    applyTheme();
+    applyLang();
+    shell();
+    bindChrome();
+    try { await refreshCore(); } catch (e) { /* first paint may race boot */ }
+    renderNav();
+    render();
+    wireLive();
+    window.addEventListener("hashchange", () => {
+      const r = location.hash.replace(/^#\/?/, "") || "overview";
+      if (r !== state.route) { state.route = r; renderNav(); render(); }
+    });
+    window.addEventListener("resize", debounce(() => { if (state.route === "overview") render(); }, 300));
+  })();
+})();

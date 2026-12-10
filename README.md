@@ -55,6 +55,39 @@ dotnet build src/Becetti.Security.App/Becetti.Security.App.csproj -c Release -p:
 
 ---
 
+## 🧪 SOC Engine Host — Eight Real Engines, Verifiable Output
+
+[`soc/`](soc/README.md) is the verification-grade engine host: it **executes**
+Microsoft Defender, YARA, ClamAV, Windows Event Log, Sysmon, Sigma, OSQuery and
+Zeek against real telemetry and exposes the results through a JSON/SSE API and a
+live SOC console (dark enterprise + light mode, electric blue → calm violet,
+live charts, health & risk gauges, one console per engine).
+
+```bash
+python -m pip install -r soc/requirements.txt
+python soc/serve.py --probe                       # honest per-engine availability
+python soc/serve.py                               # console on http://localhost:8787
+python -m pytest soc/tests -q                     # 29 verification tests
+```
+
+| Engine | What actually runs | Example real detection |
+| :-- | :-- | :-- |
+| Microsoft Defender | `MpCmdRun.exe -Scan -ScanType 3` + `Get-MpThreatDetection` | exit-code contract & detection history |
+| YARA | libyara compiling 382 rules from 57 files | `EICAR_Standard_Test_File` |
+| ClamAV | `clamscan -d <cvd db>` + `freshclam` state | signature hits with DB path |
+| Windows Event Log | `wevtutil` live + binary `.evtx` parsing | 1102 log cleared, 4625 brute force |
+| Sysmon | EID 1/3/7/8/10/11/12-14/22/25 analytics | LSASS access mask `0x1010` |
+| Sigma | 1,458 SigmaHQ rules via a real Sigma compiler | NTDS.DIT exfil, PsExec service |
+| OSQuery | `osqueryi --json` running the baseline pack | credential-dumping command line |
+| Zeek | live/captured conn·dns·ssl·notice logs | periodic beacon (CV ≤ 0.22), SMB fan-out |
+
+Engines that cannot execute report `not_installed` with the exact install command
+and produce **zero** findings — nothing is ever simulated. Every finding carries
+the artifact path + line offset or the command line that produced it.
+See [`soc/README.md`](soc/README.md) and [`soc/third-party-notices.md`](soc/third-party-notices.md).
+
+---
+
 ## 🗂️ Repository Structure
 
 - `src/Becetti.Security.Core/` — Platform services, YARA orchestration, EDR/Hardening, MITRE ATT&CK, `abuse.ch` Threat Feeds, GeoIP Radar, Privacy Hardener, Auto-Updater, Localization (6 languages)
@@ -62,6 +95,7 @@ dotnet build src/Becetti.Security.App/Becetti.Security.App.csproj -c Release -p:
 - `tests/Becetti.Security.Core.Tests/` — Comprehensive xUnit test suite covering Core engines, EDR, Hardening, Forensics, Localization parity, and Global Wave services
 - `backend/becetti-ai/` — Vercel-hosted BECETTI AI backend proxy + Official 6-language Global Website (`https://becetti-ai-backend.vercel.app`)
 - `packaging/winget/` — Official Winget package manifest
+- `soc/` — Real-engine SOC host (Python, stdlib control plane) + live console, real SigmaHQ/YARA rule packs, captured telemetry corpus and 29 verification tests
 
 ---
 

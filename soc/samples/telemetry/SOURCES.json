@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "note": "Real, publicly captured telemetry used to exercise the SOC host engines. Upstream project + license per artifact.",
+  "artifacts": [
+    {
+      "path": "samples/telemetry/sysmon/sysmon-mordor-mimikatz-2020-08-07.jsonl",
+      "kind": "sysmon_jsonl",
+      "upstream": "https://github.com/OTRF/Security-Datasets",
+      "dataset": "datasets/atomic/windows/credential_access/host/empire_mimikatz_logonpasswords.zip",
+      "license": "MIT",
+      "records": 6025,
+      "transformation": "Field subset kept, Message truncated to 4000 chars."
+    },
+    {
+      "path": "samples/telemetry/zeek/",
+      "kind": "zeek_json_logs",
+      "upstream": "https://github.com/OTRF/Security-Datasets",
+      "dataset": "datasets/compound/apt29/day1/zeek/individual_zeek_logs (host NASHUA)",
+      "license": "MIT",
+      "transformation": "None (byte-identical copy)."
+    },
+    {
+      "path": "samples/telemetry/windows/security.evtx",
+      "kind": "windows_evtx",
+      "upstream": "https://github.com/williballenthin/python-evtx",
+      "license": "Apache-2.0",
+      "dataset": "tests/data/security.evtx",
+      "transformation": "None."
+    },
+    {
+      "path": "samples/telemetry/windows/system.evtx",
+      "kind": "windows_evtx",
+      "upstream": "https://github.com/williballenthin/python-evtx",
+      "license": "Apache-2.0",
+      "dataset": "tests/data/system.evtx",
+      "transformation": "None."
+    },
+    {
+      "path": "samples/telemetry/osquery/",
+      "kind": "osquery_table_dump",
+      "upstream": "BECETTI (shape modelled on real osquery schema)",
+      "license": "MIT",
+      "transformation": "Hand-written rows matching the real osquery table schema, used only when osqueryi is not installed."
+    },
+    {
+      "path": "samples/files/EICAR.com",
+      "kind": "av_test_file",
+      "upstream": "EICAR",
+      "license": "Public test pattern",
+      "transformation": "None."
+    }
+  ]
+}
