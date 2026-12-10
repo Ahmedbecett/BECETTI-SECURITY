@@ -120,6 +120,11 @@ public partial class App : Application
         services.AddSingleton<INetworkDnsMonitorService, NetworkDnsMonitorService>();
         services.AddSingleton<IFleetDashboardService, FleetDashboardService>();
         services.AddSingleton<IComplianceCenterService, ComplianceCenterService>();
+        services.AddSingleton<IWindowsSandboxService, WindowsSandboxService>();
+        services.AddSingleton<IAmsiScanService, AmsiScanService>();
+        services.AddSingleton<IUnbackedMemoryHunterService, UnbackedMemoryHunterService>();
+        services.AddSingleton<ISyslogExportService, SyslogExportService>();
+        services.AddSingleton<IProcessThreatWatchService, ProcessThreatWatchService>();
         services.AddSingleton<Services.IAiTriageNavigator, Services.AiTriageNavigator>();
         services.AddSingleton<LocalizationService>();
         services.AddSingleton<Services.SystemTrayService>();
@@ -198,6 +203,7 @@ public partial class App : Application
         services.AddTransient<ParentalControlViewModel>();
         services.AddTransient<GamePerformanceModeViewModel>();
         services.AddTransient<PowerShellConsoleViewModel>();
+        services.AddTransient<EnterpriseLabViewModel>();
 
         Services = services.BuildServiceProvider();
 

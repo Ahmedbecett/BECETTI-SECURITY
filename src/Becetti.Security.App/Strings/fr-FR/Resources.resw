@@ -1293,4 +1293,7 @@ BECETTI SECURITY ne simule jamais de détections.</value>
   <data name="NavTerminal.Content" xml:space="preserve">
     <value>Terminal (PowerShell)</value>
   </data>
+  <data name="NavEnterpriseLab.Content" xml:space="preserve">
+    <value>Laboratoire de Menaces (Entreprise)</value>
+  </data>
 </root>

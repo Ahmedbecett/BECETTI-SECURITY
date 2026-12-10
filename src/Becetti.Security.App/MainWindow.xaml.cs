@@ -88,6 +88,7 @@ public sealed partial class MainWindow : Window
         ["GameMode"] = typeof(GamePerformanceModePage),
         ["Emergency"] = typeof(EmergencyCenterPage),
         ["Terminal"] = typeof(PowerShellConsolePage),
+        ["EnterpriseLab"] = typeof(EnterpriseLabPage),
         ["Privacy"] = typeof(PrivacyPage),
         ["History"] = typeof(HistoryPage),
         ["Updates"] = typeof(UpdatesPage),
@@ -268,6 +269,13 @@ public sealed partial class MainWindow : Window
             Subtitle = "Embedded Kali-style console inside the app (PowerShell/CMD) for live commands and diagnostics",
             Category = "Tools",
             TargetTag = "Terminal"
+        });
+        _allPaletteItems.Add(new CommandPaletteItem
+        {
+            Title = "Enterprise Threat Lab (Sandbox / AMSI / Memory / SIEM / Live Watch)",
+            Subtitle = "Windows Sandbox detonator, AMSI script scan, unbacked memory hunter, Syslog/CEF export, live process watcher",
+            Category = "Enterprise",
+            TargetTag = "EnterpriseLab"
         });
         _allPaletteItems.Add(new CommandPaletteItem
         {

@@ -1294,4 +1294,7 @@
   <data name="NavTerminal.Content" xml:space="preserve">
     <value>الطرفية (PowerShell)</value>
   </data>
+  <data name="NavEnterpriseLab.Content" xml:space="preserve">
+    <value>مختبر التهديدات المؤسسي</value>
+  </data>
 </root>
