@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import html
 import io
+import json
+import zipfile
 from collections import Counter
 from datetime import datetime
 
@@ -124,3 +127,38 @@ def build_html_report(store) -> str:
 <footer>Every row above is traceable to the engine, executable and telemetry offset shown.
 Engines that could not execute are reported as such rather than omitted.</footer>
 </div></body></html>"""
+
+
+def build_zip(store) -> bytes:
+    """Forensic bundle: the same evidence in JSON, CSV and HTML, plus a manifest.
+
+    A bundle is only useful if a third party can tell it is intact, so the
+    manifest records the SHA-256 and byte length of every member and the exact
+    time the bundle was assembled. Nothing outside the store is read, and no
+    clock or path from the caller influences the contents.
+    """
+    payload = report_payload(store)
+    members = {
+        "report.json": json.dumps(payload, indent=2, ensure_ascii=False, default=str).encode("utf-8"),
+        "findings.csv": build_csv(store).encode("utf-8"),
+        "report.html": build_html_report(store).encode("utf-8"),
+    }
+    manifest = {
+        "generated_at": iso(utcnow()),
+        "tool": "BECETTI SECURITY SOC console",
+        "risk": payload["risk"],
+        "posture": payload["posture"],
+        "finding_count": len(payload["findings"]),
+        "event_count": payload["event_count"],
+        "engine_health": payload["engine_health"],
+        "members": {name: {"sha256": hashlib.sha256(blob).hexdigest(), "bytes": len(blob)}
+                    for name, blob in members.items()},
+        "note": ("Evidence bundle assembled from the live SOC store at the time "
+                 "above. Every member hash is over the bytes in this archive."),
+    }
+    members["MANIFEST.json"] = json.dumps(manifest, indent=2, ensure_ascii=False).encode("utf-8")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name, blob in members.items():
+            zf.writestr(name, blob)
+    return buf.getvalue()

@@ -68,3 +68,4 @@ CATALOG.ci.md
 # CI test artifacts (local runs produce these too)
 pytest-report.xml
 pytest-output.txt
+node_modules/

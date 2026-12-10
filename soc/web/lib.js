@@ -136,12 +136,13 @@
   }
 
   // ----------------------------------------------------------------- colours
-  const SEV_COLORS = { critical: "#ff5c7c", high: "#ff9f45", medium: "#ffd166", low: "#4cc9f0", info: "#8b93b5" };
+  // Spec palette: Critical #EF4444 · Major/High #F59E0B · Minor #10B981 · Info #06B6D4
+  const SEV_COLORS = { critical: "#ef4444", high: "#f59e0b", medium: "#eab308", low: "#10b981", info: "#06b6d4" };
   const ENGINE_COLORS = {
     defender: "#2ee6ff", yara: "#7b61ff", clamav: "#34d399", eventlog: "#ffb84d",
     sysmon: "#ff7ab6", sigma: "#a06bff", osquery: "#4cc9f0", zeek: "#ffd166",
   };
-  const PALETTE = ["#2ee6ff", "#7b61ff", "#c13bff", "#34d399", "#ffd166", "#ff9f45", "#ff5c7c", "#4cc9f0"];
+  const PALETTE = ["#3b82f6", "#8b6ff0", "#06b6d4", "#10b981", "#eab308", "#f59e0b", "#ef4444", "#a78bfa"];
 
   // -------------------------------------------------------------- SVG charts
   const SVGNS = "http://www.w3.org/2000/svg";
@@ -395,6 +396,94 @@
   }
 
   // ------------------------------------------------------------------- live
+  /* Stacked bars: each label is one bucket, each series one band of the bar.
+     A tooltip lists every series for the hovered bucket with its exact value. */
+  function stackedBars(host, { labels, series, height = 190, format = num }) {
+    host.innerHTML = "";
+    const w = Math.max(240, host.clientWidth || 520);
+    const h = height;
+    const pad = { t: 10, r: 6, b: 20, l: 34 };
+    const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+    const n = Math.max(1, labels.length);
+    const totals = labels.map((_, i) => series.reduce((a, s) => a + (s.values[i] || 0), 0));
+    const max = Math.max(1, ...totals) * 1.12;
+    const svg = svgEl("svg", { class: "chart", width: "100%", height: h, viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: "none" });
+    for (let i = 0; i <= 3; i++) {
+      const y = pad.t + (ih * i) / 3;
+      svg.appendChild(svgEl("line", { class: "grid-line", x1: pad.l, x2: w - pad.r, y1: y, y2: y }));
+      const t = svgEl("text", { class: "axis-text", x: pad.l - 6, y: y + 3.5, "text-anchor": "end" });
+      t.textContent = compact(Math.round(max - (max * i) / 3));
+      svg.appendChild(t);
+    }
+    const slot = iw / n;
+    const bw = Math.max(3, slot * 0.58);
+    labels.forEach((lab, i) => {
+      let y = pad.t + ih;
+      series.forEach((s) => {
+        const v = s.values[i] || 0;
+        if (v <= 0) return;
+        const bh = (v / max) * ih;
+        y -= bh;
+        const rect = svgEl("rect", {
+          x: pad.l + slot * i + (slot - bw) / 2, y, width: bw, height: Math.max(1, bh),
+          rx: Math.min(2, bw / 3), fill: s.color, "fill-opacity": "0.92", style: "cursor:pointer",
+        });
+        rect.addEventListener("mousemove", (ev) => showTip(
+          `<div class="t">${esc(lab)}</div>` +
+          series.map((k) => `<div class="row"><span>${esc(k.key)}</span><b style="color:${k.color}">${format(k.values[i] || 0)}</b></div>`).join("") +
+          `<div class="row"><span>total</span><b>${format(totals[i])}</b></div>`, ev.clientX, ev.clientY));
+        rect.addEventListener("mouseleave", hideTip);
+        svg.appendChild(rect);
+      });
+    });
+    const step = Math.max(1, Math.ceil(n / 10));
+    labels.forEach((lab, i) => {
+      if (i % step) return;
+      const t = svgEl("text", { class: "axis-text", x: pad.l + slot * i + slot / 2, y: h - 5, "text-anchor": "middle" });
+      t.textContent = lab;
+      svg.appendChild(t);
+    });
+    host.appendChild(svg);
+  }
+
+  /* Several rings sharing one centre, each ring normalised on its own total.
+     Used for engine-family readiness: an engine that reported nothing is a
+     visible gap in its ring, not a full ring with muted colours. */
+  function rings(host, { rings: list, size = 150, thickness = 9, gap = 5 }) {
+    host.innerHTML = "";
+    const r0 = size / 2;
+    const svg = svgEl("svg", { class: "chart", width: size, height: size, viewBox: `0 0 ${size} ${size}` });
+    const g = svgEl("g", { transform: `translate(${r0},${r0}) rotate(-90)` });
+    svg.appendChild(g);
+    list.forEach((ring, idx) => {
+      const radius = r0 - 4 - idx * (thickness + gap);
+      if (radius <= 4) return;
+      const c = 2 * Math.PI * radius;
+      const total = ring.segments.reduce((a, s) => a + s.value, 0) || 1;
+      let offset = 0;
+      ring.segments.forEach((seg) => {
+        const frac = seg.value / total;
+        if (frac <= 0) return;
+        const arc = svgEl("circle", {
+          cx: 0, cy: 0, r: radius, fill: "none", stroke: seg.color,
+          "stroke-width": thickness, "stroke-linecap": "butt",
+          "stroke-dasharray": `${Math.max(0.5, c * frac - 1.5)} ${c}`,
+          "stroke-dashoffset": `${-c * offset}`, "stroke-opacity": "0.95",
+        });
+        arc.addEventListener("mousemove", (ev) => showTip(
+          `<div class="t">${esc(ring.label)}</div><div class="row"><span>${esc(seg.label)}</span><b style="color:${seg.color}">${seg.value}</b></div>`,
+          ev.clientX, ev.clientY));
+        arc.addEventListener("mouseleave", hideTip);
+        g.appendChild(arc);
+        offset += frac;
+      });
+      if (total === 0) {
+        g.appendChild(svgEl("circle", { cx: 0, cy: 0, r: radius, fill: "none", stroke: "var(--border-strong)", "stroke-width": thickness, "stroke-dasharray": "2 5" }));
+      }
+    });
+    host.appendChild(svg);
+  }
+
   function subscribe(onEvent) {
     if (!("EventSource" in global)) return null;
     let es;
@@ -435,7 +524,7 @@
   global.BSO = {
     $, $$, esc, num, compact, bytes, time, ago, clamp, debounce,
     icon, api, subscribe, toast,
-    SEV_COLORS, ENGINE_COLORS, PALETTE,
-    charts: { areaChart, barChart, donutChart, gauge, sparkline },
+    SEV_COLORS, ENGINE_COLORS, PALETTE, stackedBars, rings,
+    charts: { areaChart, barChart, donutChart, gauge, sparkline, stackedBars, rings },
   };
 })(window);

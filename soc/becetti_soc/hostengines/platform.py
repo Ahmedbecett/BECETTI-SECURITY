@@ -318,8 +318,19 @@ class BilingualEngine(HostEngine):
             report.degraded_reason = "No Arabic dictionary."
             return report
         en_part, ar_part = body.split("ar: {", 1)
-        key_re = re.compile(r'([a-z0-9_]+):\s*["`]')
-        en_keys, ar_keys = set(key_re.findall(en_part)), set(key_re.findall(ar_part))
+        # Keys are "<name>: \"text\"" pairs. Anchoring on the quote (rather than
+        # any word followed by a quote-able character) stops prose inside the
+        # translations from being parsed as keys, which used to report phantom
+        # drift such as 'real' or 'gradient'.
+        key_re = re.compile(r'([A-Za-z0-9_]+):\s*"')
+        # Only top-level keys: a key sits at the start of its line. Without the
+        # anchor, "... block it for real:" inside a translation parses as a key
+        # called 'real' and the engine reports drift that does not exist.
+        line_key = re.compile(r'^\s{4,6}([A-Za-z0-9_]+):\s*"', re.M)
+        en_keys = set(line_key.findall(en_part))
+        ar_keys = set(line_key.findall(ar_part))
+        if len(en_keys) < 20 or len(ar_keys) < 20:          # dictionary layout changed
+            en_keys, ar_keys = set(key_re.findall(en_part)), set(key_re.findall(ar_part))
         rtl = 'dir = state.lang === "ar"' in src or 'dir="rtl"' in src
         report.observations = len(en_keys | ar_keys)
         report.metric("en_keys", len(en_keys))

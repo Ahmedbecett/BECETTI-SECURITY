@@ -54,6 +54,7 @@ CHECKS: list[tuple[str, str, str]] = [
     ("scripts/package-store-upload.ps1", rf'\[string\]\$Version = "{re.escape(V4)}"',
      "store upload script default"),
     ("CHANGELOG.md", rf"^## {re.escape(V4)}", "changelog entry"),
+    ("soc/web/app.js", rf'"1\.3\.0"', "SOC console footer fallback"),
 ]
 
 #: Values that are fixtures or historical records and must NOT be bumped.

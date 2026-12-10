@@ -11,6 +11,7 @@ Routes (prefix ``/api``):
   GET  /api/events                  normalised telemetry (filter by source/channel/eid)
   GET  /api/attack                  ATT&CK coverage from real detections
   GET  /api/graph                   hosts / engines / destinations relationship graph
+  GET  /api/geo                     real coordinates for endpoint IPs in telemetry
   GET  /api/timeline                per-minute telemetry volume by source
   GET  /api/rules                   Sigma + YARA inventory
   GET  /api/catalog                 all 150 contracted engines with honest status
@@ -19,7 +20,7 @@ Routes (prefix ``/api``):
   GET  /api/stream                  Server-Sent Events feed (metrics, findings, engines)
   POST /api/sweep                   force a sweep (?full=1, ?auto=1)
   POST /api/scan                    multi-engine scan of a real path
-  GET  /api/report?format=json|csv|html   evidence report
+  GET  /api/report?format=json|csv|html|zip   evidence report / forensic bundle
 """
 
 from __future__ import annotations
@@ -40,13 +41,105 @@ from urllib.parse import parse_qs, urlparse
 
 from .config import PATHS, SETTINGS
 from . import catalog
+from .geoip import GeoResolver, classify
 from .spec import SPEC
 from .engines import REGISTRY
 from .models import Finding, iso, utcnow
 from .orchestrator import ORCHESTRATOR
-from .reporting import build_html_report, build_csv, report_payload
+from .reporting import build_html_report, build_csv, build_zip, report_payload
 from .scoring import assess_posture, assess_risk, engine_health
 from .state import STORE
+
+#: Endpoint addresses harvested from real telemetry, with how each was seen.
+_IP_TOKEN = __import__("re").compile(r"(?<!\d)((?:\d{1,3}\.){3}\d{1,3})(?!\d)")
+_GEO = GeoResolver(PATHS.state / "geoip-cache.json",
+                   enabled=__import__("os").environ.get("BECETTI_SOC_GEOIP", "1").strip().lower()
+                   not in ("0", "false", "no", "off"))
+
+
+def _endpoint_addresses() -> dict[str, dict]:
+    """Collect real endpoint addresses from events and findings.
+
+    Zeek zone fields are ``id.orig_h`` / ``id.resp_h`` (index mode keeps the
+    dot); anything else is regex-harvested from the finding text. Only the
+    address, the direction and the engines that reported it are kept - never a
+    payload.
+    """
+    seen: dict[str, dict] = {}
+
+    def note(ip: str, direction: str, engine: str, host: str) -> None:
+        ip = (ip or "").strip()
+        if not ip:
+            return
+        slot = seen.setdefault(ip, {"ip": ip, "directions": set(), "engines": set(), "hosts": set()})
+        slot["directions"].add(direction)
+        if engine:
+            slot["engines"].add(engine)
+        if host:
+            slot["hosts"].add(host)
+
+    for ev in STORE.all_events():
+        if ev.source != "zeek":
+            continue
+        fields = ev.fields or {}
+        note(str(fields.get("id_orig_h") or fields.get("id.orig_h") or ""), "outbound", "zeek", ev.host)
+        note(str(fields.get("id_resp_h") or fields.get("id.resp_h") or ""), "inbound", "zeek", ev.host)
+
+    for f in STORE.finding_list():
+        blob = " ".join([str(f.subject or ""), str(f.title or ""),
+                         json.dumps(f.evidence, default=str, ensure_ascii=False)])
+        for ip in _IP_TOKEN.findall(blob):
+            note(ip, "finding", f.engine, f.host)
+    return seen
+
+
+def _geo_payload(refresh: bool = False) -> dict:
+    """Real coordinates for the real endpoint addresses in this deployment."""
+    seen = _endpoint_addresses()
+    if refresh:
+        resolved = _GEO.resolve(sorted(seen), budget=40)
+    else:
+        resolved = _GEO.resolve(sorted(seen), budget=0)   # cache + local classes only
+    points = []
+    for ip, meta in seen.items():
+        rec = resolved.get(ip)
+        if rec is None:
+            continue
+        item = rec.to_dict()
+        item.update({"directions": sorted(meta["directions"]),
+                     "engines": sorted(meta["engines"]),
+                     "hosts": sorted(meta["hosts"])[:4]})
+        points.append(item)
+    located = [p for p in points if p["located"]]
+    by_country: dict[str, dict] = {}
+    for p in located:
+        key = p["country_code"] or "??"
+        slot = by_country.setdefault(key, {"country_code": key, "country": p["country"] or "Unknown",
+                                           "count": 0, "ips": []})
+        slot["count"] += 1
+        slot["ips"].append(p["ip"])
+    unresolved = [{"ip": p["ip"], "kind": p["kind"], "reason": p["error"] or p["kind"]}
+                  for p in points if not p["located"]]
+    kinds = Counter(p["kind"] for p in points)
+    return {
+        "generated_at": iso(utcnow()),
+        "points": points,
+        "countries": sorted(by_country.values(), key=lambda c: -c["count"]),
+        "unresolved": unresolved,
+        "kinds": dict(kinds),
+        "located": len(located),
+        "total_addresses": len(points),
+        "resolver": _GEO.snapshot(),
+        "limits": [
+            "Only globally routable addresses are sent to the provider; private, "
+            "loopback, link-local, CGNAT, multicast and reserved ranges are "
+            "classified locally and drawn with no coordinates.",
+            "A failed or refused lookup is reported in 'unresolved' - it is never "
+            "given a guessed location.",
+            f"At most 40 provider lookups per sweep; cached for 7 days in {PATHS.state / 'geoip-cache.json'}.",
+        ],
+    }
+
 
 STATIC_TYPES = {
     ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -235,8 +328,22 @@ class SocHandler(BaseHTTPRequestHandler):
                 self._text(build_csv(STORE), "text/csv; charset=utf-8")
             elif fmt == "html":
                 self._text(build_html_report(STORE), "text/html; charset=utf-8")
+            elif fmt == "zip":
+                blob = build_zip(STORE)
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Disposition",
+                                 'attachment; filename="becetti-evidence.zip"')
+                self.send_header("Content-Length", str(len(blob)))
+                self.end_headers()
+                self.wfile.write(blob)
             else:
                 self._json(payload)
+            return
+
+        if route == "/api/geo":
+            payload = _geo_payload(refresh=q.get("refresh", ["0"])[0] in ("1", "true", "yes"))
+            self._json(payload)
             return
 
         if route == "/api/timeline":

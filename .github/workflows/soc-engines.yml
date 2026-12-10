@@ -77,6 +77,36 @@ jobs:
           path: sweep-report.json
           if-no-files-found: ignore
 
+      - name: Dashboard renders (real DOM smoke test)
+        shell: bash
+        # The console has no build step, so a template typo only shows at runtime.
+        # This loads the real page in jsdom against the real server and asserts the
+        # header vitals, the stacked chart, the donut, the readiness rings, the
+        # world map, the detection grid, the light theme, the EN/AR switch and a
+        # second route. Geocoding is disabled so CI makes no third-party calls.
+        env:
+          BECETTI_SOC_GEOIP: "0"
+        run: |
+          npm install jsdom --no-save --silent
+          python soc/serve.py --port 8790 &
+          SERVER=$!
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8790/api/health > /dev/null && break || sleep 2
+          done
+          # The dashboard is asserted against real detections, so take one sweep
+          # first and wait for the store to hold findings (the smoke test would
+          # otherwise be checking an empty grid).
+          curl -sf -X POST http://127.0.0.1:8790/api/sweep -H 'Content-Type: application/json' -d '{"full":true}' > /dev/null
+          for i in $(seq 1 150); do
+            n=$(curl -sf http://127.0.0.1:8790/api/overview | python3 -c "import json,sys; print(json.load(sys.stdin)['kpis']['open_findings'])" 2>/dev/null || echo 0)
+            [ "$n" -gt 0 ] && break || sleep 2
+          done
+          echo "findings in the store: $n"
+          node soc/scripts/ui_smoke.js http://127.0.0.1:8790
+          STATUS=$?
+          kill $SERVER
+          exit $STATUS
+
       - name: Authored specification (items 36-75) is backed by the code
         run: python soc/scripts/gen_spec.py --check
 
@@ -118,6 +148,20 @@ jobs:
           curl -sf http://127.0.0.1:8787/ | grep -q "BECETTI SECURITY — SOC Console"
           curl -sf http://127.0.0.1:8787/api/findings?limit=3 | head -c 400; echo
           curl -sf "http://127.0.0.1:8787/api/report?format=csv" | head -2
+          echo "-- forensic evidence bundle"
+          curl -sf "http://127.0.0.1:8787/api/report?format=zip" -o evidence.zip
+          python - <<'PY'
+          import hashlib, json, zipfile
+          with zipfile.ZipFile("evidence.zip") as zf:
+              assert set(zf.namelist()) == {"report.json", "findings.csv", "report.html", "MANIFEST.json"}
+              manifest = json.loads(zf.read("MANIFEST.json"))
+              for name, meta in manifest["members"].items():
+                  assert hashlib.sha256(zf.read(name)).hexdigest() == meta["sha256"], name
+          print("evidence bundle verified:", manifest["finding_count"], "findings")
+          PY
+          echo "-- GeoIP endpoint (private addresses must stay local)"
+          curl -sf http://127.0.0.1:8787/api/geo | python3 -c \
+            "import json,sys; d=json.load(sys.stdin); print(d['total_addresses'], 'addresses,', d['located'], 'located'); assert d['total_addresses'] > 0; assert d['located'] <= d['total_addresses']; assert all(p['lat'] is None for p in d['points'] if not p['located'])"
           curl -sf -X POST http://127.0.0.1:8787/api/scan \
             -H 'Content-Type: application/json' \
             -d '{"targets":["soc/samples/files/EICAR.com"]}' | head -c 400; echo

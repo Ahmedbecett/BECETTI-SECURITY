@@ -6,13 +6,13 @@
 :root {
   color-scheme: dark;
 
-  --bg: #05080f;
-  --bg-elev: #070c17;
-  --panel: #0a1120;
-  --panel-2: #0c1425;
+  --bg: #0b1120;
+  --bg-elev: #0d1526;
+  --panel: #111827;
+  --panel-2: #162032;
   --panel-glass: rgba(13, 21, 38, 0.72);
-  --border: #16203a;
-  --border-strong: #1f2c4c;
+  --border: #1e293b;
+  --border-strong: #27364f;
   --grid: rgba(120, 150, 220, 0.09);
 
   --text: #e9eeff;
@@ -20,25 +20,26 @@
   --muted: #7d89ad;
   --faint: #55618a;
 
-  --blue: #2ee6ff;
-  --blue-2: #3b82f6;
-  --violet: #7b61ff;
-  --violet-2: #a06bff;
-  --magenta: #c13bff;
+  --blue: #3b82f6;
+  --blue-2: #2563eb;
+  --violet: #8b6ff0;
+  --violet-2: #a78bfa;
+  --magenta: #7c5cff;
+  --cyan: #06b6d4;
 
-  --ok: #34d399;
+  --ok: #10b981;
   --ok-dim: rgba(52, 211, 153, 0.14);
-  --warn: #ffd166;
+  --warn: #f59e0b;
   --warn-dim: rgba(255, 209, 102, 0.14);
-  --danger: #ff5c7c;
+  --danger: #ef4444;
   --danger-dim: rgba(255, 92, 124, 0.14);
-  --info: #4cc9f0;
+  --info: #06b6d4;
   --neutral: #8b93b5;
 
-  --crit: #ff5c7c;
-  --high: #ff9f45;
-  --med: #ffd166;
-  --low: #4cc9f0;
+  --crit: #ef4444;
+  --high: #f59e0b;
+  --med: #eab308;
+  --low: #06b6d4;
   --inf: #8b93b5;
 
   --radius: 16px;
@@ -747,3 +748,152 @@ table.mtx .deps { color: var(--c-muted); font: 11px var(--mono); }
 .contract .spec-list li::marker { color: var(--c-muted); }
 .contract .spec-grid .mtx-wrap { max-height: 280px; overflow: auto; margin-bottom: 4px; }
 .contract .spec-grid table.mtx td { vertical-align: top; }
+
+
+/* ============================================================================
+   Dashboard bento matrix (spec §3) — hero vitals, 65/35 and 25/50/25 grids,
+   world map, detection grid. All colours come from the tokens above so the
+   light theme needs no separate rules.
+   ========================================================================== */
+
+.grid { gap: 16px; }
+.g-65-35 { grid-template-columns: minmax(0, 1.86fr) minmax(0, 1fr); }
+.g-25-50-25 { grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.7fr) minmax(0, 0.86fr); }
+
+@media (max-width: 1320px) {
+  .g-65-35, .g-25-50-25 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------------------------------------------------------------- hero bar */
+.hero {
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius);
+  background:
+    linear-gradient(120deg, rgba(59, 130, 246, 0.12), rgba(139, 111, 240, 0.09) 42%, transparent 72%),
+    var(--panel);
+  box-shadow: var(--shadow);
+}
+.hero-vitals { display: flex; gap: 26px; flex-wrap: wrap; }
+.hero-vitals .vital { display: flex; flex-direction: column; gap: 1px; }
+.hero-vitals .vital b {
+  font-size: 21px; font-weight: 700; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums; color: var(--text);
+}
+.hero-vitals .vital b span { font-size: 13px; color: var(--muted); font-weight: 600; }
+.hero-vitals .vital > span { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); }
+.hero-health { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-inline-start: auto; }
+.hero-health .pill { cursor: pointer; border: 1px solid var(--border-strong); background: var(--panel-2); }
+.hero-health .pill:hover { border-color: var(--blue); }
+.pill .tiny { font-size: 10.5px; color: var(--muted); margin-inline-start: 6px; }
+.pill.hot { color: var(--crit); border-color: rgba(239, 68, 68, 0.45); }
+.pill.warn { color: var(--high); border-color: rgba(245, 158, 11, 0.45); }
+.pill.gap { color: var(--high); }
+
+/* numeric readouts everywhere: tabular figures */
+.val, .mono, .hero-vitals b, .bar-row .v, .legend-list .v { font-variant-numeric: tabular-nums; }
+
+/* --------------------------------------------------------------- segmented */
+.seg { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel-2); }
+.seg button {
+  border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11.5px;
+  padding: 4px 10px; border-radius: 7px; cursor: pointer;
+}
+.seg button.on { background: var(--blue-2); color: #fff; box-shadow: 0 4px 14px -8px var(--blue); }
+
+/* ------------------------------------------------------------------- chips */
+.filter-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  font: inherit; font-size: 11.5px; color: var(--muted);
+  padding: 4px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2);
+}
+.chip b { font-variant-numeric: tabular-nums; color: var(--text); }
+.chip:hover { border-color: var(--border-strong); color: var(--text); }
+.chip.on { border-color: var(--blue); color: var(--text); box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.35); }
+
+/* ------------------------------------------------------------- rings block */
+.ring-wrap { display: flex; align-items: center; gap: 14px; }
+.ring-wrap .legend-list { flex: 1; min-width: 0; }
+.ring-wrap .legend-list .row { font-size: 11.5px; }
+
+/* -------------------------------------------------------------- world map */
+.map-card { min-width: 0; }
+.geo-map { position: relative; min-height: 190px; }
+.geo-map svg.world { width: 100%; height: auto; display: block; }
+.geo-map .node { cursor: help; }
+.map-note { margin-top: 8px; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+.map-note .warn { color: var(--high); }
+.map-note .small { font-size: 10.8px; }
+
+/* ------------------------------------------------------------- bar rows */
+.bar-row { display: grid; grid-template-columns: 96px 1fr 52px; align-items: center; gap: 10px; padding: 5px 0; }
+.bar-row .k { font-size: 11.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-row .track { height: 7px; border-radius: 99px; background: rgba(120, 150, 220, 0.12); overflow: hidden; }
+.bar-row .fill { display: block; height: 100%; border-radius: 99px; }
+.bar-row .v { text-align: end; font-size: 11.5px; color: var(--text); }
+
+/* --------------------------------------------------------- detection grid */
+table.grid-detect thead th { position: sticky; top: 0; z-index: 1; background: var(--panel-2); }
+table.grid-detect td { font-size: 11.8px; }
+table.grid-detect td.wrap { white-space: normal; max-width: 340px; }
+table.grid-detect td .sub { font-size: 10.6px; color: var(--muted); margin-top: 2px; }
+table.grid-detect tr { cursor: pointer; }
+.nowrap { white-space: nowrap; }
+/* `--c` is the engine colour; the badge derives its wash with CSS relative
+   colours and falls back to a plain tinted border where those are unsupported. */
+.eng-badge {
+  display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 10.6px;
+  font-family: var(--mono); letter-spacing: 0.02em;
+  color: var(--c); border: 1px solid var(--border-strong);
+  background: rgba(120, 150, 220, 0.09);
+  border-color: rgb(from var(--c) r g b / 0.42);
+  background: rgb(from var(--c) r g b / 0.13);
+}
+td.actions { display: flex; gap: 4px; }
+.act {
+  display: inline-grid; place-items: center; width: 25px; height: 25px; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); cursor: pointer;
+}
+.act:hover { color: var(--text); border-color: var(--blue); }
+.act.danger:hover { color: var(--crit); border-color: var(--crit); }
+
+.mini-input {
+  font: inherit; font-size: 11.8px; color: var(--text); background: var(--panel-2);
+  border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; margin-inline-start: 12px;
+  min-width: 220px;
+}
+.mini-input:focus { outline: none; border-color: var(--blue); }
+
+/* ---------------------------------------------------------------- drawer bits */
+.code {
+  font-family: var(--mono); font-size: 11.6px; line-height: 1.6; white-space: pre-wrap;
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 14px; color: var(--text);
+}
+.risk-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.risk-head b { font-size: 34px; font-variant-numeric: tabular-nums; }
+ul.plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+ul.plain li { font-size: 12.4px; line-height: 1.5; }
+
+/* light theme: map land is darker than the panel so coastlines read */
+html[data-theme="light"] .geo-map svg.world path { stroke: #b6c6e2 !important; }
+
+
+/* ------------------------------------------------- global search in the bar */
+.qsearch {
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  font: inherit; font-size: 12px; color: var(--muted);
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px;
+  padding: 5px 9px 5px 10px; margin-inline-end: 4px;
+}
+.qsearch:hover { color: var(--text); border-color: var(--blue); }
+.qsearch kbd {
+  font-family: var(--mono); font-size: 10px; color: var(--muted);
+  border: 1px solid var(--border-strong); border-radius: 5px; padding: 1px 5px;
+  background: var(--panel);
+}
+
+.chart-legend .item.anchored {
+  display: inline-flex; align-items: center; gap: 4px; color: var(--muted);
+  border: 1px dashed var(--border-strong); border-radius: 7px; padding: 1px 6px;
+}

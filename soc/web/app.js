@@ -2,13 +2,61 @@
 (function () {
   "use strict";
   const { $, $$, esc, num, compact, bytes, time, ago, clamp, debounce, icon, api, subscribe, toast } = BSO;
-  const { areaChart, barChart, donutChart, gauge, sparkline } = BSO.charts;
+  const { areaChart, barChart, donutChart, gauge, sparkline, stackedBars, rings } = BSO.charts;
   const SEV = BSO.SEV_COLORS;
   const ENG = BSO.ENGINE_COLORS;
 
   // ---------------------------------------------------------------- i18n
   const I18N = {
     en: {
+      u_engines: "active engines",
+      u_sigma: "Sigma rules",
+      u_yara: "YARA rules",
+      u_events: "telemetry events",
+      u_open: "open findings",
+      u_health: "Engine health",
+      u_all_online: "all online",
+      u_offline: "offline",
+      u_export: "Export forensic .ZIP",
+      u_exported: "Evidence bundle downloaded",
+      u_telemetry: "Real-time threat & scan overview",
+      u_r_hour: "Hourly",
+      u_r_day: "Daily",
+      u_r_week: "Weekly",
+      u_s_blocked: "Blocked / malicious",
+      u_s_scanned: "Clean / verified",
+      u_s_volume: "Event volume",
+      u_readiness: "Engine coverage",
+      u_families: "engine families",
+      u_f_critical: "Critical",
+      u_f_high: "Major",
+      u_f_low: "Minor",
+      u_f_info: "Info",
+      u_f_quarantined: "Quarantined", u_pending: "pending",
+      u_engines_short: "engines", u_qsearch: "Search IOCs, engines, rules",
+      u_anchored_hint: "Every detection in the store is older than this window, so the window is anchored to the newest one instead of to the wall clock.",
+      u_geo: "Live outbound & threat origins",
+      u_loading: "loading…",
+      u_lookup: "Look up",
+      u_located: "geolocated",
+      u_geo_unavailable: "geolocation unavailable",
+      u_geo_note_located: "positions resolved by ipwho.is from the addresses in this telemetry",
+      u_geo_none: "No address in this telemetry can be placed on a map.",
+      u_geo_none_body: "Only globally routable addresses are looked up; private, loopback and reserved ranges are counted but never sent to a third party.",
+      u_origins: "Top threat origins",
+      u_origins_empty: "No geolocated origin yet",
+      u_origins_note: "Ranked from resolved public addresses only.",
+      u_live_grid: "Live detections & active engines",
+      u_target: "Target / artifact",
+      u_action: "Action",
+      u_ask: "Open this detection",
+      u_block: "Block this address",
+      u_acked: "Finding acknowledged",
+      u_block_title: "Block this address",
+      u_block_body: "The console runs in a browser and cannot change Windows Firewall itself. Run this once in an elevated PowerShell window to block it for real:",
+      u_block_note: "Copied to your clipboard. Nothing has been blocked yet.",
+      u_block_cmd: "Command",
+      u_rule_hint: "search title, rule, target, MITRE…",
       nav_group_ops: "Operations", nav_group_intel: "Analysis", nav_group_contract: "Contract",
       nav_overview: "Command overview", nav_engines: "Analysis engines", nav_findings: "Detections",
       nav_coverage: "ATT&CK coverage", nav_network: "Network (Zeek)", nav_telemetry: "Telemetry",
@@ -44,6 +92,54 @@
       run_result: "Live execution result", install_hint: "Install hint", no_runtime: "No runtime — this row is not executed by the SOC host.",
     },
     ar: {
+      u_engines: "محرك نشط",
+      u_sigma: "قواعد Sigma",
+      u_yara: "قواعد YARA",
+      u_events: "أحداث مُجمّعة",
+      u_open: "اكتشافات مفتوحة",
+      u_health: "صحة المحركات",
+      u_all_online: "كلها متصلة",
+      u_offline: "غير متصلة",
+      u_export: "تصدير حزمة الأدلة .ZIP",
+      u_exported: "تم تنزيل حزمة الأدلة",
+      u_telemetry: "نظرة حية على التهديدات والفحص",
+      u_r_hour: "بالساعة",
+      u_r_day: "باليوم",
+      u_r_week: "بالأسبوع",
+      u_s_blocked: "محجوب / خبيث",
+      u_s_scanned: "سليم / موثّق",
+      u_s_volume: "حجم الأحداث",
+      u_readiness: "تغطية المحركات",
+      u_families: "عائلات محركات",
+      u_f_critical: "حرج",
+      u_f_high: "خطير",
+      u_f_low: "منخفض",
+      u_f_info: "معلومة",
+      u_f_quarantined: "معزول", u_pending: "قيد الانتظار",
+      u_engines_short: "محرك", u_qsearch: "بحث في المؤشرات والمحركات والقواعد",
+      u_anchored_hint: "كل الاكتشافات في المخزن أقدم من هذه النافذة، لذا رُبطت النافذة بأحدث اكتشاف بدل ساعة الجهاز.",
+      u_geo: "الاتصالات الصادرة ومنشأ التهديدات",
+      u_loading: "جارٍ التحميل…",
+      u_lookup: "بحث",
+      u_located: "محدد الموقع",
+      u_geo_unavailable: "خدمة تحديد المواقع غير متاحة",
+      u_geo_note_located: "المواقع محسوبة بواسطة ipwho.is من العناوين الواردة في هذه البيانات",
+      u_geo_none: "لا يوجد عنوان في هذه البيانات يمكن رسمه على الخريطة.",
+      u_geo_none_body: "لا تُرسل إلا العناوين العامة القابلة للتوجيه؛ أما النطاقات الخاصة والحلقية والمحجوزة فتُحسب محليًا ولا تُرسل إلى أي طرف ثالث.",
+      u_origins: "أعلى مناشئ التهديد",
+      u_origins_empty: "لا يوجد منشأ محدد بعد",
+      u_origins_note: "الترتيب من العناوين العامة المحددة فقط.",
+      u_live_grid: "الاكتشافات الحية والمحركات النشطة",
+      u_target: "الهدف / الأثر",
+      u_action: "إجراء",
+      u_ask: "فتح هذا الاكتشاف",
+      u_block: "حجب هذا العنوان",
+      u_acked: "تم تأكيد الاكتشاف",
+      u_block_title: "حجب هذا العنوان",
+      u_block_body: "تعمل هذه اللوحة داخل متصفح ولا تستطيع تعديل جدار حماية Windows بنفسها. نفّذ هذا الأمر مرة واحدة في نافذة PowerShell بصلاحيات مدير للحجب فعليًا:",
+      u_block_note: "نُسخ إلى الحافظة. لم يُحجب أي شيء بعد.",
+      u_block_cmd: "الأمر",
+      u_rule_hint: "ابحث في العنوان أو القاعدة أو الهدف أو ATT&CK…",
       nav_group_ops: "العمليات", nav_group_intel: "التحليل", nav_group_contract: "العقد",
       nav_overview: "لوحة القيادة", nav_engines: "محركات التحليل", nav_findings: "الاكتشافات",
       nav_coverage: "تغطية ATT&CK", nav_network: "الشبكة (Zeek)", nav_telemetry: "البيانات الخام",
@@ -143,6 +239,8 @@
     catalogFilter: { status: "all", q: "" },
     spark: { risk: [], events: [], findings: [] },
     history: [],
+    ruleCounts: { sigma: 0, yara: 0 },
+    version: "",
   };
   const t = (k) => (I18N[state.lang] || I18N.en)[k] || k;
 
@@ -169,7 +267,7 @@
           <div class="rail-stat"><span>Sensors</span><b id="rail-sensors">—</b></div>
           <div class="rail-stat"><span>Sweeps</span><b id="rail-sweeps">—</b></div>
           <div class="rail-stat"><span>Uptime</span><b id="rail-uptime">—</b></div>
-          <div class="rail-stat"><span>Version</span><b>1.0.0</b></div>
+          <div class="rail-stat"><span>Version</span><b id="rail-version">—</b></div>
         </div>
       </aside>
       <div class="main">
@@ -180,6 +278,8 @@
             <span class="sub" id="page-sub"></span>
           </div>
           <div class="spacer"></div>
+          <button class="qsearch" id="btn-qsearch" title="Ctrl+K">${icon("search", 13)}<span>${t("u_qsearch")}</span><kbd>Ctrl K</kbd></button>
+          <span class="pill mono" id="eng-pill">${t("u_engines_short")} —</span>
           <span class="pill live" id="live-pill"><span class="dot"></span><span>${t("live")}</span></span>
           <span class="pill mono" id="risk-pill">RISK —</span>
           <button class="btn ghost sm" id="btn-lang">${t("lang")}</button>
@@ -309,37 +409,64 @@
   }
 
   // ------------------------------------------------------------- overview
+  // The dashboard is a bento matrix: stacked telemetry, severity ring, engine
+  // readiness rings, the live GeoIP map, ranked threat origins and the live
+  // detection grid. Every number below comes from the sweep; nothing is
+  // synthesised.
+  const WINDOWS = { hour: { key: "hour", buckets: 12, minutes: 5 }, day: { key: "day", buckets: 24, minutes: 60 }, week: { key: "week", buckets: 7, minutes: 1440 } };
+  const ui = { range: "day", sevFilter: new Set(), geo: null, geoError: null };
+
   function renderOverview() {
     const view = $("#view");
     const o = state.overview;
     if (!o) { view.innerHTML = `<div class="view-inner">${skeleton()}</div>`; return; }
     const k = o.kpis;
+    const ruleCounts = ruleInventory();
     view.innerHTML = `
       <div class="view-inner">
-        <div class="grid g-kpi">
-          ${kpiCard({ label: t("risk"), value: k.risk, suffix: "/100", icon: "alert", accent: "accent-danger",
-                      meta: `<span class="sev ${k.risk_level === "baseline" ? "low" : k.risk_level === "guarded" ? "medium" : k.risk_level === "elevated" ? "high" : "critical"}">${esc(k.risk_level)}</span><span class="muted">${esc(o.risk.trend)}</span>`,
-                      spark: state.spark.risk, color: "#ff5c7c", id: "sp-risk" })}
-          ${kpiCard({ label: t("findings"), value: k.open_findings, icon: "findings", accent: "accent-violet",
-                      meta: `<span class="sev critical">${k.critical} crit</span><span class="sev high">${k.high} high</span><span class="sev medium">${k.medium} med</span>`,
-                      spark: state.spark.findings, color: "#a06bff", id: "sp-findings" })}
-          ${kpiCard({ label: t("events"), value: k.events, icon: "telemetry", accent: "accent-blue",
-                      meta: `<span class="muted">${k.ingested_mb} MB ingested</span><span class="muted">${k.sweeps} sweeps</span>`,
-                      spark: state.spark.events, color: "#2ee6ff", id: "sp-events" })}
-          ${kpiCard({ label: t("posture"), value: k.posture, suffix: `/100 · ${esc(k.grade)}`, icon: "shield", accent: "accent-ok",
-                      meta: `<span class="muted">${k.engines_ok}/${k.engines_total} ${t("engines_ok").toLowerCase()}</span>`,
-                      spark: (o.metrics || []).map((m) => m.health), color: "#34d399", id: "sp-posture" })}
+        <div class="hero">
+          <div class="hero-vitals">
+            <div class="vital"><b id="vital-engines">${num(k.engines_ok)}<span>/${num(k.engines_total)}</span></b><span>${t("u_engines")}</span></div>
+            <div class="vital"><b>${num(ruleCounts.sigma)}</b><span>${t("u_sigma")}</span></div>
+            <div class="vital"><b>${num(ruleCounts.yara)}</b><span>${t("u_yara")}</span></div>
+            <div class="vital"><b>${compact(k.events)}</b><span>${t("u_events")}</span></div>
+            <div class="vital"><b>${num(k.open_findings)}</b><span>${t("u_open")}</span></div>
+          </div>
+          <div class="hero-health">
+            <button class="pill ${k.engines_ok === k.engines_total ? "live" : "gap"}" id="health-pill">
+              <span class="dot"></span>${t("u_health")} · ${k.engines_ok === k.engines_total ? t("u_all_online") : `${k.engines_total - k.engines_ok} ${t("u_offline")}`}
+            </button>
+            <button class="pill ${k.risk >= 70 ? "hot" : k.risk >= 40 ? "warn" : "live"}" id="risk-pill-big">
+              ${t("risk")} ${k.risk}<span class="tiny">/100 · ${esc(k.risk_level)}</span>
+            </button>
+            <button class="pill" id="export-zip">${icon("download", 13)}${t("u_export")}</button>
+          </div>
         </div>
 
-        <div class="grid g-2-1">
+        <div class="grid g-kpi">
+          ${kpiCard({ label: t("risk"), value: k.risk, suffix: "/100", icon: "alert", accent: "accent-danger",
+                      meta: `<span class="sev ${sevOfLevel(k.risk_level)}">${esc(k.risk_level)}</span><span class="muted">${esc(o.risk.trend)}</span>`,
+                      spark: state.spark.risk, color: SEV.critical, id: "sp-risk" })}
+          ${kpiCard({ label: t("findings"), value: k.open_findings, icon: "findings", accent: "accent-violet",
+                      meta: `<span class="sev critical">${k.critical} crit</span><span class="sev high">${k.high} major</span><span class="sev low">${k.medium + k.low} minor</span>`,
+                      spark: state.spark.findings, color: "#8b6ff0", id: "sp-findings" })}
+          ${kpiCard({ label: t("events"), value: k.events, icon: "telemetry", accent: "accent-blue",
+                      meta: `<span class="muted">${k.ingested_mb} MB · ${k.sweeps} sweeps</span>`,
+                      spark: state.spark.events, color: "#06b6d4", id: "sp-events" })}
+          ${kpiCard({ label: t("posture"), value: k.posture, suffix: `/100 · ${esc(k.grade)}`, icon: "shield", accent: "accent-ok",
+                      meta: `<span class="muted">${k.engines_ok}/${k.engines_total} ${t("u_engines").toLowerCase()}</span>`,
+                      spark: (o.metrics || []).map((m) => m.health), color: "#10b981", id: "sp-posture" })}
+        </div>
+
+        <div class="grid g-65-35">
           <section class="card">
-            <div class="card-h"><h3>${t("signals")}</h3><span class="sub">${esc(o.last_sweep ? "updated " + ago(o.last_sweep) : "")}</span>
-              <div class="spacer"></div>
-              <div class="chart-legend" id="sig-legend"></div></div>
+            <div class="card-h"><h3>${t("u_telemetry")}</h3><div class="seg" id="range-seg">
+                ${["hour", "day", "week"].map((r) => `<button data-range="${r}" class="${ui.range === r ? "on" : ""}">${t("u_r_" + r)}</button>`).join("")}
+              </div><div class="spacer"></div><div class="chart-legend" id="sig-legend"></div></div>
             <div class="card-b"><div id="chart-signals"></div></div>
           </section>
           <section class="card">
-            <div class="card-h"><h3>${t("severity_split")}</h3><div class="spacer"></div><span class="sub">${k.open_findings} open</span></div>
+            <div class="card-h"><h3>${t("severity_split")}</h3><div class="spacer"></div><span class="sub">${k.open_findings} ${t("kpi_open")}</span></div>
             <div class="card-b">
               <div class="donut-wrap">
                 <div id="donut-sev" style="position:relative"></div>
@@ -349,31 +476,44 @@
           </section>
         </div>
 
-        <div class="grid g-2-1-1">
+        <div class="grid g-25-50-25">
           <section class="card">
-            <div class="card-h"><h3>${t("activity")}</h3><div class="spacer"></div><span class="sub">${(o.metrics || []).length} samples</span></div>
-            <div class="card-b"><div id="chart-activity"></div></div>
+            <div class="card-h"><h3>${t("u_readiness")}</h3><div class="spacer"></div><span class="sub">${ENGINES.length} ${t("u_families")}</span></div>
+            <div class="card-b">
+              <div class="ring-wrap"><div id="rings-eng"></div><div class="legend-list" id="legend-rings"></div></div>
+              <div class="filter-chips" id="sev-chips">
+                ${["critical", "high", "low", "quarantined"].map((s) => `<button class="chip ${ui.sevFilter.has(s) ? "on" : ""}" data-sev="${s}">${t("u_f_" + s)}<b>${sevCount(o, s)}</b></button>`).join("")}
+              </div>
+            </div>
+          </section>
+          <section class="card map-card">
+            <div class="card-h"><h3>${t("u_geo")}</h3><div class="spacer"></div>
+              <span class="sub" id="geo-sub">${t("u_loading")}</span>
+              <button class="btn sm ghost" id="geo-refresh">${icon("refresh", 12)}${t("u_lookup")}</button></div>
+            <div class="card-b"><div id="geo-map" class="geo-map"></div><div id="geo-note" class="map-note"></div></div>
           </section>
           <section class="card">
-            <div class="card-h"><h3>${t("engine_split")}</h3><div class="spacer"></div><span class="sub">${Object.values(o.by_engine || {}).reduce((a, b) => a + b, 0)} hits</span></div>
-            <div class="card-b"><div class="donut-wrap"><div id="donut-engine" style="position:relative"></div><div class="legend-list" id="legend-engine"></div></div></div>
-          </section>
-          <section class="card">
-            <div class="card-h"><h3>${t("host_health")}</h3><div class="spacer"></div><span class="state ${k.engines_ok === k.engines_total ? "ok" : "degraded"}">${k.engines_ok}/${k.engines_total}</span></div>
-            <div class="card-b"><div id="host-bars" class="bars"></div></div>
+            <div class="card-h"><h3>${t("u_origins")}</h3><div class="spacer"></div><span class="sub" id="origins-sub"></span></div>
+            <div class="card-b"><div id="origins" class="bars"></div><div id="origins-note" class="map-note"></div></div>
           </section>
         </div>
 
-        <div class="grid g-2-1">
-          <section class="card">
-            <div class="card-h"><h3>${t("sensor_matrix")}</h3><div class="spacer"></div><span class="sub">${k.engines_total} engines · click any tile</span></div>
-            <div class="card-b"><div class="eng-grid" id="eng-tiles"></div></div>
-          </section>
-          <section class="card">
-            <div class="card-h"><h3>${t("recent")}</h3><div class="spacer"></div><button class="btn sm ghost" id="go-findings">View all ${icon("chevron", 12)}</button></div>
-            <div class="card-b tight"><div class="feed" id="feed"></div></div>
-          </section>
-        </div>
+        <section class="card">
+          <div class="card-h"><h3>${t("u_live_grid")}</h3>
+            <input class="mini-input" id="grid-q" placeholder="${t("search")}" />
+            <div class="spacer"></div>
+            <button class="btn sm ghost" id="grid-export">${icon("download", 12)}${t("u_export")}</button>
+            <button class="btn sm ghost" id="go-findings">${t("all")} ${icon("chevron", 12)}</button></div>
+          <div class="card-b tight">
+            <div class="tbl-wrap"><table class="tbl grid-detect">
+              <thead><tr>
+                <th>${t("severity")}</th><th>${t("rule")}</th><th>${t("engine")}</th><th>${t("u_target")}</th>
+                <th>${t("technique")}</th><th>${t("time")} (UTC)</th><th>${t("u_action")}</th>
+              </tr></thead>
+              <tbody id="detect-body"></tbody>
+            </table></div>
+          </div>
+        </section>
 
         <div class="grid g-2-1">
           <section class="card">
@@ -381,95 +521,329 @@
             <div class="card-b"><div id="tech-bars" class="bars"></div></div>
           </section>
           <section class="card">
-            <div class="card-h"><h3>${t("topology")}</h3><div class="spacer"></div><span class="sub">hosts → engines</span></div>
-            <div class="card-b"><div id="topology"></div></div>
+            <div class="card-h"><h3>${t("sensor_matrix")}</h3><div class="spacer"></div><span class="sub">${k.engines_total} engines</span></div>
+            <div class="card-b"><div class="eng-grid" id="eng-tiles"></div></div>
           </section>
         </div>
       </div>`;
 
-    // charts
-    const metrics = (o.metrics || []).slice(-60);
-    const labels = metrics.map((m) => time(m.ts));
-    const legend = $("#sig-legend");
+    // --- stacked telemetry (real timestamps from the finding store)
+    const win = WINDOWS[ui.range] || WINDOWS.day;
+    const { buckets, anchored, anchorLabel } = bucketFindings(o, win);
     const series = [
-      { key: "findings", color: "#a06bff", values: metrics.map((m) => m.findings) },
-      { key: "critical+high", color: "#ff5c7c", values: metrics.map((m) => m.critical + m.high) },
-      { key: "events", color: "#2ee6ff", values: metrics.map((m) => m.events / 120) },
+      { key: t("u_s_blocked"), color: "#ef4444", values: buckets.map((b) => b.critical + b.high) },
+      { key: t("u_s_scanned"), color: "#3b82f6", values: buckets.map((b) => b.medium + b.low + b.info) },
+      { key: t("u_s_volume"), color: "#06b6d4", values: buckets.map((b) => Math.round(b.events / 40)) },
     ];
-    if (legend) legend.innerHTML = series.map((s) => `<span class="item"><span class="swatch" style="background:${s.color}"></span>${s.key}${s.key === "events" ? " (÷120)" : ""}</span>`).join("");
-    areaChart($("#chart-signals"), { series, labels, height: 186 });
+    $("#sig-legend").innerHTML = series.map((s) => `<span class="item"><span class="swatch" style="background:${s.color}"></span>${esc(s.key)}${s.key === t("u_s_volume") ? " (÷40)" : ""}</span>`).join("")
+      + (anchored ? `<span class="item anchored" title="${esc(t("u_anchored_hint"))}">${icon("clock", 11)}${esc(anchorLabel)} UTC</span>` : "");
+    stackedBars($("#chart-signals"), { labels: buckets.map((b) => b.label), series, height: 196 });
+    $$("#range-seg button").forEach((b) => { b.onclick = () => { ui.range = b.dataset.range; renderOverview(); }; });
 
+    // --- severity donut
     donutChart($("#donut-sev"), {
-      segments: ["critical", "high", "medium", "low", "info"].filter((s) => (o.by_severity||{})[s] > 0)
+      segments: ["critical", "high", "medium", "low", "info"].filter((s) => (o.by_severity || {})[s] > 0)
         .map((s) => ({ label: s, value: o.by_severity[s] || 0, color: SEV[s] })),
-      centerValue: String(k.open_findings), centerLabel: "open findings", size: 142,
+      centerValue: String(k.open_findings), centerLabel: t("findings"), size: 146, thickness: 15,
     });
     $("#legend-sev").innerHTML = ["critical", "high", "medium", "low", "info"].map((s) => {
       const v = (o.by_severity || {})[s] || 0;
-      return `<div class="row"><span class="swatch" style="background:${SEV[s]}"></span><span class="n">${s}</span><span class="v">${num(v)}</span></div>`;
+      const pct = k.open_findings ? Math.round((v / k.open_findings) * 100) : 0;
+      return `<div class="row"><span class="swatch" style="background:${SEV[s]}"></span><span class="n">${t("u_f_" + (s === "high" ? "high" : s)) || s}</span><span class="v">${num(v)}<small>${pct}%</small></span></div>`;
     }).join("");
 
-    areaChart($("#chart-activity"), {
-      series: [
-        { key: "risk", color: "#ff5c7c", values: metrics.map((m) => m.risk) },
-        { key: "health", color: "#34d399", values: metrics.map((m) => m.health) },
-      ],
-      labels, height: 168, maxY: 100,
+    // --- engine readiness rings (state per engine family)
+    drawEngineRings(o);
+    $$("#sev-chips .chip").forEach((c) => {
+      c.onclick = () => {
+        const s = c.dataset.sev;
+        if (ui.sevFilter.has(s)) ui.sevFilter.delete(s); else ui.sevFilter.add(s);
+        renderOverview();
+      };
     });
 
-    const engEntries = Object.entries(o.by_engine || {}).sort((a, b) => b[1] - a[1]);
-    donutChart($("#donut-engine"), {
-      segments: engEntries.map(([id, v]) => ({ label: id, value: v, color: ENG[id] || "#8b93b5" })),
-      centerValue: String(engEntries.reduce((a, [, v]) => a + v, 0)), centerLabel: "detections", size: 132, thickness: 12,
+    drawTopTechniques($("#tech-bars"), o);
+    drawEngineTiles($("#eng-tiles"), o);
+    drawDetections();
+
+    $("#grid-q").oninput = debounce(() => drawDetections($("#grid-q").value.trim().toLowerCase()), 120);
+    $("#go-findings").onclick = () => navigate("findings");
+    $("#go-coverage").onclick = () => navigate("coverage");
+    $("#grid-export").onclick = () => exportEvidence();
+    $("#export-zip").onclick = () => exportEvidence();
+    $("#health-pill").onclick = () => navigate("engines");
+    $("#risk-pill-big").onclick = () => openRisk();
+    $("#geo-refresh").onclick = () => loadGeo(true);
+    loadGeo(false);
+  }
+
+  function sevOfLevel(level) {
+    return level === "baseline" ? "low" : level === "guarded" ? "medium" : level === "elevated" ? "high" : "critical";
+  }
+  function sevCount(o, which) {
+    if (which === "critical") return (o.by_severity || {}).critical || 0;
+    if (which === "high") return (o.by_severity || {}).high || 0;
+    if (which === "low") return ((o.by_severity || {}).medium || 0) + ((o.by_severity || {}).low || 0) + ((o.by_severity || {}).info || 0);
+    return 0; // quarantined: no finding has been quarantined yet on this host
+  }
+
+  function ruleInventory() {
+    const c = state.catalog;
+    const q = (el) => { const n = $(el); return n ? n.textContent : ""; };
+    const sigma = state.ruleCounts ? state.ruleCounts.sigma : 0;
+    const yara = state.ruleCounts ? state.ruleCounts.yara : 0;
+    return { sigma, yara };
+  }
+
+  /* Bucket findings by their real timestamps.
+   *
+   * The window normally ends "now". When every detection in the store is older
+   * than the window (a replayed capture, a forensic import, a laptop that was
+   * offline for a week) an "now" window would be empty and look like "nothing
+   * happened", which would be a lie in the other direction. In that case the
+   * window is anchored to the newest detection and the header says so.
+   */
+  function bucketFindings(o, win) {
+    const rows = (state.findings && state.findings.length ? state.findings : (o.recent || []))
+      .map((f) => ({ f, ts: Date.parse(f.ts || f.timestamp || "") || 0 }))
+      .filter((r) => r.ts);
+    const newest = rows.reduce((a, r) => Math.max(a, r.ts), 0);
+    const span = win.buckets * win.minutes * 60000;
+    const now = Date.now();
+    const anchored = newest && now - newest > span * 1.5;
+    const end = anchored ? newest + win.minutes * 60000 : now;
+    const out = Array.from({ length: win.buckets }, (_, i) => {
+      const t0 = new Date(end - span + i * win.minutes * 60000);
+      const label = win.minutes >= 1440 ? t0.toLocaleDateString(undefined, { weekday: "short" })
+        : t0.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+      return { label, critical: 0, high: 0, medium: 0, low: 0, info: 0, events: 0, t0 };
     });
-    $("#legend-engine").innerHTML = (engEntries.length ? engEntries : [["—", 0]]).slice(0, 6).map(([id, v]) =>
-      `<div class="row"><span class="swatch" style="background:${ENG[id] || "#8b93b5"}"></span><span class="n">${esc(id)}</span><span class="v">${num(v)}</span></div>`).join("");
+    rows.forEach(({ f, ts }) => {
+      if (ts < end - span || ts > end) return;
+      const idx = Math.min(win.buckets - 1, Math.floor((ts - (end - span)) / (win.minutes * 60000)));
+      const slot = out[Math.max(0, idx)];
+      const key = ["critical", "high", "medium", "low", "info"].includes(f.severity) ? f.severity : "info";
+      slot[key] += 1;
+    });
+    const perBucket = win.buckets || 1;
+    out.forEach((b) => { b.events = Math.round((o.kpis.events || 0) / perBucket); });
+    return { buckets: out, anchored, anchorLabel: anchored ? new Date(newest).toISOString().replace("T", " ").slice(0, 16) : "" };
+  }
 
-    const host = o.host || {};
-    const memUsed = (host.memory || {}).used_percent || 0;
-    const diskFree = (host.disk || {}).free_percent || 0;
-    const cpu = host.cpu_percent || 0;
-    $("#host-bars").innerHTML = [
-      { label: "CPU load", value: cpu, unit: "%" },
-      { label: "Memory used", value: memUsed, unit: "%" },
-      { label: "Disk headroom", value: diskFree, unit: "%", invert: true },
-      { label: "Engines OK", value: k.engines_total ? (k.engines_ok / k.engines_total) * 100 : 0, unit: "%" },
-    ].map((b) => `
-      <div class="row"><div style="grid-column:1/-1">
-        <div class="label"><span>${esc(b.label)}</span><span class="v">${b.value.toFixed(1)}${b.unit}</span></div>
-        <div class="track"><div class="fill" style="width:${clamp(b.value, 2, 100)}%;background:${b.invert ? "linear-gradient(90deg,#34d399,#ffd166)" : "linear-gradient(90deg,#2ee6ff,#7b61ff)"}"></div></div>
-      </div></div>`).join("");
+  function drawEngineRings(o) {
+    const fams = ENGINES.map((e) => {
+      const r = (state.engines || []).find((x) => x.engine_id === e.id) || { state: "pending" };
+      const states = [{ label: `${e.name} · ${t("u_pending")}`, value: 1, color: "#475569" }];
+      if (r.state === "ok") states[0] = { label: `${e.name} · ${t("installed")}`, value: 1, color: "#10b981" };
+      else if (r.state === "degraded") states[0] = { label: `${e.name} · ${t("degraded")}`, value: 1, color: "#f59e0b" };
+      else if (r.state === "not_installed") states[0] = { label: `${e.name} · ${t("missing")}`, value: 1, color: "#475569" };
+      else if (r.state === "error") states[0] = { label: `${e.name} · ${t("error")}`, value: 1, color: "#ef4444" };
+      return { label: e.name, segments: states };
+    });
+    rings($("#rings-eng"), { rings: fams, size: 168, thickness: 6, gap: 3 });
+    $("#legend-rings").innerHTML = ENGINES.map((e) => {
+      const r = (state.engines || []).find((x) => x.engine_id === e.id) || { state: "pending" };
+      const color = r.state === "ok" ? "#10b981" : r.state === "degraded" ? "#f59e0b" : r.state === "error" ? "#ef4444" : "#475569";
+      return `<div class="row"><span class="swatch" style="background:${color}"></span><span class="n">${esc(e.name)}</span><span class="v">${esc((r.state || "pending").replace("_", " "))}</span></div>`;
+    }).join("");
+  }
 
-    $("#eng-tiles").innerHTML = ENGINES.map((e) => {
-      const r = state.engines.find((x) => x.engine_id === e.id) || { state: "pending", detail: "not executed yet", version: "", findings_out: 0, records_in: 0, duration_ms: 0 };
+  function drawTopTechniques(host, o) {
+    const items = (o.top_techniques || []).slice(0, 7);
+    if (!items.length) { host.innerHTML = `<div class="empty">${t("no_data")}</div>`; return; }
+    const max = Math.max(...items.map((i) => i.count), 1);
+    host.innerHTML = items.map((i) => `
+      <div class="bar-row"><span class="k mono">${esc(i.technique)}</span>
+        <span class="track"><span class="fill" style="width:${(i.count / max) * 100}%;background:linear-gradient(90deg,#3b82f6,#8b6ff0)"></span></span>
+        <span class="v mono">${num(i.count)}</span></div>`).join("");
+  }
+
+  function drawEngineTiles(host, o) {
+    host.innerHTML = ENGINES.map((e) => {
+      const r = (state.engines || []).find((x) => x.engine_id === e.id) || { state: "pending", findings_out: 0 };
       return `<button class="eng-tile" data-state="${r.state}" data-eng="${e.id}">
-        <div class="head">${icon(e.icon, 14)}<b>${esc(e.name)}</b><span class="spacer"></span><span class="state ${r.state}">${r.state.replace("_", " ")}</span></div>
-        <div class="v">${esc(r.version || e.vendor)}</div>
-        <div class="stats"><span>${icon("telemetry", 11)}${compact(r.records_in)}</span><span>${icon("findings", 11)}${compact(r.findings_out)}</span><span>${icon("clock", 11)}${r.duration_ms}ms</span></div>
-        <div class="note">${esc((r.detail || "").slice(0, 130))}</div>
+        <div class="head">${icon(e.icon, 13)}<b>${esc(e.name)}</b><span class="spacer"></span><span class="state ${r.state}">${esc((r.state || "").replace("_", " "))}</span></div>
+        <div class="stats"><span>${compact(r.records_in || 0)} rec</span><span>${compact(r.findings_out || 0)} find</span></div>
       </button>`;
     }).join("");
     $$("#eng-tiles .eng-tile").forEach((el) => { el.onclick = () => navigate(`engine/${el.dataset.eng}`); });
+  }
 
-    renderFeed($("#feed"), state.findings.slice(0, 9));
-    const tech = (o.top_techniques || []).slice(0, 7);
-    const maxTech = Math.max(1, ...tech.map((x) => x.count));
-    $("#tech-bars").innerHTML = tech.length ? tech.map((x) => `
-      <div class="row"><div style="grid-column:1/-1">
-        <div class="label"><span class="mono">${esc(x.technique)}</span><span class="v">${x.count}</span></div>
-        <div class="track"><div class="fill" style="width:${clamp((x.count / maxTech) * 100, 3, 100)}%"></div></div>
-      </div></div>`).join("") : `<div class="empty">${t("no_data")}</div>`;
+  // ---------------------------------------------------------- live grid
+  function visibleFindings() {
+    let rows = state.findings.slice();
+    if (ui.sevFilter.size) {
+      const want = new Set();
+      ui.sevFilter.forEach((s) => {
+        if (s === "critical") want.add("critical");
+        else if (s === "high") want.add("high");
+        else if (s === "low") { want.add("medium"); want.add("low"); want.add("info"); }
+      });
+      if (want.size) rows = rows.filter((f) => want.has(f.severity));
+    }
+    return rows;
+  }
 
-    drawTopology($("#topology"), o);
+  function drawDetections(q) {
+    const body = $("#detect-body");
+    if (!body) return;
+    let rows = visibleFindings();
+    if (q) {
+      rows = rows.filter((f) => (`${f.title} ${f.rule_name} ${f.subject} ${f.engine} ${(f.technique_ids || []).join(" ")}`).toLowerCase().includes(q));
+    }
+    rows.sort((a, b) => (Date.parse(b.ts || "") || 0) - (Date.parse(a.ts || "") || 0));
+    const top = rows.slice(0, 40);
+    if (!top.length) { body.innerHTML = `<tr><td colspan="7"><div class="empty">${t("no_data")}</div></td></tr>`; return; }
+    body.innerHTML = top.map((f) => {
+      const tech = (f.technique_ids || [])[0] || "—";
+      const target = String(f.subject || "—");
+      const isIp = /^(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?$/.test(target.trim());
+      return `<tr data-id="${f.id}">
+        <td><span class="sev ${f.severity}">${severityLabel(f.severity)}</span></td>
+        <td class="wrap"><b>${esc(f.title)}</b><div class="sub mono">${esc(String(f.rule_name || "").slice(0, 78))}</div></td>
+        <td><span class="eng-badge" style="--c:${ENG[f.engine] || "#8b6ff0"}">${esc(f.engine)}</span></td>
+        <td class="mono wrap">${esc(target.slice(0, 120))}</td>
+        <td class="mono">${esc(tech)}</td>
+        <td class="mono nowrap">${esc((f.ts || "").replace("T", " ").slice(0, 19))}</td>
+        <td class="nowrap actions">
+          <button class="act" data-act="open" title="${t("u_ask")}">${icon("search", 12)}</button>
+          ${isIp ? `<button class="act danger" data-act="block" title="${t("u_block")}">${icon("lock", 12)}</button>` : ""}
+          <button class="act" data-act="ack" title="${t("ack")}">${icon("check", 12)}</button>
+        </td>
+      </tr>`;
+    }).join("");
+    $$("#detect-body tr[data-id]").forEach((tr) => {
+      tr.querySelectorAll(".act").forEach((btn) => {
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          const f = state.findings.find((x) => x.id === tr.dataset.id);
+          const act = btn.dataset.act;
+          if (act === "block") blockAddress(f);
+          else if (act === "ack") ackFinding(f);
+          else openFinding(tr.dataset.id);
+        };
+      });
+      tr.onclick = () => openFinding(tr.dataset.id);
+    });
+  }
 
-    // sparklines
-    sparkline($("#sp-risk"), state.spark.risk.length ? state.spark.risk : [0, 0], "#ff5c7c");
-    sparkline($("#sp-findings"), state.spark.findings.length ? state.spark.findings : [0, 0], "#a06bff");
-    sparkline($("#sp-events"), state.spark.events.length ? state.spark.events : [0, 0], "#2ee6ff");
-    sparkline($("#sp-posture"), (o.metrics || []).length ? o.metrics.map((m) => m.health) : [0, 0], "#34d399");
+  function severityLabel(s) {
+    return s === "high" ? "major" : s === "medium" ? "minor" : s === "low" ? "minor" : s;
+  }
 
-    $("#go-findings").onclick = () => navigate("findings");
-    $("#go-coverage").onclick = () => navigate("coverage");
+  async function ackFinding(f) {
+    if (!f) return;
+    try {
+      await api(`/api/findings/${f.id}/status`, { method: "POST", body: { status: "acknowledged" } });
+      f.status = "acknowledged";
+      toast(t("u_acked"), "ok");
+      drawDetections($("#grid-q") ? $("#grid-q").value.trim().toLowerCase() : "");
+    } catch (e) { toast(String(e.message || e), "bad"); }
+  }
+
+  /* "Block IP" is a real Windows Firewall rule - the console cannot create one
+     from a browser, so it shows the exact elevated command and copies it. It
+     never pretends the address was blocked. */
+  async function blockAddress(f) {
+    if (!f) return;
+    const ip = String(f.subject || "").split(":")[0].trim();
+    const cmd = `netsh advfirewall firewall add rule name="BECETTI block ${ip}" dir=out action=block remoteip=${ip}`;
+    try { await navigator.clipboard.writeText(cmd); } catch (e) { /* clipboard may be blocked */ }
+    openDrawer(t("u_block_title"), `
+      <p>${t("u_block_body")}</p>
+      <pre class="code">${esc(cmd)}</pre>
+      <p class="muted">${t("u_block_note")}</p>`);
+  }
+
+  async function openRisk() {
+    const o = state.overview; if (!o) return;
+    const drivers = (o.risk.drivers || []).map((d) => `<li><span class="sev ${d.severity}">${severityLabel(d.severity)}</span> <b>${esc(d.title)}</b> <span class="muted mono">${esc(d.engine || "")} · ${d.risk}/100</span></li>`).join("");
+    openDrawer(t("risk"), `<div class="risk-head"><b>${o.kpis.risk}</b><span>/100 · ${esc(o.kpis.risk_level)} · ${esc(o.risk.trend)}</span></div><ul class="plain">${drivers || `<li>${t("no_data")}</li>`}</ul>`);
+  }
+
+  // ------------------------------------------------------------- geo map
+  async function loadGeo(refresh) {
+    if (!$("#geo-map")) return;
+    try {
+      const d = await api(`/api/geo${refresh ? "?refresh=1" : ""}`);
+      ui.geo = d; ui.geoError = null;
+      // the user may have navigated away while the lookup ran
+      if ($("#geo-map")) drawGeoMap($("#geo-map"), d);
+    } catch (e) {
+      ui.geoError = String(e.message || e);
+      const sub = $("#geo-sub"), host = $("#geo-map");
+      if (sub) sub.textContent = t("u_geo_unavailable");
+      if (host) host.innerHTML = `<div class="empty">${esc(ui.geoError)}</div>`;
+    }
+  }
+
+  function drawGeoMap(host, d) {
+    const w = Math.max(320, host.clientWidth || 520);
+    const h = Math.max(180, Math.round(w * 0.46));
+    const project = (lon, lat) => [((lon + 180) / 360) * w, ((90 - lat) / 180) * h];
+    const land = (window.BSO_WORLD && window.BSO_WORLD.ready()) ? window.BSO_WORLD.draw(host, project) : "";
+    const pts = (d.points || []).filter((p) => p.located);
+    const home = (d.points || []).find((p) => p.kind === "private" || p.kind === "loopback");
+    const homeXY = home ? project(home.lon != null ? home.lon : -20, home.lat != null ? home.lat : 25) : null;
+    const maxCount = Math.max(1, ...(d.countries || []).map((c) => c.count));
+    host.innerHTML = `<svg viewBox="0 0 ${w} ${h}" class="world" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="landGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1b2740"/><stop offset="100%" stop-color="#111a2c"/>
+        </linearGradient>
+        <radialGradient id="nodep"><stop offset="0%" stop-color="#ef4444" stop-opacity=".55"/><stop offset="100%" stop-color="#ef4444" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect x="0" y="0" width="${w}" height="${h}" fill="none"/>
+      ${land ? `<path d="${land}" fill="url(#landGrad)" stroke="#26354f" stroke-width="0.6"/>` : ""}
+      ${pts.map((p) => {
+        const [x, y] = project(p.lon, p.lat);
+        const r = 3 + 5 * ((d.countries.find((c) => c.country_code === p.country_code) || {}).count || 1) / maxCount;
+        const color = (p.engines || []).some((e) => ["yara", "sigma", "defender", "eventlog", "sysmon"].includes(e)) ? "#ef4444" : "#3b82f6";
+        return `<g class="node"><circle cx="${x}" cy="${y}" r="${r * 2.6}" fill="url(#nodep)"/>
+          <circle cx="${x}" cy="${y}" r="${r}" fill="${color}" stroke="#0b1120" stroke-width="1"/>
+          <title>${esc(`${p.ip} · ${p.city || p.region || ""} ${p.country || ""} · ${p.org || ""}`)}</title></g>`;
+      }).join("")}
+      ${homeXY ? `<circle cx="${homeXY[0]}" cy="${homeXY[1]}" r="4" fill="none" stroke="#06b6d4" stroke-width="1.4"/>` : ""}
+    </svg>`;
+    const kinds = d.kinds || {};
+    const parts = Object.entries(kinds).map(([k, v]) => `${v} ${k.replace("_", " ")}`);
+    if ($("#geo-sub")) $("#geo-sub").textContent = `${d.located}/${d.total_addresses} ${t("u_located")}`;
+    if ($("#geo-note")) $("#geo-note").innerHTML = d.located
+      ? `<span class="muted">${t("u_geo_note_located")} · ${parts.join(" · ")}</span>`
+      : `<span class="warn"><b>${t("u_geo_none")}</b> ${t("u_geo_none_body")}</span>
+         <div class="muted mono small">${(d.unresolved || []).slice(0, 4).map((u) => `${u.ip} (${u.reason})`).join(" · ")}</div>`;
+    drawOrigins(d);
+  }
+
+  function drawOrigins(d) {
+    const host = $("#origins"); if (!host) return;
+    const list = (d.countries || []).slice(0, 8);
+    if ($("#origins-sub")) $("#origins-sub").textContent = `${d.located} ${t("u_located")}`;
+    if (!list.length) {
+      host.innerHTML = `<div class="empty">${t("u_origins_empty")}</div>`;
+      if ($("#origins-note")) $("#origins-note").innerHTML = `<span class="muted">${t("u_origins_note")}</span>`;
+      return;
+    }
+    const max = Math.max(...list.map((c) => c.count), 1);
+    host.innerHTML = list.map((c) => `
+      <div class="bar-row"><span class="k mono">${esc(c.country_code)}</span>
+        <span class="track"><span class="fill" style="width:${(c.count / max) * 100}%;background:linear-gradient(90deg,#3b82f6,#ef4444)"></span></span>
+        <span class="v mono">${c.count}</span></div>`).join("");
+    if ($("#origins-note")) $("#origins-note").textContent = list.map((c) => `${c.country} (${c.country_code})`).join(" · ");
+  }
+
+  async function exportEvidence() {
+    try {
+      const res = await fetch("/api/report?format=zip");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `becetti-evidence-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast(t("u_exported"), "ok");
+    } catch (e) { toast(String(e.message || e), "bad"); }
   }
 
   function kpiCard({ label, value, suffix = "", icon: ic, accent = "", meta = "", spark = [], color = "#2ee6ff", id = "" }) {
@@ -789,6 +1163,16 @@
   }
 
   // ----------------------------------------------------------- finding drawer
+  /* Generic drawer for anything that is not a finding (risk drivers, the
+     firewall command). Same container, so Escape and the overlay close it. */
+  function openDrawer(title, html) {
+    const overlay = $("#overlay"), drawer = $("#drawer");
+    overlay.classList.add("open");
+    drawer.classList.add("open");
+    $("#drawer-title").textContent = title;
+    $("#drawer-body").innerHTML = html;
+  }
+
   async function openFinding(id) {
     const overlay = $("#overlay"), drawer = $("#drawer");
     overlay.classList.add("open");
@@ -1465,6 +1849,9 @@
       state.spark.events.push(ov.kpis.events);
       ["risk", "findings", "events"].forEach((k) => { if (state.spark[k].length > 60) state.spark[k].shift(); });
       $("#risk-pill").textContent = `RISK ${ov.kpis.risk}/100`;
+      if ($("#rail-version")) $("#rail-version").textContent = state.version || "1.3.0";
+      const ep = $("#eng-pill");
+      if (ep) ep.textContent = `${ov.kpis.engines_ok}/${ov.kpis.engines_total} ${t("u_engines_short")}`;
       $("#rail-sensors").textContent = `${ov.kpis.engines_ok}/${ov.kpis.engines_total}`;
       $("#rail-sweeps").textContent = ov.kpis.sweeps;
       const up = (Date.now() - new Date(ov.started_at).getTime()) / 1000;
@@ -1477,6 +1864,10 @@
     }
     const fd = await api("/api/findings?limit=400").catch(() => null);
     if (fd) state.findings = fd.items;
+    if (!state.ruleCounts.sigma) {
+      const rd = await api("/api/rules").catch(() => null);
+      if (rd) state.ruleCounts = { sigma: (rd.sigma || {}).count || 0, yara: (rd.yara || {}).count || 0 };
+    }
     updateBadges();
   }
 
@@ -1510,6 +1901,12 @@
       btn.disabled = false;
       btn.innerHTML = `${icon("refresh", 14)}<span>${t("sweep")}</span>`;
     };
+    if ($("#btn-qsearch")) {
+      $("#btn-qsearch").onclick = () => {
+        $("#cmdk").classList.add("open");
+        $("#cmdk-input").focus();
+      };
+    }
     $("#overlay").onclick = closeDrawer;
     $("#drawer-close").onclick = closeDrawer;
     window.addEventListener("keydown", (ev) => {
@@ -1589,6 +1986,7 @@
     applyLang();
     shell();
     bindChrome();
+    try { await api("/api/health").then((h) => { state.version = h.version; }).catch(() => {}); } catch (e) { /* offline */ }
     try { await refreshCore(); } catch (e) { /* first paint may race boot */ }
     renderNav();
     render();
