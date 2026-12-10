@@ -41,8 +41,8 @@ the 150-engine contract and the authored specification of items 36-75.
 ## 📦 Installation (Windows 10 / 11 x64)
 
 ### Option 1: Official Signed MSIX Package (Recommended)
-1. Visit **[Official Website](https://becetti-ai-backend.vercel.app)** or **[GitHub Releases](https://github.com/Ahmedbecett/BECETTI-SECURITY/releases)** — the website's download button always resolves to the numerically newest signed MSIX (it does not rely on GitHub's `latest` alias, which is not used for CI builds).
-2. Download the latest `BECETTI-SECURITY_*_x64.msix` package (and `BecettiTestCert.cer` for sideloading test builds — see `INSTALL.txt` inside the release).
+1. Open the **[1.3.0.0 release](https://github.com/Ahmedbecett/BECETTI-SECURITY/releases/tag/v1.3.0.0)** (stable tag), the **[official website](https://becetti-ai-backend.vercel.app)**, or **[all releases](https://github.com/Ahmedbecett/BECETTI-SECURITY/releases)**. CI builds are published under per-commit tags (`msix-test-<commit>`); the `v1.3.0.0` release is the reviewed one for this version.
+2. Download `BECETTI-SECURITY_1.3.0.3001_x64.msix` and `BecettiTestCert.cer` (needed for this sideload test build — the step-by-step install and the 0x800B010A fix are in that release's `INSTALL.txt`; the certificate's SHA-256 must be `40FC9076...3CA53D`).
 3. Launch **BECETTI SECURITY** and complete the 3-step First-Run Setup Wizard.
 
 ### Option 2: Winget Manifest Ready
