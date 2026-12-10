@@ -1300,4 +1300,10 @@ BECETTI SECURITY never simulates or fabricates detections.</value>
   <data name="NavSocAnalytics.Content" xml:space="preserve">
     <value>SOC Analytics</value>
   </data>
+  <data name="NavAntiInfostealer.Content" xml:space="preserve">
+    <value>Anti-Infostealer</value>
+  </data>
+  <data name="NavThreatIntelLookup.Content" xml:space="preserve">
+    <value>Búsqueda VT / MalwareBazaar</value>
+  </data>
 </root>

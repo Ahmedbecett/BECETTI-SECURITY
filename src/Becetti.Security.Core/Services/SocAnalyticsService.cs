@@ -26,6 +26,7 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
     private readonly IEventLogService _events;
     private readonly IYaraEngineService _yara;
     private readonly ISettingsService _settings;
+    private readonly IAntiInfostealerService _antiInfostealer;
 
     private int _amsiScans;
     private int _amsiBlocked;
@@ -52,7 +53,8 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
         IPersistenceHunterService persistence,
         IEventLogService events,
         IYaraEngineService yara,
-        ISettingsService settings)
+        ISettingsService settings,
+        IAntiInfostealerService antiInfostealer)
     {
         _watch = watch;
         _feeds = feeds;
@@ -62,6 +64,7 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
         _events = events;
         _yara = yara;
         _settings = settings;
+        _antiInfostealer = antiInfostealer;
     }
 
     public void RecordAmsiScan(AmsiScanResult result, double latencyMs)
@@ -258,6 +261,19 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
                 yaraVersion = engine.Value.Version ?? string.Empty;
                 yaraRules = engine.Value.ActiveRuleCount > 0 ? engine.Value.ActiveRuleCount : engine.Value.TotalRuleFiles;
             }
+        }
+        catch { }
+
+        // Anti-infostealer
+        bool antiInfostealerActive = false;
+        int antiInfostealerAlerts = 0;
+        int antiInfostealerTargets = 0;
+        try
+        {
+            var snap = _antiInfostealer.GetSnapshot();
+            antiInfostealerActive = snap.GuardEnabled;
+            antiInfostealerAlerts = snap.BlockedOrAlertedCount;
+            antiInfostealerTargets = snap.ExistingTargetCount;
         }
         catch { }
 

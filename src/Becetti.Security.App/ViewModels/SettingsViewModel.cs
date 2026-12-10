@@ -18,6 +18,7 @@ public sealed class SettingsViewModel : ViewModelBase
     private bool _enableSounds = true;
     private string _connectionText = string.Empty;
     private string _aiApiBaseUrl = string.Empty;
+    private string _virusTotalApiKey = string.Empty;
     private bool _aiShareDeviceState;
     private bool _aiSaveHistory;
     private string _supportEmail = string.Empty;
@@ -81,6 +82,7 @@ public sealed class SettingsViewModel : ViewModelBase
     public bool IsTurkish { get => Language == "tr"; set { if (value) Language = "tr"; } }
 
     public string AiApiBaseUrl { get => _aiApiBaseUrl; set => SetProperty(ref _aiApiBaseUrl, value); }
+    public string VirusTotalApiKey { get => _virusTotalApiKey; set => SetProperty(ref _virusTotalApiKey, value); }
     public bool AiShareDeviceState { get => _aiShareDeviceState; set => SetProperty(ref _aiShareDeviceState, value); }
     public bool AiSaveHistory { get => _aiSaveHistory; set => SetProperty(ref _aiSaveHistory, value); }
     public string SupportEmail { get => _supportEmail; set => SetProperty(ref _supportEmail, value); }
@@ -109,6 +111,7 @@ public sealed class SettingsViewModel : ViewModelBase
             EnableAnimations = _settings.Current.EnableAnimations;
             EnableSounds = _settings.Current.EnableSounds;
             AiApiBaseUrl = _settings.Current.AiApiBaseUrl;
+            VirusTotalApiKey = _settings.Current.VirusTotalApiKey;
             AiShareDeviceState = _settings.Current.AiShareDeviceState;
             AiSaveHistory = _settings.Current.AiSaveHistory;
             SupportEmail = _settings.Current.SupportEmail;
@@ -159,6 +162,7 @@ public sealed class SettingsViewModel : ViewModelBase
             _settings.Current.EnableAnimations = EnableAnimations;
             _settings.Current.EnableSounds = EnableSounds;
             _settings.Current.AiApiBaseUrl = AiApiBaseUrl.Trim();
+            _settings.Current.VirusTotalApiKey = VirusTotalApiKey.Trim();
             _settings.Current.AiShareDeviceState = AiShareDeviceState;
             _settings.Current.AiSaveHistory = AiSaveHistory;
             _settings.Current.SupportEmail = SupportEmail.Trim();

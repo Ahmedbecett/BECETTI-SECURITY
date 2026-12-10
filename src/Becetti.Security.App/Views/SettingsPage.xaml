@@ -78,6 +78,10 @@
                                Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,12" TextWrapping="Wrap" />
                     <TextBox x:Uid="SettingsAiApiBaseUrl" helpers:Loc.Uid="SettingsAiApiBaseUrl" Header="BECETTI AI server URL"
                              Text="{x:Bind ViewModel.AiApiBaseUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBox Header="VirusTotal API key (optional, stored locally)"
+                             PlaceholderText="Enter your free VirusTotal v3 API key"
+                             Text="{x:Bind ViewModel.VirusTotalApiKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="Used by Threat Intel Lookup (VT/MalwareBazaar). The key is only sent to VirusTotal when you run a lookup." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource CardStyle}">

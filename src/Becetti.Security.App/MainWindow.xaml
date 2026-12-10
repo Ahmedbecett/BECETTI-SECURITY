@@ -52,6 +52,12 @@
                         <NavigationViewItem x:Uid="NavSocAnalytics" helpers:Loc.Uid="NavSocAnalytics" Content="SOC Analytics" Tag="SocAnalytics">
                             <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D2;" /></NavigationViewItem.Icon>
                         </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavAntiInfostealer" helpers:Loc.Uid="NavAntiInfostealer" Content="Anti-Infostealer" Tag="AntiInfostealer">
+                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE72E;" /></NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavThreatIntelLookup" helpers:Loc.Uid="NavThreatIntelLookup" Content="VT / MalwareBazaar Lookup" Tag="ThreatIntelLookup">
+                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE721;" /></NavigationViewItem.Icon>
+                        </NavigationViewItem>
                         <NavigationViewItem x:Uid="NavScan" helpers:Loc.Uid="NavScan" Content="Smart Scan" Tag="Scan">
                             <NavigationViewItem.Icon><FontIcon Glyph="&#xE721;" /></NavigationViewItem.Icon>
                         </NavigationViewItem>

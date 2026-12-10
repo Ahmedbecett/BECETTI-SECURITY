@@ -76,6 +76,11 @@ public sealed class SocAnalyticsSnapshot
     public int AmsiSuspiciousTotal { get; init; }
     public double AmsiAvgLatencyMs { get; init; }
     public double AmsiObfuscationRatioPercent { get; init; }
+
+    // ===== Anti-Infostealer =====
+    public bool AntiInfostealerGuardActive { get; init; }
+    public int AntiInfostealerAlerts { get; init; }
+    public int AntiInfostealerTargets { get; init; }
 }
 
 public sealed class NameValueMetric

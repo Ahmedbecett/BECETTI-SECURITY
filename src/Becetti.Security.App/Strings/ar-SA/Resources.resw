@@ -1300,4 +1300,10 @@
   <data name="NavSocAnalytics.Content" xml:space="preserve">
     <value>تحليلات SOC</value>
   </data>
+  <data name="NavAntiInfostealer.Content" xml:space="preserve">
+    <value>حماية ضد سرقة البيانات</value>
+  </data>
+  <data name="NavThreatIntelLookup.Content" xml:space="preserve">
+    <value>فحص VirusTotal / MalwareBazaar</value>
+  </data>
 </root>

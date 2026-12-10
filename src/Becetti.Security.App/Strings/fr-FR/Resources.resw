@@ -1299,4 +1299,10 @@ BECETTI SECURITY ne simule jamais de détections.</value>
   <data name="NavSocAnalytics.Content" xml:space="preserve">
     <value>SOC Analytics</value>
   </data>
+  <data name="NavAntiInfostealer.Content" xml:space="preserve">
+    <value>Anti-Infostealer</value>
+  </data>
+  <data name="NavThreatIntelLookup.Content" xml:space="preserve">
+    <value>Recherche VT / MalwareBazaar</value>
+  </data>
 </root>

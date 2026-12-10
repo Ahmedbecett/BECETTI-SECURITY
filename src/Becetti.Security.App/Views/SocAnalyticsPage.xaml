@@ -329,6 +329,19 @@
                 </Border>
             </Grid>
 
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Anti-Infostealer Shield (real guard telemetry)" FontSize="16" FontWeight="SemiBold" />
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <StackPanel><TextBlock Text="Guard status" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AntiInfostealerGuard, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        <StackPanel Grid.Column="1"><TextBlock Text="Sensitive targets (existing)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AntiInfostealerTargets, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                        <StackPanel Grid.Column="2"><TextBlock Text="Blocked / alerts" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" /><TextBlock Text="{x:Bind ViewModel.AntiInfostealerAlerts, Mode=OneWay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+                    </Grid>
+                    <TextBlock Text="Monitors browser password/cookie/wallet paths and detects non-whitelisted process access (Restart Manager lock detection + risky-location process scan)." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
             <TextBlock Text="Notes: This dashboard shows only real telemetry collected by BECETTI services (event log, WMI process watcher, YARA engine, hardening/persistence audits, threat-feed cache, network monitor, AMSI/SIEM session counters). No simulated metrics. For deep actions, use the dedicated module pages (YARA, Threat Intel, Enterprise Lab, Hardening, AI Chat)." 
                        Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,12" />
         </StackPanel>

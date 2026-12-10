@@ -75,6 +75,11 @@ public sealed class SocAnalyticsViewModel : ViewModelBase
     private string _amsiAvgLatencyMs = "0";
     private string _amsiObfuscationRatio = "0";
 
+    // Anti-Infostealer
+    private string _antiInfostealerGuard = "Off";
+    private string _antiInfostealerAlerts = "0";
+    private string _antiInfostealerTargets = "0";
+
     public SocAnalyticsViewModel(ISocAnalyticsService analytics)
     {
         _analytics = analytics;
@@ -150,6 +155,10 @@ public sealed class SocAnalyticsViewModel : ViewModelBase
     public string AmsiSuspiciousTotal { get => _amsiSuspiciousTotal; private set => SetProperty(ref _amsiSuspiciousTotal, value); }
     public string AmsiAvgLatencyMs { get => _amsiAvgLatencyMs; private set => SetProperty(ref _amsiAvgLatencyMs, value); }
     public string AmsiObfuscationRatio { get => _amsiObfuscationRatio; private set => SetProperty(ref _amsiObfuscationRatio, value); }
+
+    public string AntiInfostealerGuard { get => _antiInfostealerGuard; private set => SetProperty(ref _antiInfostealerGuard, value); }
+    public string AntiInfostealerAlerts { get => _antiInfostealerAlerts; private set => SetProperty(ref _antiInfostealerAlerts, value); }
+    public string AntiInfostealerTargets { get => _antiInfostealerTargets; private set => SetProperty(ref _antiInfostealerTargets, value); }
 
     public async Task RefreshAsync()
     {

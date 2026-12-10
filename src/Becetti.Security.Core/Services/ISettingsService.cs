@@ -136,6 +136,18 @@ public sealed class AppSettings
 
     /// <summary>True once the user has completed or dismissed the First-Run Onboarding Wizard.</summary>
     public bool OnboardingCompleted { get; set; }
+
+    /// <summary>User-provided VirusTotal API v3 key (stored locally). Empty = VT lookups disabled.</summary>
+    public string VirusTotalApiKey { get; set; } = string.Empty;
+
+    /// <summary>When true, Anti-Infostealer Shield monitors sensitive browser/wallet paths for unauthorized access.</summary>
+    public bool AntiInfostealerGuardEnabled { get; set; }
+
+    /// <summary>When true (and guard enabled), suspicious non-whitelisted processes touching sensitive data paths may be terminated automatically. Off by default.</summary>
+    public bool AntiInfostealerAutoBlockEnabled { get; set; }
+
+    /// <summary>User-managed whitelist of process names allowed to access sensitive browser/wallet data (e.g. chrome.exe).</summary>
+    public List<string> AntiInfostealerWhitelist { get; set; } = new();
 }
 
 public interface ISettingsService

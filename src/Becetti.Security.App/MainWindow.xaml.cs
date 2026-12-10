@@ -90,6 +90,8 @@ public sealed partial class MainWindow : Window
         ["Terminal"] = typeof(PowerShellConsolePage),
         ["EnterpriseLab"] = typeof(EnterpriseLabPage),
         ["SocAnalytics"] = typeof(SocAnalyticsPage),
+        ["AntiInfostealer"] = typeof(AntiInfostealerPage),
+        ["ThreatIntelLookup"] = typeof(ThreatIntelLookupPage),
         ["Privacy"] = typeof(PrivacyPage),
         ["History"] = typeof(HistoryPage),
         ["Updates"] = typeof(UpdatesPage),
@@ -284,6 +286,20 @@ public sealed partial class MainWindow : Window
             Subtitle = "Live SOC counters, risk gauges, and charts for memory, AMSI, YARA, network, EDR/MITRE, and SIEM",
             Category = "Enterprise",
             TargetTag = "SocAnalytics"
+        });
+        _allPaletteItems.Add(new CommandPaletteItem
+        {
+            Title = "Anti-Infostealer Shield",
+            Subtitle = "Monitor browser/wallet sensitive data paths, block suspicious process access, whitelist trusted apps",
+            Category = "Protection",
+            TargetTag = "AntiInfostealer"
+        });
+        _allPaletteItems.Add(new CommandPaletteItem
+        {
+            Title = "VirusTotal & MalwareBazaar Lookup",
+            Subtitle = "Live hash/IP/URL/file reputation lookup via VirusTotal API key and MalwareBazaar",
+            Category = "Threat Intel",
+            TargetTag = "ThreatIntelLookup"
         });
         _allPaletteItems.Add(new CommandPaletteItem
         {

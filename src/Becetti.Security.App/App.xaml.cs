@@ -126,6 +126,7 @@ public partial class App : Application
         services.AddSingleton<ISyslogExportService, SyslogExportService>();
         services.AddSingleton<IProcessThreatWatchService, ProcessThreatWatchService>();
         services.AddSingleton<ISocAnalyticsService, SocAnalyticsService>();
+        services.AddSingleton<IAntiInfostealerService, AntiInfostealerService>();
         services.AddSingleton<Services.IAiTriageNavigator, Services.AiTriageNavigator>();
         services.AddSingleton<LocalizationService>();
         services.AddSingleton<Services.SystemTrayService>();
@@ -153,6 +154,7 @@ public partial class App : Application
         services.AddHttpClient<IIpReputationService, IpReputationService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IPasswordBreachService, PasswordBreachService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IThreatFeedService, ThreatFeedService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
+        services.AddHttpClient<IThreatIntelLookupService, ThreatIntelLookupService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IOutboundRadarService, OutboundRadarService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IAppUpdaterService, AppUpdaterService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IMultiEngineAvService, MultiEngineAvService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
@@ -311,6 +313,12 @@ public partial class App : Application
 
                 if (settings.Current.FimAutoWatchEnabled)
                     await fim.StartWatchingAsync();
+
+                if (settings.Current.AntiInfostealerGuardEnabled)
+                {
+                    var antiInfostealer = Services.GetRequiredService<IAntiInfostealerService>();
+                    await antiInfostealer.StartGuardAsync();
+                }
 
                 var scheduledYara = Services.GetRequiredService<IScheduledYaraUpdateService>();
                 await scheduledYara.LoadConfigAsync();
