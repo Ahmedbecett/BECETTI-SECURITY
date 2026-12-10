@@ -23,13 +23,20 @@
   </ItemGroup>
 
 
-  <!-- Test for a staged service (see the annotated Restored list in
-       Becetti.Security.Core.csproj): kept in the tree, compiled when the service
-       it exercises is restored. -->
+
+  <!-- ── STAGED: recovered, deliberately not compiled (2026-12-10 audit) ────────
+       These files came back from branches that never merged into main. They were
+       written against an older Core surface (IEventLogService / IQuarantineService
+       / IYaraEngineService / IAppUpdaterService with different members), so
+       compiling them would break the product build and the very CI that protects
+       it. They stay in the tree - the only copy of that work - with real MSBuild
+       exclusions below. Finish a module by fixing it and deleting its line here
+       and its counterpart in the App/Core csproj and App.xaml.cs, in one change.
+       docs/RESTORED-MODULES.md lists the same set with status. -->
   <ItemGroup>
-    <!-- <Compile Remove="EtwMonitoringServiceTests.cs" /> -->
-    <!-- <Compile Remove="BehavioralBiometricsTests.cs" /> -->
-    <!-- <Compile Remove="FullscreenActivityMonitorServiceTests.cs" /> -->
+    <Compile Remove="EtwMonitoringServiceTests.cs" />
+    <Compile Remove="BehavioralBiometricsTests.cs" />
+    <Compile Remove="FullscreenActivityMonitorServiceTests.cs" />
   </ItemGroup>
 
 </Project>

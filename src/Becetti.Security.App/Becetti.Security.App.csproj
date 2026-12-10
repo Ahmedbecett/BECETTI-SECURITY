@@ -59,33 +59,43 @@
        items and fails the build ("Duplicate 'PRIResource' items were included"). -->
 
 
-  <!-- ── Restored pages that are STAGED, NOT COMPILED (2026-12-10 audit) ───────
-       These views/ViewModels came back with the branch audit, but each one binds
-       a service that is not reconciled with today's Core surface yet (see the
-       annotated list in Becetti.Security.Core.csproj). Keeping them in the tree
-       preserves the only copy of that work without putting unresolved types into
-       the product build. Remove the lines below - and the matching Compile
-       comments in Core - in the same change that finishes that module. -->
+
+  <!-- ── STAGED: recovered, deliberately not compiled (2026-12-10 audit) ────────
+       These files came back from branches that never merged into main. They were
+       written against an older Core surface (IEventLogService / IQuarantineService
+       / IYaraEngineService / IAppUpdaterService with different members), so
+       compiling them would break the product build and the very CI that protects
+       it. They stay in the tree - the only copy of that work - with real MSBuild
+       exclusions below. Finish a module by fixing it and deleting its line here
+       and its counterpart in the App/Core csproj and App.xaml.cs, in one change.
+       docs/RESTORED-MODULES.md lists the same set with status. -->
   <ItemGroup>
-    <!-- The views of a staged ViewModel are staged with it, so the XAML compiler
-         never generates a partial class for a page whose DataContext cannot
-         resolve. -->
-    <!-- <Page Remove="Views/AutonomousDefensePage.xaml" /> -->
-    <!-- <Page Remove="Views/SupportAssistantPage.xaml" /> -->
-    <!-- <Page Remove="Views/SupportAssistantView.xaml" /> -->
-    <!-- <Page Remove="Views/AntiInfostealerPage.xaml" /> -->
-    <!-- <Page Remove="Views/IncidentCorrelationPage.xaml" /> -->
-    <!-- <Page Remove="Views/SocAnalyticsPage.xaml" /> -->
-    <!-- <Page Remove="Views/ThreatIntelLookupPage.xaml" /> -->
-    <!-- <Page Remove="Views/EnterpriseLabPage.xaml" /> -->
-    <!-- <Compile Remove="ViewModels/AutonomousDefenseViewModel.cs" /> -->
-    <!-- <Compile Remove="ViewModels/SupportAssistantViewModel.cs" /> -->
-    <!-- <Compile Remove="ViewModels/SupportChatMessage.cs" /> -->
-    <!-- <Compile Remove="ViewModels/AntiInfostealerViewModel.cs" /> -->
-    <!-- <Compile Remove="ViewModels/IncidentCorrelationViewModel.cs" /> -->
-    <!-- <Compile Remove="ViewModels/SocAnalyticsViewModel.cs" /> -->
-    <!-- <Compile Remove="ViewModels/ThreatIntelLookupViewModel.cs" /> -->
-    <!-- <Compile Remove="ViewModels/EnterpriseLabViewModel.cs" /> -->
+    <Compile Remove="ViewModels/AntiInfostealerViewModel.cs" />
+    <Compile Remove="ViewModels/AutonomousDefenseViewModel.cs" />
+    <Compile Remove="ViewModels/EnterpriseLabViewModel.cs" />
+    <Compile Remove="ViewModels/IncidentCorrelationViewModel.cs" />
+    <Compile Remove="ViewModels/PowerShellConsoleViewModel.cs" />
+    <Compile Remove="ViewModels/SocAnalyticsViewModel.cs" />
+    <Compile Remove="ViewModels/SupportAssistantViewModel.cs" />
+    <Compile Remove="ViewModels/SupportChatMessage.cs" />
+    <Compile Remove="ViewModels/ThreatIntelLookupViewModel.cs" />
+    <Compile Remove="Services/BehavioralMouseProbe.cs" />
+    <Page Remove="Views/AntiInfostealerPage.xaml" />
+    <Page Remove="Views/AutonomousDefensePage.xaml" />
+    <Page Remove="Views/EnterpriseLabPage.xaml" />
+    <Page Remove="Views/IncidentCorrelationPage.xaml" />
+    <Page Remove="Views/PowerShellConsolePage.xaml" />
+    <Page Remove="Views/SocAnalyticsPage.xaml" />
+    <Page Remove="Views/SupportAssistantPage.xaml" />
+    <Page Remove="Views/SupportAssistantView.xaml" />
+    <Page Remove="Views/AntiInfostealerPage.xaml.cs" />
+    <Page Remove="Views/AutonomousDefensePage.xaml.cs" />
+    <Page Remove="Views/EnterpriseLabPage.xaml.cs" />
+    <Page Remove="Views/IncidentCorrelationPage.xaml.cs" />
+    <Page Remove="Views/PowerShellConsolePage.xaml.cs" />
+    <Page Remove="Views/SocAnalyticsPage.xaml.cs" />
+    <Page Remove="Views/SupportAssistantPage.xaml.cs" />
+    <Page Remove="Views/SupportAssistantView.xaml.cs" />
   </ItemGroup>
 
 </Project>

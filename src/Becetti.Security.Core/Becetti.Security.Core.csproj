@@ -27,35 +27,49 @@
   </ItemGroup>
 
 
-  <!-- ── Restored from unmerged branches (2026-12-10 audit) ─────────────────────
-       The list below is COMPILE-ONLY and empty on purpose.
 
-       These sixteen services shipped only on older, never-merged branches. The
-       files are kept in the tree (their behaviour, comments and rules are the
-       only copy of that work), but they are not compiled yet: they were written
-       against an older Core surface (IEventLogService / IQuarantineService /
-       IYaraEngineService / IAppUpdaterService with different members), and a few
-       of them are Windows-only. Compiling them here would inject errors into the
-       product build. Each one is restored deliberately once its dependencies
-       have been reconciled - the App registers them the same day, so no page
-       ever resolves a service that does not compile. -->
+  <!-- ── STAGED: recovered, deliberately not compiled (2026-12-10 audit) ────────
+       These files came back from branches that never merged into main. They were
+       written against an older Core surface (IEventLogService / IQuarantineService
+       / IYaraEngineService / IAppUpdaterService with different members), so
+       compiling them would break the product build and the very CI that protects
+       it. They stay in the tree - the only copy of that work - with real MSBuild
+       exclusions below. Finish a module by fixing it and deleting its line here
+       and its counterpart in the App/Core csproj and App.xaml.cs, in one change.
+       docs/RESTORED-MODULES.md lists the same set with status. -->
+
+  <!-- The ETW module (staged below) needs Microsoft.Diagnostics.Tracing.TraceEvent,
+       a Windows-only package. Its PackageReference is parked here beside its
+       exclusion so it cannot quietly change the shipping dependency graph; it
+       returns in the same change that un-stages Services/EtwMonitoringService.cs. -->
+  <!--
   <ItemGroup>
-    <!-- <Compile Include="Services/IncidentResponseService.cs.cs" /> -->
-    <!-- <Compile Include="Services/SelfHealingService.cs.cs" /> -->
-    <!-- <Compile Include="Services/ThreatGossipService.cs.cs" /> -->
-    <!-- <Compile Include="Services/TpmBindingService.cs.cs" /> -->
-    <!-- <Compile Include="Services/SupportTicketService.cs.cs" /> -->
-    <!-- <Compile Include="Services/AmsiScanService.cs.cs" /> -->
-    <!-- <Compile Include="Services/ProcessThreatWatchService.cs.cs" /> -->
-    <!-- <Compile Include="Services/SyslogExportService.cs.cs" /> -->
-    <!-- <Compile Include="Services/UnbackedMemoryHunterService.cs.cs" /> -->
-    <!-- <Compile Include="Services/WindowsSandboxService.cs.cs" /> -->
-    <!-- <Compile Include="Services/AntiInfostealerService.cs.cs" /> -->
-    <!-- <Compile Include="Services/SocAnalyticsService.cs.cs" /> -->
-    <!-- <Compile Include="Services/IncidentCorrelationService.cs.cs" /> -->
-    <!-- <Compile Include="Services/ThreatIntelLookupService.cs.cs" /> -->
-    <!-- <Compile Include="Services/EtwMonitoringService.cs.cs" /> -->
-    <!-- <Compile Include="Services/BehavioralBiometricsService.cs.cs" /> -->
+    <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="3.1.8" />
+  </ItemGroup>
+  -->
+  <ItemGroup>
+    <Compile Remove="Services/IncidentResponseService.cs" />
+    <Compile Remove="Services/SelfHealingService.cs" />
+    <Compile Remove="Services/ThreatGossipService.cs" />
+    <Compile Remove="Services/TpmBindingService.cs" />
+    <Compile Remove="Services/SupportTicketService.cs" />
+    <Compile Remove="Services/AmsiScanService.cs" />
+    <Compile Remove="Services/ProcessThreatWatchService.cs" />
+    <Compile Remove="Services/SyslogExportService.cs" />
+    <Compile Remove="Services/UnbackedMemoryHunterService.cs" />
+    <Compile Remove="Services/WindowsSandboxService.cs" />
+    <Compile Remove="Services/AntiInfostealerService.cs" />
+    <Compile Remove="Services/SocAnalyticsService.cs" />
+    <Compile Remove="Services/IncidentCorrelationService.cs" />
+    <Compile Remove="Services/ThreatIntelLookupService.cs" />
+    <Compile Remove="Services/EtwMonitoringService.cs" />
+    <Compile Remove="Services/BehavioralBiometricsService.cs" />
+    <Compile Remove="Models/AntiInfostealerModels.cs" />
+    <Compile Remove="Models/EtwSecurityModels.cs" />
+    <Compile Remove="Models/IncidentCorrelationModels.cs" />
+    <Compile Remove="Models/SocAnalyticsModels.cs" />
+    <Compile Remove="Models/ThreatIntelLookupModels.cs" />
+    <Compile Remove="Models/YaraFalsePositiveExclusion.cs" />
   </ItemGroup>
 
   <ItemGroup>
