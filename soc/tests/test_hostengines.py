@@ -329,11 +329,14 @@ def test_webshell_hunter_reports_an_unreadable_web_root_instead_of_erroring():
     from becetti_soc.hostengines.base import within_allowed_roots
 
     # The guard's decision, not the file:// layout of this machine, is what matters.
-    assert within_allowed_roots(Path("/etc/hostname")) is True
+    # Use the repository root (always allowed, exists everywhere) rather than a
+    # Linux-only path, so the same assertion is meaningful on Windows.
+    assert within_allowed_roots(SOC) is True
     assert within_allowed_roots(Path("/var/www/html/index.php")) is False
 
 
-def test_suid_audit_survives_an_unreadable_sudoers_dir(monkeypatch, tmp_path):
+@pytest.mark.skipif(PLATFORM != "linux", reason="sudoers is a Linux-only input")
+def test_suid_audit_survives_an_unreadable_sudoers_dir(monkeypatch):
     """Root-only directories are a property of the account, not an engine fault."""
     import becetti_soc.hostengines.hardening as hardening
 
