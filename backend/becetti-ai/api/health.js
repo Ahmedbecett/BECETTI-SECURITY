@@ -10,6 +10,7 @@
 // returns 503/429 on this account — see chat.js's comment for the
 // live-verified diagnosis).
 const GEMINI_MODEL = "gemini-flash-lite-latest";
+const { consumeAiRequest } = require("./_ratelimit");
 
 const { guard } = require("./_security");
 
@@ -18,9 +19,28 @@ module.exports = async (req, res) => {
   // (same behaviour as the previous implementation).
   if (!guard(req, res, { methods: "*", bucket: "health", limit: 60 })) return;
 
+  const rateLimitConfigured = Boolean(
+    process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+  );
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    res.status(200).json({ configured: false, geminiReachable: false });
+    res.status(200).json({ configured: false, geminiReachable: false, rateLimitConfigured });
+    return;
+  }
+
+  const deep = req.query && (req.query.deep === "1" || req.query.deep === "true");
+  const rateLimit = await consumeAiRequest(req);
+  if (!rateLimit.available) {
+    res.status(503).json({
+      error: "RATE_LIMIT_UNAVAILABLE",
+      rateLimitConfigured,
+      message: "AI health checks are disabled until the shared Redis rate-limit service is available."
+    });
+    return;
+  }
+  if (!rateLimit.allowed) {
+    res.setHeader("Retry-After", String(rateLimit.retryAfter));
+    res.status(429).json({ error: "RATE_LIMITED", rateLimitConfigured });
     return;
   }
 
@@ -38,17 +58,16 @@ module.exports = async (req, res) => {
       modelCount = d && Array.isArray(d.models) ? d.models.length : null;
     }
   } catch (err) {
-    res.status(200).json({ configured: true, geminiReachable: false, error: String((err && err.message) || err) });
+    res.status(200).json({ configured: true, rateLimitConfigured, geminiReachable: false, error: String((err && err.message) || err) });
     return;
   }
 
   // ListModels succeeding does NOT guarantee the actual chat call (generateContent)
   // works — the two use different quota/permission paths. ?deep=1 makes one real,
-  // minimal generateContent call with the exact model chat.js uses, so a caller can
-  // tell the two apart instead of trusting a healthy-looking ListModels result alone.
-  const deep = req.query && (req.query.deep === "1" || req.query.deep === "true");
+  // minimal generateContent call with the exact model chat.js uses, protected by
+  // the same shared limiter before an upstream request is attempted.
   if (!deep) {
-    res.status(200).json({ configured: true, geminiReachable: modelsOk, httpStatus, modelCount });
+    res.status(200).json({ configured: true, rateLimitConfigured, geminiReachable: modelsOk, httpStatus, modelCount });
     return;
   }
 
@@ -73,6 +92,7 @@ module.exports = async (req, res) => {
 
     res.status(200).json({
       configured: true,
+      rateLimitConfigured,
       geminiReachable: modelsOk,
       httpStatus,
       modelCount,
@@ -85,6 +105,7 @@ module.exports = async (req, res) => {
   } catch (err) {
     res.status(200).json({
       configured: true,
+      rateLimitConfigured,
       geminiReachable: modelsOk,
       httpStatus,
       modelCount,

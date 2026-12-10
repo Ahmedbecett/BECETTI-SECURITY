@@ -7,9 +7,9 @@
 // Microsoft Defender (read/managed through its own official interfaces).
 // VirusTotal is an optional, clearly-labelled SECOND OPINION from ~70
 // third-party antivirus engines, reached only through this server-side
-// proxy so the VirusTotal API key is never shipped inside the Windows app
-// or committed to source control (VIRUSTOTAL_API_KEY lives only as a
-// Vercel project environment variable).
+// proxy so the VirusTotal API key is never committed to source control. The
+// operator may configure VIRUSTOTAL_API_KEY in Vercel, or the Windows client
+// may supply an optional user-owned key in an HTTPS-only request header.
 //
 // Honesty rules enforced here (same principle as chat.js): every response
 // either carries a real VirusTotal result or a real error from VirusTotal
@@ -17,8 +17,17 @@
 
 const VT_BASE = "https://www.virustotal.com/api/v3";
 
-function getApiKey() {
+function getApiKey(req) {
+  const supplied = req && req.headers && req.headers["x-vt-api-key"];
+  if (typeof supplied === "string" && supplied.trim())
+    return supplied.trim().slice(0, 256);
   return process.env.VIRUSTOTAL_API_KEY;
+}
+
+function setCors(res, methods) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", `${methods}, OPTIONS`);
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-VT-API-Key");
 }
 
 /** Calls the real VirusTotal v3 API. Never fabricates a response. */
@@ -118,4 +127,4 @@ function normalizeAttributes(attributes, kind, meta, idForPermalink) {
   };
 }
 
-module.exports = { getApiKey, vtFetch, upstreamErrorResponse, normalizeAttributes };
+module.exports = { getApiKey, setCors, vtFetch, upstreamErrorResponse, normalizeAttributes };

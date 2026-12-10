@@ -182,7 +182,7 @@ jobs:
       # updater picks the highest-versioned asset whose name ends in ".msix"
       # (AppUpdaterService.ParseLatestReleaseJson); an unsigned Store .msix
       # could never be installed by a user, so publishing it would let a future
-      # Store version (e.g. 1.1.0.0) silently outrank the signed sideload build
+      # Store version (e.g. 1.3.1.0) silently outrank the signed sideload build
       # and hand people a package they cannot install.
       # Deliberately manual-only. An earlier revision published on every push,
       # so a one-line source change silently replaced the .msixupload that had

@@ -21,11 +21,13 @@ public sealed class NotificationService
     private static readonly HttpClient WebhookClient = new() { Timeout = TimeSpan.FromSeconds(10) };
 
     private readonly ISettingsService _settings;
+    private readonly IFullscreenActivityMonitorService? _fullscreenMonitor;
     private bool _registered;
 
-    public NotificationService(ISettingsService settings)
+    public NotificationService(ISettingsService settings, IFullscreenActivityMonitorService? fullscreenMonitor = null)
     {
         _settings = settings;
+        _fullscreenMonitor = fullscreenMonitor;
     }
 
     /// <summary>Call once at app startup, before any NotifyCriticalAsync call.</summary>
@@ -52,8 +54,21 @@ public sealed class NotificationService
     /// POST (if a URL is configured). <paramref name="title"/>/<paramref name="message"/>
     /// must describe a real event that already happened — never a simulated one.
     /// </summary>
-    public async Task NotifyCriticalAsync(string title, string message)
+    public Task NotifyCriticalAsync(string title, string message) => NotifyAsync(title, message, isCritical: true);
+
+    /// <summary>
+    /// Sends an informational/noncritical notification unless fullscreen quiet mode is active.
+    /// Critical alerts use NotifyCriticalAsync and are never suppressed by Gaming Mode.
+    /// </summary>
+    public Task NotifyNonCriticalAsync(string title, string message) => NotifyAsync(title, message, isCritical: false);
+
+    private async Task NotifyAsync(string title, string message, bool isCritical)
     {
+        if (!isCritical && ShouldSuppressNonCritical(
+                _settings.Current.FullscreenQuietModeEnabled,
+                _fullscreenMonitor?.IsFullscreenAppActive == true))
+            return;
+
         if (_settings.Current.CriticalAlertNotificationsEnabled)
             ShowLocalNotification(title, message);
 
@@ -61,6 +76,9 @@ public sealed class NotificationService
         if (!string.IsNullOrWhiteSpace(webhookUrl) && Uri.TryCreate(webhookUrl, UriKind.Absolute, out var uri))
             await PostWebhookAsync(uri, title, message).ConfigureAwait(false);
     }
+
+    internal static bool ShouldSuppressNonCritical(bool quietModeEnabled, bool fullscreenAppActive) =>
+        quietModeEnabled && fullscreenAppActive;
 
     private void ShowLocalNotification(string title, string message)
     {

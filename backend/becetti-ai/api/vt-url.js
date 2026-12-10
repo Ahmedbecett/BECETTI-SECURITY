@@ -8,7 +8,7 @@ module.exports = async (req, res) => {
   // CORS allowlist + per-IP rate limit.
   if (!guard(req, res, { methods: "POST", bucket: "vt-url", limit: 20 })) return;
 
-  const apiKey = getApiKey();
+  const apiKey = getApiKey(req);
   if (!apiKey) {
     res.status(503).json({
       error: "NOT_CONFIGURED",

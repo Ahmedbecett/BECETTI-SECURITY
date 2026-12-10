@@ -50,6 +50,88 @@ public sealed class MegaSuiteServicesTests : IDisposable
         Assert.Contains(incidents, i => i.MitreTechniqueId == "T1059.001");
     }
 
+    [Fact]
+    public void LocalSiem_Correlate_FlagsSysmonRemoteThreadAndHighRightsProcessAccess()
+    {
+        var events = new List<SiemEventEntry>
+        {
+            new() { LogName = "Microsoft-Windows-Sysmon/Operational", EventId = 8, Message = "CreateRemoteThread detected." },
+            new() { LogName = "Microsoft-Windows-Sysmon/Operational", EventId = 10, Message = "GrantedAccess: 0x0028" },
+            new() { LogName = "Microsoft-Windows-Sysmon/Operational", EventId = 10, Message = "GrantedAccess: 0x0010" },
+            new() { LogName = "Security", EventId = 8, Message = "Unrelated event." }
+        };
+
+        var incidents = LocalSiemService.CorrelateEvents(events);
+
+        var injection = Assert.Single(incidents.Where(i => i.RuleId == "SIEM-006"));
+        Assert.Equal(2, injection.EventCount);
+        Assert.Equal("High", injection.Severity);
+        Assert.Equal("T1055", injection.MitreTechniqueId);
+        Assert.Contains("do not confirm injection", injection.Evidence);
+    }
+
+    [Fact]
+    public void LocalSiem_FlagsAuditedAccountCreationAndNarrowHiddenAccountIndicators()
+    {
+        var ordinary = new SiemEventEntry
+        {
+            LogName = "Security",
+            EventId = 4720,
+            Message = "A user account was created.\nNew Account:\n  Account Name: ops-backup\n  Account Domain: WORKGROUP"
+        };
+        var ordinaryAlerts = LocalSiemService.CorrelateEvents(new[] { ordinary });
+        var creation = Assert.Single(ordinaryAlerts.Where(alert => alert.RuleId == "SIEM-007"));
+        Assert.Equal("Medium", creation.Severity);
+        Assert.Equal("T1136", creation.MitreTechniqueId);
+        Assert.DoesNotContain(ordinaryAlerts, alert => alert.RuleId == "SIEM-008");
+
+        var hiddenStyle = new SiemEventEntry
+        {
+            LogName = "Security",
+            EventId = 4720,
+            Message = "A user account was created.\nNew Account:\n  Account Name: support-cache$"
+        };
+        var hiddenByName = Assert.Single(LocalSiemService.CorrelateEvents(new[] { hiddenStyle })
+            .Where(alert => alert.RuleId == "SIEM-008"));
+        Assert.Equal("Medium", hiddenByName.Severity);
+
+        var registryWrite = new SiemEventEntry
+        {
+            LogName = "Microsoft-Windows-Sysmon/Operational",
+            EventId = 13,
+            Message = "TargetObject: HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\SpecialAccounts\\UserList\\quiet-user"
+        };
+        var hiddenByRegistry = Assert.Single(LocalSiemService.CorrelateEvents(new[] { registryWrite })
+            .Where(alert => alert.RuleId == "SIEM-008"));
+        Assert.Equal("High", hiddenByRegistry.Severity);
+        Assert.Contains("SpecialAccounts", hiddenByRegistry.Evidence);
+    }
+
+    [Fact]
+    public void LocalSiem_CorrelatesNewAccountWithPrivilegedGroupMembership()
+    {
+        var events = new[]
+        {
+            new SiemEventEntry
+            {
+                LogName = "Security",
+                EventId = 4720,
+                Message = "New Account:\n  Account Name: freshly-created"
+            },
+            new SiemEventEntry
+            {
+                LogName = "Security",
+                EventId = 4732,
+                Message = "Member:\n  Account Name: freshly-created\nGroup:\n  Account Name: Administrators"
+            }
+        };
+
+        var alert = Assert.Single(LocalSiemService.CorrelateEvents(events).Where(item => item.RuleId == "SIEM-009"));
+        Assert.Equal("High", alert.Severity);
+        Assert.Equal("T1098", alert.MitreTechniqueId);
+        Assert.Contains("same collection window", alert.Evidence);
+    }
+
     // #2 LAN ARP Discovery Parser
     [Fact]
     public void LanDiscovery_ParseArpOutput_ExtractsDynamicLanDevicesOnly()

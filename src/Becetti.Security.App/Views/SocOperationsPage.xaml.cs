@@ -32,6 +32,12 @@ public sealed partial class SocOperationsPage : Page
         }
     }
 
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        ViewModel.Deactivate();
+        base.OnNavigatedFrom(e);
+    }
+
     private async void OnImportSigmaYamlClick(object sender, RoutedEventArgs e)
     {
         try

@@ -29,6 +29,8 @@
          time-bounded query. Guarded with OperatingSystem.IsWindows(); this project
          targets plain net8.0 so the types are not in the default reference set. -->
     <PackageReference Include="System.Diagnostics.EventLog" Version="8.0.0" />
+    <!-- Real-time Windows kernel ETW process/network telemetry without a kernel driver. -->
+    <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="4.0.2" />
   </ItemGroup>
 
   <ItemGroup>

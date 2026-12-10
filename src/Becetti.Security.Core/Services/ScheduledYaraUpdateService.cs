@@ -50,7 +50,12 @@ public sealed class ScheduledYaraUpdateService : IScheduledYaraUpdateService
                 var json = await File.ReadAllTextAsync(ConfigPath, ct).ConfigureAwait(false);
                 var loaded = JsonSerializer.Deserialize<YaraUpdateScheduleConfig>(json);
                 if (loaded is not null)
+                {
+                    loaded.RepositoryIds ??= new List<string>();
+                    if (loaded.RepositoryIds.Count == 0)
+                        loaded.RepositoryIds.Add("neo23x0-signature-base");
                     CurrentConfig = loaded;
+                }
             }
             return OperationResult<YaraUpdateScheduleConfig>.Ok(CurrentConfig, "Loaded YARA update schedule.");
         }

@@ -241,3 +241,140 @@ public sealed class TokenStore : ITokenStore
         return Task.CompletedTask;
     }
 }
+
+/// <summary>
+/// Stores user-provided third-party API credentials only in a DPAPI-protected
+/// file under the current user's local app-data directory. Plaintext secrets
+/// are never written to settings.json or exposed through a display property.
+/// </summary>
+public sealed class DpapiUserSecretStore : IUserSecretStore
+{
+    private readonly string _filePath;
+    private readonly byte[] _entropy = Encoding.UTF8.GetBytes("BECETTI-SECURITY-user-secrets-v1");
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    public DpapiUserSecretStore(ISettingsService settings)
+    {
+        _filePath = Path.Combine(settings.DataDirectory, "secrets.dat");
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatformGuard("windows")]
+    public bool ProtectionActive => OperatingSystem.IsWindows();
+
+    public async Task<string?> GetSecretAsync(string name, CancellationToken ct = default)
+    {
+        ValidateName(name);
+        if (!ProtectionActive)
+        {
+            if (!File.Exists(_filePath))
+                return null;
+            throw new PlatformNotSupportedException("Existing user API keys can only be decrypted on the Windows user account that protected them.");
+        }
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var values = await ReadSecretsUnlockedAsync(ct).ConfigureAwait(false);
+            return values.TryGetValue(name, out var secret) ? secret : null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task SaveSecretAsync(string name, string secret, CancellationToken ct = default)
+    {
+        ValidateName(name);
+        if (string.IsNullOrWhiteSpace(secret) || secret.Length > 1024)
+            throw new ArgumentException("Secret must contain between 1 and 1,024 characters.", nameof(secret));
+        EnsureProtectionAvailable();
+
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var values = await ReadSecretsUnlockedAsync(ct).ConfigureAwait(false);
+            values[name] = secret;
+            await WriteSecretsUnlockedAsync(values, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task DeleteSecretAsync(string name, CancellationToken ct = default)
+    {
+        ValidateName(name);
+        if (!ProtectionActive && !File.Exists(_filePath))
+            return;
+        EnsureProtectionAvailable();
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var values = await ReadSecretsUnlockedAsync(ct).ConfigureAwait(false);
+            if (!values.Remove(name))
+                return;
+            if (values.Count == 0)
+            {
+                if (File.Exists(_filePath))
+                    File.Delete(_filePath);
+            }
+            else
+            {
+                await WriteSecretsUnlockedAsync(values, ct).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private void EnsureProtectionAvailable()
+    {
+        if (!ProtectionActive)
+            throw new PlatformNotSupportedException("User API keys are stored only with Windows DPAPI protection; plaintext fallback is disabled.");
+    }
+
+    private static void ValidateName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 64 ||
+            name.Any(character => !(char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.')))
+            throw new ArgumentException("Secret name contains invalid characters.", nameof(name));
+    }
+
+    private async Task<Dictionary<string, string>> ReadSecretsUnlockedAsync(CancellationToken ct)
+    {
+        if (!File.Exists(_filePath))
+            return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        var protectedBytes = await File.ReadAllBytesAsync(_filePath, ct).ConfigureAwait(false);
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("DPAPI decryption requires Windows.");
+        var plainBytes = ProtectedData.Unprotect(protectedBytes, _entropy, DataProtectionScope.CurrentUser);
+        var loaded = JsonSerializer.Deserialize<Dictionary<string, string>>(Encoding.UTF8.GetString(plainBytes));
+        return loaded is null
+            ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, string>(loaded, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private async Task WriteSecretsUnlockedAsync(Dictionary<string, string> values, CancellationToken ct)
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("DPAPI encryption requires Windows.");
+        Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+        var tempPath = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            var plainBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(values, JsonOptions));
+            var protectedBytes = ProtectedData.Protect(plainBytes, _entropy, DataProtectionScope.CurrentUser);
+            await File.WriteAllBytesAsync(tempPath, protectedBytes, ct).ConfigureAwait(false);
+            File.Move(tempPath, _filePath, overwrite: true);
+        }
+        finally
+        {
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+        }
+    }
+}

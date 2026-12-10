@@ -179,6 +179,54 @@ public sealed partial class YaraScannerPage : Page
             await ViewModel.QuarantineMatchAsync(match);
     }
 
+    private async void AddFalsePositiveExclusionButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: YaraRuleMatch match })
+            return;
+
+        var reasonBox = new TextBox
+        {
+            PlaceholderText = "Why have you verified this exact file as benign?",
+            MaxLength = 240,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            MinHeight = 64
+        };
+        var content = new StackPanel { Spacing = 10 };
+        content.Children.Add(new TextBlock
+        {
+            Text = $"This will exempt only the current content of {Path.GetFileName(match.FilePath)}. The app records its full path, size, timestamp, and SHA-256; if the file changes, it will be scanned again. Do not use this for a file you have not independently verified.",
+            TextWrapping = TextWrapping.Wrap
+        });
+        content.Children.Add(reasonBox);
+
+        var dialog = new ContentDialog
+        {
+            Title = "Confirm exact-file false positive",
+            Content = content,
+            PrimaryButtonText = "Save exact-file exception",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.None,
+            XamlRoot = XamlRoot
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            if (string.IsNullOrWhiteSpace(reasonBox.Text))
+            {
+                ViewModel.ErrorMessage = "Enter a short reason before saving the exception.";
+                return;
+            }
+            await ViewModel.AddFalsePositiveExclusionAsync(match.FilePath, reasonBox.Text);
+        }
+    }
+
+    private async void RemoveFalsePositiveExclusionButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: YaraFalsePositiveExclusion exclusion })
+            await ViewModel.RemoveFalsePositiveExclusionAsync(exclusion);
+    }
+
     private async void InvestigateMatchWithAi_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: YaraRuleMatch match })

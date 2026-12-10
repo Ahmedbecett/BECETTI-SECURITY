@@ -9,6 +9,8 @@
 // principle): on any upstream failure we return a real error to the caller,
 // we never synthesize a plausible-looking reply.
 
+const { consumeAiRequest } = require("./_ratelimit");
+
 const SENTINEL = "[[OFFER_SUPPORT_TICKET]]";
 
 const { guard } = require("./_security");
@@ -87,6 +89,27 @@ module.exports = async (req, res) => {
   // CORS allowlist + strict per-IP rate limit: this route spends the paid
   // Gemini quota, so it gets the smallest budget in the backend.
   if (!guard(req, res, { methods: "POST", bucket: "chat", limit: 15 })) return;
+
+  const rateLimit = await consumeAiRequest(req);
+  if (!rateLimit.available) {
+    res.status(503).json({
+      error: "RATE_LIMIT_UNAVAILABLE",
+      message: rateLimit.configured
+        ? "BECETTI AI is temporarily unavailable because its shared rate-limit service could not be reached."
+        : "BECETTI AI requires the shared Redis rate-limit service to be configured by the administrator."
+    });
+    return;
+  }
+  if (!rateLimit.allowed) {
+    res.setHeader("Retry-After", String(rateLimit.retryAfter));
+    res.status(429).json({
+      error: "RATE_LIMITED",
+      message: "The BECETTI AI request limit has been reached. Please try again after the indicated delay."
+    });
+    return;
+  }
+  res.setHeader("X-RateLimit-Limit", String(rateLimit.limit));
+  res.setHeader("X-RateLimit-Remaining", String(rateLimit.remaining));
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {

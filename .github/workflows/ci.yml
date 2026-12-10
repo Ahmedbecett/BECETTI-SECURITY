@@ -854,7 +854,19 @@ jobs:
           process.
           "@ | Out-File -FilePath packaging\output\INSTALL.txt -Encoding utf8
 
+      - name: Upload the signed test MSIX as a workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: BECETTI-SECURITY-test-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            packaging/output/BECETTI-SECURITY_*_x64.msix
+            packaging/output/BecettiTestCert.cer
+            packaging/output/INSTALL.txt
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Publish signed MSIX + certificate to a GitHub Release
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -971,6 +983,7 @@ jobs:
       # Derive both from the file that was just published, so the committed
       # manifest is always a valid winget-pkgs submission.
       - name: Refresh the winget manifest from the published MSIX
+        if: github.ref == 'refs/heads/main'
         shell: pwsh
         run: |
           $msix = "packaging\output\${env:MSIX_FILENAME}"

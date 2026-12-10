@@ -7,9 +7,10 @@ namespace Becetti.Security.Core.Services;
 
 /// <summary>
 /// HTTPS client for BECETTI SECURITY's VirusTotal proxy (a small server-side
-/// relay that holds the real VirusTotal key; see /backend/becetti-ai in the
-/// repo). This class never talks to VirusTotal directly and never contains a
-/// key — only the backend's own public URL, which also serves BECETTI AI.
+/// relay that uses either its server-side VirusTotal key or an optional
+/// user-provided key stored locally with Windows DPAPI. This class never
+/// talks to VirusTotal directly; any personal key is sent only to the
+/// configured HTTPS backend as a request header.
 /// </summary>
 public sealed class ThreatIntelligenceService : IThreatIntelligenceService
 {
@@ -17,11 +18,13 @@ public sealed class ThreatIntelligenceService : IThreatIntelligenceService
 
     private readonly HttpClient _http;
     private readonly ISettingsService _settings;
+    private readonly IUserSecretStore _userSecrets;
 
-    public ThreatIntelligenceService(HttpClient http, ISettingsService settings)
+    public ThreatIntelligenceService(HttpClient http, ISettingsService settings, IUserSecretStore userSecrets)
     {
         _http = http;
         _settings = settings;
+        _userSecrets = userSecrets;
     }
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_settings.Current.AiApiBaseUrl);
@@ -127,8 +130,14 @@ public sealed class ThreatIntelligenceService : IThreatIntelligenceService
 
         try
         {
+            var userApiKey = await _userSecrets.GetSecretAsync("virustotal", linkedCts.Token).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(userApiKey) && !HasHttpsBackendUrl())
+                return OperationResult<ThreatIntelReport>.Fail("The configured BECETTI backend must use HTTPS before a personal VirusTotal API key can be sent.", "HTTPS_REQUIRED");
             var url = $"{BaseUrl}/api/vt-analysis?id={Uri.EscapeDataString(analysisId)}";
-            using var response = await _http.GetAsync(url, linkedCts.Token).ConfigureAwait(false);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (!string.IsNullOrWhiteSpace(userApiKey))
+                request.Headers.TryAddWithoutValidation("x-vt-api-key", userApiKey);
+            using var response = await _http.SendAsync(request, linkedCts.Token).ConfigureAwait(false);
             return await HandleResponseAsync(response, targetType, linkedCts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -160,7 +169,16 @@ public sealed class ThreatIntelligenceService : IThreatIntelligenceService
 
         try
         {
-            using var response = await _http.PostAsJsonAsync(BaseUrl + path, payload, linkedCts.Token).ConfigureAwait(false);
+            var userApiKey = await _userSecrets.GetSecretAsync("virustotal", linkedCts.Token).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(userApiKey) && !HasHttpsBackendUrl())
+                return OperationResult<ThreatIntelReport>.Fail("The configured BECETTI backend must use HTTPS before a personal VirusTotal API key can be sent.", "HTTPS_REQUIRED");
+            using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + path)
+            {
+                Content = JsonContent.Create(payload)
+            };
+            if (!string.IsNullOrWhiteSpace(userApiKey))
+                request.Headers.TryAddWithoutValidation("x-vt-api-key", userApiKey);
+            using var response = await _http.SendAsync(request, linkedCts.Token).ConfigureAwait(false);
             return await HandleResponseAsync(response, targetType, linkedCts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -176,6 +194,10 @@ public sealed class ThreatIntelligenceService : IThreatIntelligenceService
             return OperationResult<ThreatIntelReport>.Fail($"VirusTotal request failed: {ex.Message}", "VT_ERROR");
         }
     }
+
+    private bool HasHttpsBackendUrl() =>
+        Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri) &&
+        string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
 
     private static async Task<OperationResult<ThreatIntelReport>> HandleResponseAsync(HttpResponseMessage response, ThreatIntelTargetType targetType, CancellationToken ct)
     {

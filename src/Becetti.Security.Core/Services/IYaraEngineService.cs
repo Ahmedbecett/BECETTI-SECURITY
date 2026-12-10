@@ -42,6 +42,15 @@ public interface IYaraEngineService
         IProgress<YaraScanProgress>? progress = null,
         CancellationToken ct = default);
 
+    /// <summary>Lists exact-file false-positive exclusions (never broad directory or extension exclusions).</summary>
+    Task<OperationResult<IReadOnlyList<YaraFalsePositiveExclusion>>> GetFalsePositiveExclusionsAsync(CancellationToken ct = default);
+
+    /// <summary>Excludes only the current file fingerprint; changed content will be scanned again.</summary>
+    Task<OperationResult<YaraFalsePositiveExclusion>> AddFalsePositiveExclusionAsync(string filePath, string reason, CancellationToken ct = default);
+
+    /// <summary>Removes a previously saved exact-file false-positive exception by its SHA-256.</summary>
+    Task<OperationResult> RemoveFalsePositiveExclusionAsync(string sha256, CancellationToken ct = default);
+
     /// <summary>Scans a list of files or folders (e.g. Downloads, Desktop, Temp) using the native YARA engine.</summary>
     Task<OperationResult<YaraScanReport>> ScanTargetsAsync(
         IReadOnlyList<string> targetPaths,

@@ -44,6 +44,65 @@ public sealed class UsbProtectionViewModel : ViewModelBase
     public string AutoRunText { get => _autoRunText; set => SetProperty(ref _autoRunText, value); }
     public bool IsAdministrator { get => _isAdministrator; set => SetProperty(ref _isAdministrator, value); }
 
+    public async Task ScanSelectedDriveWithDefenderAsync()
+    {
+        if (IsBusy)
+            return;
+
+        if (SelectedDrive is null || string.IsNullOrWhiteSpace(SelectedDrive.RootPath))
+        {
+            ErrorMessage = "Select a connected removable drive first.";
+            return;
+        }
+
+        var targetPath = SelectedDrive.RootPath;
+        if (!Directory.Exists(targetPath))
+        {
+            await LoadAsync();
+            ErrorMessage = "The selected removable drive is no longer available. Refresh the drive list and try again.";
+            return;
+        }
+
+        IsBusy = true;
+        ClearMessages();
+        StatusMessage = $"Microsoft Defender is scanning {targetPath}…";
+        try
+        {
+            var result = await _defender.RunScanAsync(DefenderScanType.Custom, targetPath);
+            if (!result.Success || result.Value is null)
+            {
+                ErrorMessage = result.Message;
+                await _events.RecordAsync("usb.defender-scan.failed", result.Message, false, targetPath);
+                _sound.Play(SoundCue.Warning);
+                return;
+            }
+
+            var outcome = result.Value;
+            if (outcome.ThreatFound)
+            {
+                StatusMessage = $"Microsoft Defender reported a threat while scanning {targetPath}. Review Threat Management for confirmed detection details.";
+                await _events.RecordAsync("usb.defender-scan.threat", result.Message, true, targetPath);
+                _sound.Play(SoundCue.Critical);
+            }
+            else if (outcome.CompletedWithoutThreat)
+            {
+                StatusMessage = $"Microsoft Defender completed the scan of {targetPath} and reported no threats.";
+                await _events.RecordAsync("usb.defender-scan.completed", result.Message, true, targetPath);
+                _sound.Play(SoundCue.ScanCompleted);
+            }
+            else
+            {
+                ErrorMessage = outcome.Error ?? result.Message;
+                await _events.RecordAsync("usb.defender-scan.failed", ErrorMessage, false, targetPath);
+                _sound.Play(SoundCue.Warning);
+            }
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     public async Task LoadAsync()
     {
         if (IsBusy)

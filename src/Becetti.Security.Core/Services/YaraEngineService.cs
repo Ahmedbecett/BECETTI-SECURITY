@@ -22,6 +22,12 @@ namespace Becetti.Security.Core.Services;
 public sealed class YaraEngineService : IYaraEngineService
 {
     private const int MaxRuleFileDownloadBytes = 2 * 1024 * 1024; // 2 MB per remote rule file
+    private const int MaxRuleArchiveDownloadBytes = 25 * 1024 * 1024; // Bounded community archive download
+    private const long MaxRuleArchiveExpandedBytes = 50L * 1024 * 1024;
+    private const int MaxRuleArchiveEntries = 2000;
+    private const int MaxScanFiles = 20_000;
+    private const int MaxNativeStdoutCharacters = 2 * 1024 * 1024;
+    private const int MaxNativeStderrCharacters = 256 * 1024;
     private const int MaxScanFileBytes = 100 * 1024 * 1024; // Skip single files > 100 MB with honest warning
     private static readonly TimeSpan VersionTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan CompileTimeout = TimeSpan.FromSeconds(30);
@@ -43,6 +49,8 @@ public sealed class YaraEngineService : IYaraEngineService
     private readonly string? _explicitYaracPath;
     private readonly string? _explicitBundledRulesDir;
     private readonly SemaphoreSlim _rulesLock = new(1, 1);
+    private readonly SemaphoreSlim _exclusionsLock = new(1, 1);
+    private List<YaraFalsePositiveExclusion> _falsePositiveExclusions = new();
 
     private string? _cachedVersion;
     private string? _cachedBuildOrigin;
@@ -86,6 +94,15 @@ public sealed class YaraEngineService : IYaraEngineService
         },
         new YaraTrustedRepository
         {
+            Id = "yara-forge-core",
+            Name = "YARA Forge — curated Core rules",
+            Description = "Curated tiered rules built from vetted community sources by YARA Forge. Each extracted .yar/.yara file is size-bounded and compiled with the local yarac64 before activation.",
+            RepositoryUrl = "https://github.com/YARAHQ/yara-forge",
+            License = "GPL-3.0 project; review each upstream rule source and license before use",
+            RuleArchiveUrl = "https://github.com/YARAHQ/yara-forge/releases/latest/download/yara-forge-rules-core.zip"
+        },
+        new YaraTrustedRepository
+        {
             Id = "yara-rules-community",
             Name = "Yara-Rules / rules (Community Repository)",
             Description = "Community-maintained open-source YARA rule sets covering webshells, capabilities, and suspicious scripts.",
@@ -109,6 +126,7 @@ public sealed class YaraEngineService : IYaraEngineService
     private string CompiledDir => Path.Combine(YaraRootDir, "compiled");
     private string CompiledBundlePath => Path.Combine(CompiledDir, "active_rules.yarc");
     private string StoreStatePath => Path.Combine(YaraRootDir, "rules-state.json");
+    private string FalsePositiveExclusionsPath => Path.Combine(YaraRootDir, "false-positive-exclusions.json");
 
     internal string? FindYaraExecutable() => FindBinary(_explicitYaraPath, "yara64.exe", "yara.exe", "yara");
     internal string? FindYaracExecutable() => FindBinary(_explicitYaracPath, "yarac64.exe", "yarac.exe", "yarac");
@@ -400,6 +418,109 @@ public sealed class YaraEngineService : IYaraEngineService
         }
     }
 
+    public async Task<OperationResult<IReadOnlyList<YaraFalsePositiveExclusion>>> GetFalsePositiveExclusionsAsync(CancellationToken ct = default)
+    {
+        await _exclusionsLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            LoadFalsePositiveExclusionsUnlocked();
+            return OperationResult<IReadOnlyList<YaraFalsePositiveExclusion>>.Ok(
+                _falsePositiveExclusions.ToArray(),
+                $"Loaded {_falsePositiveExclusions.Count} exact-file YARA false-positive exception(s).");
+        }
+        catch (Exception ex)
+        {
+            return OperationResult<IReadOnlyList<YaraFalsePositiveExclusion>>.Fail(
+                $"Could not read YARA false-positive exceptions: {ex.Message}", "EXCLUSION_READ_FAILED");
+        }
+        finally
+        {
+            _exclusionsLock.Release();
+        }
+    }
+
+    public async Task<OperationResult<YaraFalsePositiveExclusion>> AddFalsePositiveExclusionAsync(
+        string filePath,
+        string reason,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+            return OperationResult<YaraFalsePositiveExclusion>.Fail("Choose an existing file to mark as a known false positive.", "FILE_NOT_FOUND");
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 240)
+            return OperationResult<YaraFalsePositiveExclusion>.Fail("Enter a short reason (1–240 characters) for this exception.", "INVALID_REASON");
+
+        try
+        {
+            var fullPath = Path.GetFullPath(filePath);
+            var before = new FileInfo(fullPath);
+            var sha256 = await ComputeFileSha256Async(fullPath, ct).ConfigureAwait(false);
+            var after = new FileInfo(fullPath);
+            if (!after.Exists || before.Length != after.Length || before.LastWriteTimeUtc != after.LastWriteTimeUtc)
+                return OperationResult<YaraFalsePositiveExclusion>.Fail("The file changed while its SHA-256 was being calculated. Retry after it is stable.", "FILE_CHANGED");
+
+            var exclusion = new YaraFalsePositiveExclusion
+            {
+                FilePath = fullPath,
+                Sha256 = sha256,
+                SizeBytes = after.Length,
+                LastWriteTimeUtc = after.LastWriteTimeUtc,
+                Reason = reason.Trim(),
+                AddedAt = DateTimeOffset.UtcNow
+            };
+
+            await _exclusionsLock.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                LoadFalsePositiveExclusionsUnlocked();
+                _falsePositiveExclusions.RemoveAll(item => PathEquals(item.FilePath, fullPath));
+                _falsePositiveExclusions.Add(exclusion);
+                await SaveFalsePositiveExclusionsUnlockedAsync(ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                _exclusionsLock.Release();
+            }
+
+            return OperationResult<YaraFalsePositiveExclusion>.Ok(
+                exclusion,
+                $"Saved an exact-file exception for {Path.GetFileName(fullPath)}. It will be skipped only while its size, timestamp, and SHA-256 still match.");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return OperationResult<YaraFalsePositiveExclusion>.Fail("Adding the exact-file exception was cancelled.", "CANCELLED");
+        }
+        catch (Exception ex)
+        {
+            return OperationResult<YaraFalsePositiveExclusion>.Fail($"Could not save the exact-file exception: {ex.Message}", "EXCLUSION_WRITE_FAILED");
+        }
+    }
+
+    public async Task<OperationResult> RemoveFalsePositiveExclusionAsync(string sha256, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(sha256) || sha256.Length != 64 || !sha256.All(Uri.IsHexDigit))
+            return OperationResult.Fail("A 64-character SHA-256 value is required.", "INVALID_HASH");
+
+        await _exclusionsLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            LoadFalsePositiveExclusionsUnlocked();
+            var removed = _falsePositiveExclusions.RemoveAll(item =>
+                string.Equals(item.Sha256, sha256, StringComparison.OrdinalIgnoreCase));
+            await SaveFalsePositiveExclusionsUnlockedAsync(ct).ConfigureAwait(false);
+            return OperationResult.Ok(removed == 0
+                ? "No matching exact-file exception was found."
+                : $"Removed {removed} exact-file exception(s). Those files will be scanned on future runs.");
+        }
+        catch (Exception ex)
+        {
+            return OperationResult.Fail($"Could not remove the exact-file exception: {ex.Message}", "EXCLUSION_WRITE_FAILED");
+        }
+        finally
+        {
+            _exclusionsLock.Release();
+        }
+    }
+
     public Task<OperationResult<YaraScanReport>> ScanAsync(
         string targetPath,
         IProgress<YaraScanProgress>? progress = null,
@@ -469,11 +590,47 @@ public sealed class YaraEngineService : IYaraEngineService
         var startedAt = DateTimeOffset.UtcNow;
         var stopwatch = Stopwatch.StartNew();
         var errors = new List<YaraScanError>();
+        var falsePositiveExclusions = Array.Empty<YaraFalsePositiveExclusion>();
+        try
+        {
+            await _exclusionsLock.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                LoadFalsePositiveExclusionsUnlocked();
+                falsePositiveExclusions = _falsePositiveExclusions.ToArray();
+            }
+            finally
+            {
+                _exclusionsLock.Release();
+            }
+        }
+        catch (Exception ex)
+        {
+            // Fail open for exclusions (scan the files), but expose the problem in the report.
+            falsePositiveExclusions = Array.Empty<YaraFalsePositiveExclusion>();
+            errors.Add(new YaraScanError
+            {
+                FilePath = FalsePositiveExclusionsPath,
+                Code = "EXCLUSIONS_UNREADABLE",
+                Message = $"Exact-file exclusions were ignored and scanning continued: {ex.Message}"
+            });
+        }
+
         var filesToScan = new List<string>();
         var filesSkipped = 0;
 
         foreach (var rawTarget in targetPaths)
         {
+            if (filesToScan.Count >= MaxScanFiles)
+            {
+                errors.Add(new YaraScanError
+                {
+                    FilePath = displayLabel,
+                    Code = "FILE_COUNT_LIMIT",
+                    Message = $"Scan targets reached the safety limit of {MaxScanFiles:N0} files. Scan a narrower set of targets."
+                });
+                break;
+            }
             if (string.IsNullOrWhiteSpace(rawTarget))
                 continue;
 
@@ -506,6 +663,7 @@ public sealed class YaraEngineService : IYaraEngineService
 
         var matches = new List<YaraRuleMatch>();
         var filesScanned = 0;
+        var filesExcluded = 0;
         var wasCancelled = false;
 
         progress?.Report(new YaraScanProgress
@@ -545,6 +703,7 @@ public sealed class YaraEngineService : IYaraEngineService
                         TotalFiles = filesToScan.Count,
                         MatchesFound = matches.Count,
                         ErrorsCount = errors.Count,
+                        FilesExcluded = filesExcluded,
                         CurrentFile = file,
                         Elapsed = stopwatch.Elapsed
                     });
@@ -564,12 +723,42 @@ public sealed class YaraEngineService : IYaraEngineService
                 continue;
             }
 
+            bool isExcluded;
+            try
+            {
+                isExcluded = await IsExactFalsePositiveExclusionAsync(file, falsePositiveExclusions, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                wasCancelled = true;
+                break;
+            }
+
+            if (isExcluded)
+            {
+                filesExcluded++;
+                filesSkipped++;
+                filesScanned++;
+                progress?.Report(new YaraScanProgress
+                {
+                    FilesScanned = filesScanned,
+                    TotalFiles = filesToScan.Count,
+                    MatchesFound = matches.Count,
+                    ErrorsCount = errors.Count,
+                    FilesExcluded = filesExcluded,
+                    CurrentFile = file,
+                    Elapsed = stopwatch.Elapsed
+                });
+                continue;
+            }
+
             progress?.Report(new YaraScanProgress
             {
                 FilesScanned = filesScanned,
                 TotalFiles = filesToScan.Count,
                 MatchesFound = matches.Count,
                 ErrorsCount = errors.Count,
+                FilesExcluded = filesExcluded,
                 CurrentFile = file,
                 Elapsed = stopwatch.Elapsed
             });
@@ -621,6 +810,7 @@ public sealed class YaraEngineService : IYaraEngineService
                 TotalFiles = filesToScan.Count,
                 MatchesFound = matches.Count,
                 ErrorsCount = errors.Count,
+                FilesExcluded = filesExcluded,
                 CurrentFile = file,
                 Elapsed = stopwatch.Elapsed
             });
@@ -636,16 +826,21 @@ public sealed class YaraEngineService : IYaraEngineService
             TotalRulesLoaded = engineInfo.ActiveRuleCount,
             FilesScanned = filesScanned,
             FilesSkipped = filesSkipped,
+            FilesExcluded = filesExcluded,
             WasCancelled = wasCancelled,
             Matches = matches,
             Errors = errors
         };
 
-        var summary = wasCancelled
+        var exclusionNote = report.FilesExcluded > 0
+            ? $" {report.FilesExcluded} exact-file false-positive exception(s) were honored."
+            : string.Empty;
+        var summary = (wasCancelled
             ? $"YARA scan cancelled after {report.FilesScanned} file(s); {report.Matches.Count} match(es) found."
             : report.ThreatFound
-                ? $"YARA detected {report.Matches.Count} rule match(es) across {report.FilesScanned} scanned file(s)."
-                : $"YARA scan completed cleanly: 0 matches across {report.FilesScanned} file(s) ({report.TotalRulesLoaded} rules).";
+                ? $"YARA detected {report.Matches.Count} rule match(es) across {report.FilesScanned} processed file(s)."
+                : $"YARA scan completed cleanly: 0 matches across {report.FilesScanned} processed file(s) ({report.TotalRulesLoaded} rules).")
+            + exclusionNote;
 
         return OperationResult<YaraScanReport>.Ok(report, summary);
     }
@@ -658,6 +853,9 @@ public sealed class YaraEngineService : IYaraEngineService
             string.Equals(r.Id, repositoryId, StringComparison.OrdinalIgnoreCase));
         if (repo is null)
             return OperationResult<YaraRuleUpdateResult>.Fail($"Unknown trusted repository '{repositoryId}'.", "UNKNOWN_REPO");
+
+        if (!string.IsNullOrWhiteSpace(repo.RuleArchiveUrl))
+            return await DownloadAndValidateArchiveAsync(repo, ct).ConfigureAwait(false);
 
         return await DownloadAndValidateRulesAsync(repo.Name, repo.Id, repo.RuleFileUrls, ct).ConfigureAwait(false);
     }
@@ -682,6 +880,276 @@ public sealed class YaraEngineService : IYaraEngineService
         }
 
         return await DownloadAndValidateRulesAsync(uri.Host, "custom", new[] { uri.ToString() }, ct).ConfigureAwait(false);
+    }
+
+    private async Task<OperationResult<YaraRuleUpdateResult>> DownloadAndValidateArchiveAsync(
+        YaraTrustedRepository repository,
+        CancellationToken ct)
+    {
+        var yarac = FindYaracExecutable();
+        if (yarac is null)
+            return OperationResult<YaraRuleUpdateResult>.Fail("Native YARA compiler (yarac64.exe) was not found.", "YARA_MISSING");
+
+        var stagingDir = Path.Combine(Path.GetTempPath(), "becetti-yara-archive-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(stagingDir);
+        var importedFiles = new List<string>();
+        var rejectedFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var candidateFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var stagedValid = new List<(string FileName, string StagingPath, YaraRuleValidationResult Validation)>();
+        var preserveRecoveryFiles = false;
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, repository.RuleArchiveUrl);
+            request.Headers.UserAgent.ParseAdd("BECETTI-SECURITY/1.0");
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                return OperationResult<YaraRuleUpdateResult>.Fail(
+                    $"Could not download {repository.Name}: HTTP {(int)response.StatusCode} {response.StatusCode}.",
+                    "ARCHIVE_DOWNLOAD_FAILED");
+
+            if (response.Content.Headers.ContentLength is > MaxRuleArchiveDownloadBytes)
+                return OperationResult<YaraRuleUpdateResult>.Fail("The YARA Forge archive exceeds the 25 MB download limit.", "ARCHIVE_TOO_LARGE");
+
+            await using var responseStream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            using var archiveBytes = new MemoryStream();
+            var downloadBuffer = new byte[32 * 1024];
+            int read;
+            while ((read = await responseStream.ReadAsync(downloadBuffer, ct).ConfigureAwait(false)) > 0)
+            {
+                archiveBytes.Write(downloadBuffer, 0, read);
+                if (archiveBytes.Length > MaxRuleArchiveDownloadBytes)
+                    return OperationResult<YaraRuleUpdateResult>.Fail("The YARA Forge archive exceeded the 25 MB download limit.", "ARCHIVE_TOO_LARGE");
+            }
+
+            archiveBytes.Position = 0;
+            using var archive = new System.IO.Compression.ZipArchive(archiveBytes, System.IO.Compression.ZipArchiveMode.Read, leaveOpen: false);
+            if (archive.Entries.Count > MaxRuleArchiveEntries)
+                return OperationResult<YaraRuleUpdateResult>.Fail($"The YARA Forge archive contains more than {MaxRuleArchiveEntries} entries.", "ARCHIVE_ENTRY_LIMIT");
+
+            long expandedBytes = 0;
+            foreach (var entry in archive.Entries)
+            {
+                ct.ThrowIfCancellationRequested();
+                var normalizedEntryPath = entry.FullName.Replace((char)92, '/');
+                var entryName = normalizedEntryPath.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+                if (string.IsNullOrWhiteSpace(entryName) || !IsSupportedRuleExtension(entryName))
+                    continue;
+
+                var entryHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedEntryPath)))[..16].ToLowerInvariant();
+                var fileName = SanitizeRuleFileName($"YaraForge_{entryHash}_{entryName}");
+                candidateFiles.Add(fileName);
+
+                if (entry.Length > MaxRuleFileDownloadBytes)
+                {
+                    rejectedFiles[fileName] = "Rejected: rule file exceeds the 2 MB per-file safety limit.";
+                    continue;
+                }
+
+                expandedBytes += entry.Length;
+                if (expandedBytes > MaxRuleArchiveExpandedBytes)
+                    return OperationResult<YaraRuleUpdateResult>.Fail("The YARA Forge archive expands beyond the 50 MB safety limit.", "ARCHIVE_EXPANSION_LIMIT");
+
+                var stagedPath = Path.Combine(stagingDir, fileName);
+                try
+                {
+                    await using var entryStream = entry.Open();
+                    await using var stagedStream = new FileStream(stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                    var fileBuffer = new byte[16 * 1024];
+                    long fileBytes = 0;
+                    while ((read = await entryStream.ReadAsync(fileBuffer, ct).ConfigureAwait(false)) > 0)
+                    {
+                        fileBytes += read;
+                        if (fileBytes > MaxRuleFileDownloadBytes || expandedBytes - entry.Length + fileBytes > MaxRuleArchiveExpandedBytes)
+                            throw new InvalidOperationException("Expanded YARA Forge archive exceeded its safety limit.");
+                        await stagedStream.WriteAsync(fileBuffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    rejectedFiles[fileName] = $"Could not safely extract rule file: {ex.Message}";
+                    continue;
+                }
+
+                var validation = await CompileSingleRuleForValidationAsync(yarac, stagedPath, ct).ConfigureAwait(false);
+                if (!validation.IsValid)
+                {
+                    rejectedFiles[fileName] = validation.ErrorMessage ?? "Failed yarac64 compilation.";
+                    continue;
+                }
+
+                stagedValid.Add((fileName, stagedPath, validation));
+            }
+
+            if (stagedValid.Count == 0)
+            {
+                var detail = rejectedFiles.Count > 0 ? $" {rejectedFiles.Count} candidate rule file(s) were rejected." : " No .yar/.yara files were found.";
+                return OperationResult<YaraRuleUpdateResult>.Fail(
+                    $"No YARA Forge rules passed validation.{detail} Existing active rules were left untouched.",
+                    "UPDATE_REJECTED");
+            }
+
+            await _rulesLock.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                EnsureDirectories();
+                LoadStoreStateUnlocked();
+
+                var backupDir = Path.Combine(stagingDir, "rollback");
+                Directory.CreateDirectory(backupDir);
+                var previousFiles = Directory.EnumerateFiles(RepoRulesStoreDir)
+                    .Where(path => Path.GetFileName(path).StartsWith("YaraForge_", StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                foreach (var oldFile in previousFiles)
+                    File.Copy(oldFile, Path.Combine(backupDir, Path.GetFileName(oldFile)), overwrite: true);
+
+                var oldStoreStateBytes = File.Exists(StoreStatePath) ? File.ReadAllBytes(StoreStatePath) : null;
+                var oldStoreState = CloneStoreState(_storeState);
+                var hadCompiledBundle = File.Exists(CompiledBundlePath);
+                var compiledBundleBackup = Path.Combine(backupDir, "active_rules_backup.yarc");
+                if (hadCompiledBundle)
+                    File.Copy(CompiledBundlePath, compiledBundleBackup, overwrite: true);
+
+                try
+                {
+                    // Remove only rules previously imported from this repository whose archive paths vanished.
+                    // Invalid files still present in the new archive retain their last known-good compiled copy.
+                    foreach (var oldFile in previousFiles)
+                    {
+                        var oldName = Path.GetFileName(oldFile);
+                        if (candidateFiles.Contains(oldName))
+                            continue;
+
+                        File.Delete(oldFile);
+                        var oldId = MakeRuleId(YaraRuleSource.Repository, oldName);
+                        _storeState.DisabledRuleIds.Remove(oldId);
+                        _storeState.ValidationCache.Remove(oldId);
+                    }
+
+                    foreach (var (fileName, stagedPath, validation) in stagedValid)
+                    {
+                        var destination = Path.Combine(RepoRulesStoreDir, fileName);
+                        File.Copy(stagedPath, destination, overwrite: true);
+                        var ruleId = MakeRuleId(YaraRuleSource.Repository, fileName);
+                        _storeState.DisabledRuleIds.Remove(ruleId);
+                        _storeState.ValidationCache[ruleId] = new CachedRuleValidation
+                        {
+                            Sha256 = ComputeFileSha256(destination),
+                            IsValid = true,
+                            RuleNames = validation.RuleNames.ToList(),
+                            LastValidatedAt = DateTimeOffset.UtcNow
+                        };
+                        importedFiles.Add(fileName);
+                    }
+
+                    var rebuild = await RebuildCompiledRulesUnlockedAsync(ct).ConfigureAwait(false);
+                    if (!rebuild.Success || rebuild.Value is null || !rebuild.Value.CompiledBundleReady)
+                        throw new InvalidOperationException($"The staged YARA Forge rules could not be activated: {rebuild.Message}");
+
+                    await SaveStoreStateAtomicallyAsync(ct).ConfigureAwait(false);
+                }
+                catch (Exception updateError)
+                {
+                    var rollbackErrors = new List<string>();
+                    _storeState = oldStoreState;
+
+                    try
+                    {
+                        foreach (var currentFile in Directory.EnumerateFiles(RepoRulesStoreDir)
+                                     .Where(path => Path.GetFileName(path).StartsWith("YaraForge_", StringComparison.OrdinalIgnoreCase)))
+                            File.Delete(currentFile);
+                    }
+                    catch (Exception ex)
+                    {
+                        rollbackErrors.Add($"could not remove newly staged repository rules: {ex.Message}");
+                    }
+
+                    try
+                    {
+                        foreach (var backupFile in Directory.EnumerateFiles(backupDir)
+                                     .Where(path => !string.Equals(Path.GetFileName(path), Path.GetFileName(compiledBundleBackup), StringComparison.OrdinalIgnoreCase)))
+                            File.Copy(backupFile, Path.Combine(RepoRulesStoreDir, Path.GetFileName(backupFile)), overwrite: true);
+                    }
+                    catch (Exception ex)
+                    {
+                        rollbackErrors.Add($"could not restore prior repository rule files: {ex.Message}");
+                    }
+
+                    try
+                    {
+                        if (oldStoreStateBytes is null)
+                        {
+                            if (File.Exists(StoreStatePath))
+                                File.Delete(StoreStatePath);
+                        }
+                        else
+                        {
+                            File.WriteAllBytes(StoreStatePath, oldStoreStateBytes);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        rollbackErrors.Add($"could not restore the previous rule-state file: {ex.Message}");
+                    }
+
+                    try
+                    {
+                        if (hadCompiledBundle)
+                            File.Copy(compiledBundleBackup, CompiledBundlePath, overwrite: true);
+                        else if (File.Exists(CompiledBundlePath))
+                            File.Delete(CompiledBundlePath);
+                    }
+                    catch (Exception ex)
+                    {
+                        rollbackErrors.Add($"could not restore the previous compiled bundle: {ex.Message}");
+                    }
+
+                    if (rollbackErrors.Count > 0)
+                    {
+                        preserveRecoveryFiles = true;
+                        throw new InvalidOperationException(
+                            $"YARA Forge update failed ({updateError.Message}); rollback was incomplete ({string.Join("; ", rollbackErrors)}). Recovery backups were retained at {stagingDir}.",
+                            updateError);
+                    }
+
+                    throw;
+                }
+            }
+            finally
+            {
+                _rulesLock.Release();
+            }
+
+            var update = new YaraRuleUpdateResult
+            {
+                SourceName = repository.Name,
+                AttemptedCount = candidateFiles.Count,
+                ValidatedAndImportedCount = importedFiles.Count,
+                RejectedCount = rejectedFiles.Count,
+                ImportedFiles = importedFiles,
+                RejectedFiles = rejectedFiles,
+                CompletedAt = DateTimeOffset.UtcNow
+            };
+
+            return OperationResult<YaraRuleUpdateResult>.Ok(
+                update,
+                $"Updated rules from {repository.Name}: {importedFiles.Count} validated & active, {rejectedFiles.Count} rejected safely.");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return OperationResult<YaraRuleUpdateResult>.Fail("YARA Forge update was cancelled; existing active rules were preserved.", "CANCELLED");
+        }
+        catch (Exception ex)
+        {
+            return OperationResult<YaraRuleUpdateResult>.Fail($"YARA Forge update failed: {ex.Message}", "ARCHIVE_UPDATE_FAILED");
+        }
+        finally
+        {
+            if (!preserveRecoveryFiles)
+            {
+                try { if (Directory.Exists(stagingDir)) Directory.Delete(stagingDir, recursive: true); } catch { }
+            }
+        }
     }
 
     private async Task<OperationResult<YaraRuleUpdateResult>> DownloadAndValidateRulesAsync(
@@ -1519,6 +1987,47 @@ public sealed class YaraEngineService : IYaraEngineService
         }
     }
 
+    private static YaraRuleStoreState CloneStoreState(YaraRuleStoreState source)
+    {
+        var clone = new YaraRuleStoreState
+        {
+            DisabledRuleIds = new HashSet<string>(source.DisabledRuleIds ?? new HashSet<string>(), StringComparer.OrdinalIgnoreCase),
+            ValidationCache = new Dictionary<string, CachedRuleValidation>(StringComparer.OrdinalIgnoreCase)
+        };
+
+        foreach (var (key, cached) in source.ValidationCache ?? new Dictionary<string, CachedRuleValidation>())
+        {
+            if (cached is null)
+                continue;
+            clone.ValidationCache[key] = new CachedRuleValidation
+            {
+                Sha256 = cached.Sha256,
+                IsValid = cached.IsValid,
+                RuleNames = cached.RuleNames?.ToList() ?? new List<string>(),
+                ErrorMessage = cached.ErrorMessage,
+                LastValidatedAt = cached.LastValidatedAt
+            };
+        }
+
+        return clone;
+    }
+
+    private async Task SaveStoreStateAtomicallyAsync(CancellationToken ct)
+    {
+        Directory.CreateDirectory(YaraRootDir);
+        var tempPath = StoreStatePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            var json = JsonSerializer.Serialize(_storeState, JsonOptions);
+            await File.WriteAllTextAsync(tempPath, json, ct).ConfigureAwait(false);
+            File.Move(tempPath, StoreStatePath, overwrite: true);
+        }
+        finally
+        {
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+        }
+    }
+
     private void LoadStoreStateUnlocked()
     {
         try
@@ -1528,6 +2037,8 @@ public sealed class YaraEngineService : IYaraEngineService
                 var loaded = JsonSerializer.Deserialize<YaraRuleStoreState>(File.ReadAllText(StoreStatePath), JsonOptions);
                 if (loaded is not null)
                 {
+                    loaded.DisabledRuleIds ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    loaded.ValidationCache ??= new Dictionary<string, CachedRuleValidation>(StringComparer.OrdinalIgnoreCase);
                     _storeState = loaded;
                     return;
                 }
@@ -1567,12 +2078,34 @@ public sealed class YaraEngineService : IYaraEngineService
         {
             if (ct.IsCancellationRequested)
                 break;
+            if (files.Count >= MaxScanFiles)
+            {
+                errors.Add(new YaraScanError
+                {
+                    FilePath = rootDir,
+                    Code = "FILE_COUNT_LIMIT",
+                    Message = $"Enumeration stopped at the safety limit of {MaxScanFiles:N0} files. Scan a narrower folder to inspect the remaining files."
+                });
+                return;
+            }
 
             var dir = pendingDirs.Pop();
             try
             {
                 foreach (var file in Directory.EnumerateFiles(dir))
+                {
+                    if (files.Count >= MaxScanFiles)
+                    {
+                        errors.Add(new YaraScanError
+                        {
+                            FilePath = rootDir,
+                            Code = "FILE_COUNT_LIMIT",
+                            Message = $"Enumeration stopped at the safety limit of {MaxScanFiles:N0} files. Scan a narrower folder to inspect the remaining files."
+                        });
+                        return;
+                    }
                     files.Add(file);
+                }
 
                 foreach (var sub in Directory.EnumerateDirectories(dir))
                 {
@@ -1837,6 +2370,112 @@ public sealed class YaraEngineService : IYaraEngineService
                string.Equals(ext, ".yara", StringComparison.OrdinalIgnoreCase);
     }
 
+    private void LoadFalsePositiveExclusionsUnlocked()
+    {
+        if (!File.Exists(FalsePositiveExclusionsPath))
+        {
+            _falsePositiveExclusions = new List<YaraFalsePositiveExclusion>();
+            return;
+        }
+
+        var json = File.ReadAllText(FalsePositiveExclusionsPath);
+        var loaded = JsonSerializer.Deserialize<List<YaraFalsePositiveExclusion>>(json) ?? new List<YaraFalsePositiveExclusion>();
+        var valid = new List<YaraFalsePositiveExclusion>();
+        foreach (var item in loaded)
+        {
+            if (item is null || string.IsNullOrWhiteSpace(item.FilePath) ||
+                string.IsNullOrWhiteSpace(item.Sha256) || item.Sha256.Length != 64 ||
+                !item.Sha256.All(Uri.IsHexDigit))
+                continue;
+
+            try
+            {
+                valid.Add(new YaraFalsePositiveExclusion
+                {
+                    FilePath = Path.GetFullPath(item.FilePath),
+                    Sha256 = item.Sha256,
+                    SizeBytes = item.SizeBytes,
+                    LastWriteTimeUtc = item.LastWriteTimeUtc,
+                    Reason = item.Reason ?? string.Empty,
+                    AddedAt = item.AddedAt
+                });
+            }
+            catch
+            {
+                // Ignore malformed paths in the persisted list; never let them suppress scans.
+            }
+        }
+
+        _falsePositiveExclusions = valid
+            .GroupBy(item => item.FilePath, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.Last())
+            .ToList();
+    }
+
+    private async Task SaveFalsePositiveExclusionsUnlockedAsync(CancellationToken ct)
+    {
+        Directory.CreateDirectory(YaraRootDir);
+        var tempPath = FalsePositiveExclusionsPath + ".tmp";
+        try
+        {
+            var json = JsonSerializer.Serialize(_falsePositiveExclusions, JsonOptions);
+            await File.WriteAllTextAsync(tempPath, json, ct).ConfigureAwait(false);
+            File.Move(tempPath, FalsePositiveExclusionsPath, overwrite: true);
+        }
+        finally
+        {
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+        }
+    }
+
+    private static bool PathEquals(string left, string right)
+    {
+        try
+        {
+            return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static async Task<string> ComputeFileSha256Async(string path, CancellationToken ct)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, useAsync: true);
+        var hash = await SHA256.HashDataAsync(stream, ct).ConfigureAwait(false);
+        return Convert.ToHexString(hash);
+    }
+
+    internal static async Task<bool> IsExactFalsePositiveExclusionAsync(
+        string filePath,
+        IReadOnlyList<YaraFalsePositiveExclusion> exclusions,
+        CancellationToken ct)
+    {
+        var exclusion = exclusions.FirstOrDefault(item => PathEquals(item.FilePath, filePath));
+        if (exclusion is null)
+            return false;
+
+        try
+        {
+            var file = new FileInfo(filePath);
+            if (!file.Exists || file.Length != exclusion.SizeBytes || file.LastWriteTimeUtc != exclusion.LastWriteTimeUtc)
+                return false;
+
+            var sha256 = await ComputeFileSha256Async(filePath, ct).ConfigureAwait(false);
+            return string.Equals(sha256, exclusion.Sha256, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            // An unreadable or changed file is not excluded; the normal scanner reports its real error.
+            return false;
+        }
+    }
+
     private static string SanitizeRuleFileName(string name)
     {
         var invalid = Path.GetInvalidFileNameChars();
@@ -1898,14 +2537,25 @@ public sealed class YaraEngineService : IYaraEngineService
             using var timeoutCts = new CancellationTokenSource(timeout);
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
 
-            var outTask = process.StandardOutput.ReadToEndAsync(linkedCts.Token);
-            var errTask = process.StandardError.ReadToEndAsync(linkedCts.Token);
+            var outTask = ReadCappedAsync(process.StandardOutput, MaxNativeStdoutCharacters, linkedCts.Token);
+            var errTask = ReadCappedAsync(process.StandardError, MaxNativeStderrCharacters, linkedCts.Token);
 
             await process.WaitForExitAsync(linkedCts.Token).ConfigureAwait(false);
             var output = await outTask.ConfigureAwait(false);
             var error = await errTask.ConfigureAwait(false);
+            if (output.WasTruncated || error.WasTruncated)
+            {
+                var streams = string.Join(" and ", new[]
+                {
+                    output.WasTruncated ? "standard output" : string.Empty,
+                    error.WasTruncated ? "standard error" : string.Empty
+                }.Where(value => value.Length > 0));
+                return OperationResult<NativeProcessRun>.Fail(
+                    $"Native YARA process output exceeded its safe capture limit ({streams}); the scan/compile result was not accepted.",
+                    "OUTPUT_LIMIT_EXCEEDED");
+            }
 
-            return OperationResult<NativeProcessRun>.Ok(new NativeProcessRun(process.ExitCode, output, error));
+            return OperationResult<NativeProcessRun>.Ok(new NativeProcessRun(process.ExitCode, output.Text, error.Text));
         }
         catch (OperationCanceledException)
         {
@@ -1923,6 +2573,26 @@ public sealed class YaraEngineService : IYaraEngineService
         {
             process?.Dispose();
         }
+    }
+
+    private sealed record CappedProcessOutput(string Text, bool WasTruncated);
+
+    private static async Task<CappedProcessOutput> ReadCappedAsync(StreamReader reader, int maxCharacters, CancellationToken ct)
+    {
+        var builder = new StringBuilder(Math.Min(maxCharacters, 64 * 1024));
+        var buffer = new char[8192];
+        var truncated = false;
+        int read;
+        while ((read = await reader.ReadAsync(buffer.AsMemory(), ct).ConfigureAwait(false)) > 0)
+        {
+            var remaining = maxCharacters - builder.Length;
+            if (remaining > 0)
+                builder.Append(buffer, 0, Math.Min(read, remaining));
+            if (read > remaining)
+                truncated = true;
+        }
+
+        return new CappedProcessOutput(builder.ToString(), truncated);
     }
 
     private static void TryKill(Process? process)

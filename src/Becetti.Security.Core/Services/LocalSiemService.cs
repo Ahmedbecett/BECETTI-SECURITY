@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using Becetti.Security.Core.Models;
 
@@ -25,13 +26,13 @@ public sealed class LocalSiemService : ILocalSiemService
         maxEventsPerLog = Math.Clamp(maxEventsPerLog, 10, 150);
 
         var script =
-            "$logs = @('System','Security','Microsoft-Windows-PowerShell/Operational','Microsoft-Windows-Windows Defender/Operational');" +
+            "$logs = @('System','Security','Microsoft-Windows-PowerShell/Operational','Microsoft-Windows-Windows Defender/Operational','Microsoft-Windows-Sysmon/Operational');" +
             "$out = @();" +
             "foreach ($l in $logs) {" +
             $"  try {{ $evts = Get-WinEvent -LogName $l -MaxEvents {maxEventsPerLog} -ErrorAction Stop;" +
             "    foreach ($e in $evts) {" +
             "      $msg = if ($e.Message) { ($e.Message -replace '\\r?\\n',' ') } else { '' };" +
-            "      if ($msg.Length -gt 320) { $msg = $msg.Substring(0,320) };" +
+            "      if ($msg.Length -gt 500) { $msg = $msg.Substring(0,500) };" +
             "      $out += [pscustomobject]@{ LogName=$l; Id=$e.Id; Level=$e.LevelDisplayName; Provider=$e.ProviderName; Time=$e.TimeCreated.ToUniversalTime().ToString('o'); Message=$msg }" +
             "    }" +
             "  } catch { }" +
@@ -99,7 +100,7 @@ public sealed class LocalSiemService : ILocalSiemService
             ProviderName = prov,
             Message = msg,
             Timestamp = ts,
-            MitreTechniqueId = InferMitreForEvent(id, msg)
+            MitreTechniqueId = InferMitreForEvent(id, msg, log)
         });
     }
 
@@ -182,6 +183,109 @@ public sealed class LocalSiemService : ILocalSiemService
             });
         }
 
+        // Rule 6: Sysmon can audit CreateRemoteThread (Event 8) and high-rights
+        // cross-process access (Event 10). Event 10 alone is an indicator, not proof.
+        var sysmonEvents = events.Where(e => e.LogName.Contains("Sysmon", StringComparison.OrdinalIgnoreCase)).ToList();
+        var remoteThreadEvents = sysmonEvents.Where(e => e.EventId == 8).ToList();
+        var processMemoryAccessEvents = sysmonEvents
+            .Where(e => e.EventId == 10 && HasInjectionAccessRights(e.Message))
+            .ToList();
+        var injectionIndicators = remoteThreadEvents.Concat(processMemoryAccessEvents).ToList();
+        if (injectionIndicators.Count > 0)
+        {
+            alerts.Add(new SiemCorrelationAlert
+            {
+                RuleId = "SIEM-006",
+                Title = "Potential Process Injection / Cross-Process Access (Sysmon)",
+                Severity = remoteThreadEvents.Count > 0 ? "High" : "Medium",
+                MitreTechniqueId = "T1055",
+                EventCount = injectionIndicators.Count,
+                Evidence = $"Sysmon recorded {remoteThreadEvents.Count} CreateRemoteThread event(s) and {processMemoryAccessEvents.Count} process-access event(s) with VM write/operation or thread-creation rights. Review source/target process context; access events alone do not confirm injection."
+            });
+        }
+
+        // Rule 7: Windows Security Event 4720 records real account creation.
+        // Generic account creation is Medium severity because legitimate admin work is common.
+        var accountCreatedEvents = events
+            .Where(e => e.EventId == 4720 && e.LogName.Contains("Security", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (accountCreatedEvents.Count > 0)
+        {
+            var accountNames = accountCreatedEvents
+                .Select(ExtractTargetAccountName)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(5)
+                .ToList();
+            alerts.Add(new SiemCorrelationAlert
+            {
+                RuleId = "SIEM-007",
+                Title = "Windows User Account Created (Event 4720)",
+                Severity = "Medium",
+                MitreTechniqueId = "T1136",
+                EventCount = accountCreatedEvents.Count,
+                Evidence = accountNames.Count > 0
+                    ? $"Windows audited {accountCreatedEvents.Count} new account(s): {string.Join(", ", accountNames)}. Verify the creator, purpose, and approval; routine administration can also generate this event."
+                    : $"Windows audited {accountCreatedEvents.Count} user-account creation event(s). Review the account and creator fields; routine administration can also generate this event."
+            });
+        }
+
+        // Hidden-account indicators are intentionally narrow: a newly created
+        // dollar-suffixed account, or an audited write to the Winlogon
+        // SpecialAccounts\\UserList hide-from-logon registry location.
+        var specialAccountsWrites = events.Where(IsSpecialAccountsUserListWrite).ToList();
+        var hiddenAccountEvents = accountCreatedEvents
+            .Where(e => IsHiddenAccountName(ExtractTargetAccountName(e)))
+            .Concat(specialAccountsWrites)
+            .Distinct()
+            .ToList();
+        if (hiddenAccountEvents.Count > 0)
+        {
+            var names = hiddenAccountEvents
+                .Select(ExtractTargetAccountName)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(5)
+                .ToList();
+            alerts.Add(new SiemCorrelationAlert
+            {
+                RuleId = "SIEM-008",
+                Title = "Potential Hidden Account / Logon-Visibility Change",
+                Severity = specialAccountsWrites.Count > 0 ? "High" : "Medium",
+                MitreTechniqueId = specialAccountsWrites.Count > 0 ? "T1112" : "T1136",
+                EventCount = hiddenAccountEvents.Count,
+                Evidence = names.Count > 0 && specialAccountsWrites.Count > 0
+                    ? $"Unusual new-account name(s) {string.Join(", ", names)} coincide with an audited SpecialAccounts\\UserList registry write. Confirm both; the signal is not proof of malicious activity."
+                    : names.Count > 0
+                        ? $"New account name pattern(s) {string.Join(", ", names)} use hidden-style characters or a trailing dollar sign. Verify the accounts; service and administrative naming practices can also be legitimate."
+                        : "An audited write to the Winlogon SpecialAccounts\\UserList path may hide an account from the sign-in screen. Confirm the registry value and account; this heuristic is not proof of malicious activity."
+            });
+        }
+
+        // Rule 9: Correlate account creation with adding the same account to
+        // high-privilege local/domain groups when those events are in the window.
+        var createdNames = accountCreatedEvents
+            .Select(ExtractTargetAccountName)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(name => name!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var privilegedGroupAdds = events.Where(e => e.EventId is 4732 or 4728 or 4756)
+            .Where(e => IsAdministratorGroupEvent(e.Message) &&
+                        createdNames.Contains(ExtractTargetAccountName(e) ?? string.Empty))
+            .ToList();
+        if (privilegedGroupAdds.Count > 0)
+        {
+            alerts.Add(new SiemCorrelationAlert
+            {
+                RuleId = "SIEM-009",
+                Title = "New Account Added to a Privileged Group",
+                Severity = "High",
+                MitreTechniqueId = "T1098",
+                EventCount = privilegedGroupAdds.Count,
+                Evidence = $"{privilegedGroupAdds.Count} audited local/domain group-add event(s) involve an account created in the same collection window. Verify the group, account, and approver."
+            });
+        }
+
         return alerts;
     }
 
@@ -196,7 +300,79 @@ public sealed class LocalSiemService : ILocalSiemService
                lower.Contains("vssadmin delete");
     }
 
-    private static string InferMitreForEvent(int eventId, string msg) => eventId switch
+    internal static string? ExtractTargetAccountName(SiemEventEntry entry)
+    {
+        var message = entry.Message ?? string.Empty;
+        var sectionName = entry.EventId switch
+        {
+            4720 => "New Account:",
+            4732 or 4728 or 4756 => "Member:",
+            _ => string.Empty
+        };
+        var sectionStart = string.IsNullOrEmpty(sectionName)
+            ? 0
+            : message.IndexOf(sectionName, StringComparison.OrdinalIgnoreCase);
+        if (sectionStart < 0)
+            return null;
+
+        var marker = message.IndexOf("Account Name:", sectionStart, StringComparison.OrdinalIgnoreCase);
+        if (marker < 0)
+            return null;
+
+        var valueStart = marker + "Account Name:".Length;
+        var lineEnd = message.IndexOfAny(new[] { '\r', '\n' }, valueStart);
+        var accountName = (lineEnd < 0 ? message[valueStart..] : message[valueStart..lineEnd]).Trim();
+        return string.IsNullOrWhiteSpace(accountName) || accountName == "-" ? null : accountName;
+    }
+
+    private static bool IsHiddenAccountName(string? accountName)
+    {
+        if (string.IsNullOrWhiteSpace(accountName))
+            return false;
+
+        return accountName.EndsWith('$') || accountName.Any(character =>
+            character == '\u200B' || character == '\u200C' || character == '\u200D' ||
+            character == '\u2060' || character == '\uFEFF' || char.IsControl(character));
+    }
+
+    private static bool IsSpecialAccountsUserListWrite(SiemEventEntry entry)
+    {
+        if (entry.EventId is not (4657 or 12 or 13 or 14))
+            return false;
+
+        return entry.Message.Contains("SpecialAccounts", StringComparison.OrdinalIgnoreCase) &&
+               entry.Message.Contains("UserList", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsAdministratorGroupEvent(string message)
+    {
+        return message.Contains("S-1-5-32-544", StringComparison.OrdinalIgnoreCase) ||
+               message.Contains("Administrators", StringComparison.OrdinalIgnoreCase) ||
+               message.Contains("Domain Admins", StringComparison.OrdinalIgnoreCase) ||
+               message.Contains("Enterprise Admins", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool HasInjectionAccessRights(string message)
+    {
+        var marker = message.IndexOf("GrantedAccess", StringComparison.OrdinalIgnoreCase);
+        if (marker < 0)
+            return false;
+
+        var hexStart = message.IndexOf("0x", marker, StringComparison.OrdinalIgnoreCase);
+        if (hexStart < 0)
+            return false;
+
+        var digits = new string(message[(hexStart + 2)..].TakeWhile(Uri.IsHexDigit).ToArray());
+        if (!uint.TryParse(digits, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var accessMask))
+            return false;
+
+        const uint CreateThread = 0x0002;
+        const uint VmOperation = 0x0008;
+        const uint VmWrite = 0x0020;
+        return (accessMask & (CreateThread | VmOperation | VmWrite)) != 0;
+    }
+
+    private static string InferMitreForEvent(int eventId, string msg, string logName) => eventId switch
     {
         4625 => "T1110",
         7045 => "T1543.003",
@@ -204,6 +380,11 @@ public sealed class LocalSiemService : ILocalSiemService
         1116 or 1117 => "T1204.002",
         4104 when IsSuspiciousPowerShellMessage(msg) => "T1059.001",
         4698 => "T1053.005",
+        4720 => "T1136",
+        4732 or 4728 or 4756 => "T1098",
+        4657 => "T1112",
+        12 or 13 or 14 when logName.Contains("Sysmon", StringComparison.OrdinalIgnoreCase) => "T1112",
+        8 or 10 when logName.Contains("Sysmon", StringComparison.OrdinalIgnoreCase) => "T1055",
         _ => string.Empty
     };
 

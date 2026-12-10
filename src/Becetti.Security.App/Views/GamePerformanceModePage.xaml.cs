@@ -20,4 +20,10 @@ public sealed partial class GamePerformanceModePage : Page
         base.OnNavigatedTo(e);
         await ViewModel.InitializeAsync();
     }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        ViewModel.Deactivate();
+        base.OnNavigatedFrom(e);
+    }
 }

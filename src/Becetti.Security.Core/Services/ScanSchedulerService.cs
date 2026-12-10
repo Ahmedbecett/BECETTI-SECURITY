@@ -28,24 +28,30 @@ public sealed class ScanSchedulerService : IScanSchedulerService
     private readonly IYaraEngineService _yara;
     private readonly IWindowsHardeningService _hardening;
     private readonly IEventLogService _events;
+    private readonly IFullscreenActivityMonitorService? _fullscreenMonitor;
 
     private CancellationTokenSource? _cts;
     private readonly object _lock = new();
 
     public bool IsRunning { get; private set; }
     public DateTimeOffset? NextRunUtc { get; private set; }
+    public bool IsPausedForFullscreen => ShouldPauseForFullscreen(
+        _settings.Current.FullscreenQuietModeEnabled,
+        _fullscreenMonitor?.IsFullscreenAppActive == true);
     public event EventHandler<ScheduledScanResult>? ScanCompleted;
 
     public ScanSchedulerService(
         ISettingsService settings,
         IYaraEngineService yara,
         IWindowsHardeningService hardening,
-        IEventLogService events)
+        IEventLogService events,
+        IFullscreenActivityMonitorService? fullscreenMonitor = null)
     {
         _settings = settings;
         _yara = yara;
         _hardening = hardening;
         _events = events;
+        _fullscreenMonitor = fullscreenMonitor;
     }
 
     public void Start()
@@ -87,17 +93,19 @@ public sealed class ScanSchedulerService : IScanSchedulerService
                         : lastRun.AddHours(intervalHours);
                     NextRunUtc = dueAt;
 
-                    if (DateTimeOffset.UtcNow >= dueAt)
-                    {
+                    if (DateTimeOffset.UtcNow >= dueAt && !IsPausedForFullscreen)
                         await RunScheduledAuditNowAsync(ct).ConfigureAwait(false);
-                    }
                 }
                 else
                 {
                     NextRunUtc = null;
                 }
 
-                await Task.Delay(TimeSpan.FromMinutes(10), ct).ConfigureAwait(false);
+                // Re-check frequently while a fullscreen app is active so a due scan
+                // resumes soon after the user returns to the desktop; otherwise retain
+                // the existing low-frequency scheduler wake-up.
+                var delay = IsPausedForFullscreen ? TimeSpan.FromSeconds(15) : TimeSpan.FromMinutes(10);
+                await Task.Delay(delay, ct).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) { }
@@ -226,6 +234,9 @@ public sealed class ScanSchedulerService : IScanSchedulerService
             return OperationResult.Fail($"Policy import failed: {ex.Message}", "IMPORT_ERROR");
         }
     }
+
+    internal static bool ShouldPauseForFullscreen(bool quietModeEnabled, bool fullscreenAppActive) =>
+        quietModeEnabled && fullscreenAppActive;
 
     public void Dispose() => Stop();
 

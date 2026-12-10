@@ -3,8 +3,9 @@
   MICROSOFT STORE SUBMISSION MANIFEST
 
   This is the manifest the .msixupload uploaded to Partner Center is built
-  from. It differs from src/Becetti.Security.App/Package.appxmanifest in
-  exactly ONE respect, and that difference is a hard Microsoft requirement:
+  from. Its Store version is fixed at 1.3.0.0; the sideload CI build stamps a
+  unique fourth component into its build copy so each Windows test package is
+  a distinct upgrade. The Store requires that fourth component to remain 0:
 
     <Identity Version="1.3.0.0" />
 

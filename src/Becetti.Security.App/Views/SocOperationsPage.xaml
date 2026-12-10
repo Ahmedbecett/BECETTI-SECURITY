@@ -85,6 +85,29 @@
                                 </ListView>
                             </StackPanel>
                         </Border>
+
+                        <Border Style="{StaticResource CardStyle}" Padding="16">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="Live Kernel ETW Monitor" FontWeight="SemiBold" FontSize="15" />
+                                <TextBlock Text="Opt-in real-time process starts, suspicious script/proxy execution, unusual user-writable image loads, and outbound TCP connects. Events stay in a bounded local memory buffer; no driver is installed. Kernel session permissions may require Administrator or Performance Log Users membership." TextWrapping="Wrap" Opacity="0.82" />
+                                <Button Content="{Binding EtwToggleLabel}"
+                                        Command="{Binding ToggleEtwMonitorCommand}"
+                                        Style="{StaticResource PrimaryButtonStyle}" />
+                                <TextBlock Text="{Binding EtwStatusText}" TextWrapping="Wrap" FontSize="12" />
+                                <TextBlock Text="{Binding EtwSummary}" TextWrapping="Wrap" Opacity="0.9" />
+                                <ListView ItemsSource="{Binding EtwEvents}" MaxHeight="360" SelectionMode="None">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Spacing="2" Padding="2,6">
+                                                <TextBlock Text="{Binding DisplayLine}" FontWeight="SemiBold" FontSize="12.5" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding Details}" FontFamily="Consolas" FontSize="11" Opacity="0.8" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding RemoteEndpoint}" FontFamily="Consolas" FontSize="11" Opacity="0.8" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </PivotItem>
 

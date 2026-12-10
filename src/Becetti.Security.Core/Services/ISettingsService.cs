@@ -80,6 +80,9 @@ public sealed class AppSettings
     /// </summary>
     public DateTimeOffset? LastCloudSyncAt { get; set; }
 
+    /// <summary>When enabled, fullscreen foreground apps defer scheduled scans and suppress noncritical notifications.</summary>
+    public bool FullscreenQuietModeEnabled { get; set; }
+
     /// <summary>True while Game/Performance Mode is active (power plan switched to High performance).</summary>
     public bool GamePerformanceModeActive { get; set; }
 
@@ -227,4 +230,13 @@ public interface ITokenStore
     Task SaveAsync(AuthTokens tokens, CancellationToken ct = default);
     Task<AuthTokens?> LoadAsync(CancellationToken ct = default);
     Task ClearAsync(CancellationToken ct = default);
+}
+
+/// <summary>Local, per-user DPAPI-protected storage for optional third-party API credentials.</summary>
+public interface IUserSecretStore
+{
+    bool ProtectionActive { get; }
+    Task<string?> GetSecretAsync(string name, CancellationToken ct = default);
+    Task SaveSecretAsync(string name, string secret, CancellationToken ct = default);
+    Task DeleteSecretAsync(string name, CancellationToken ct = default);
 }

@@ -1,7 +1,7 @@
 # Prepares and verifies the Microsoft Store submission manifest.
 #
 # Why this exists: the CI package-msix job stamps a UNIQUE fourth version
-# component (1.0.0.981) into Package.appxmanifest so every sideload build has a
+# component (1.3.0.981) into Package.appxmanifest so every sideload build has a
 # distinct package identity. Microsoft requires the fourth component to be 0
 # for a Store package ("reserved for Store use ... must be left as 0 when you
 # build your package"), so the sideload .msix published on GitHub Releases can

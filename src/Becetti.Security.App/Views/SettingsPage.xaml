@@ -72,6 +72,23 @@
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="VirusTotal Second Opinion (Optional)" Style="{StaticResource ValueStyle}" />
+                    <TextBlock Text="A personal VirusTotal API key is optional. It is stored locally using Windows DPAPI (not in settings.json). When you request a VirusTotal lookup, the key is sent to your configured BECETTI backend over HTTPS and used for that real VirusTotal request. Only enter a key if you trust that backend."
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <PasswordBox x:Name="VirusTotalApiKeyBox" Header="Personal VirusTotal API key"
+                                 PlaceholderText="Paste your optional API key"
+                                 PasswordChanged="VirusTotalApiKeyBox_PasswordChanged" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Save Personal Key" Click="SaveVirusTotalApiKey_Click"
+                                Style="{StaticResource PrimaryButtonStyle}" />
+                        <Button Content="Remove Personal Key" Click="ClearVirusTotalApiKey_Click" />
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind ViewModel.VirusTotalApiKeyStatus, Mode=OneWay}"
+                               Foreground="{StaticResource ElectricBlueBrush}" FontSize="12" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardStyle}">
                 <StackPanel>
                     <TextBlock Text="BECETTI AI" Style="{StaticResource ValueStyle}" />
                     <TextBlock x:Uid="SettingsAiHint" helpers:Loc.Uid="SettingsAiHint" Text="The AI assistant talks only to the BECETTI AI server below — the real AI provider key is never stored in this app. Device-state sharing and chat history are separate, off-by-default opt-ins available on the BECETTI AI page."

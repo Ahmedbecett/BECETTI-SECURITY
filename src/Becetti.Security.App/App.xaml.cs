@@ -69,6 +69,7 @@ public partial class App : Application
         services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<ITokenStore, TokenStore>();
         services.AddSingleton<ISecretStore, SecretStore>();
+        services.AddSingleton<IUserSecretStore, DpapiUserSecretStore>();
         services.AddSingleton<IDefenderService, DefenderService>();
         services.AddSingleton<ISystemInfoService, SystemInfoService>();
         services.AddSingleton<IPcHealthService, PcHealthService>();
@@ -94,6 +95,7 @@ public partial class App : Application
         services.AddSingleton<ISecureVaultService, SecureVaultService>();
         services.AddSingleton<IParentalControlService, ParentalControlService>();
         services.AddSingleton<IGamePerformanceModeService, GamePerformanceModeService>();
+        services.AddSingleton<IFullscreenActivityMonitorService, FullscreenActivityMonitorService>();
         services.AddSingleton<IQuarantineService, QuarantineService>();
         services.AddSingleton<IFileForensicsService, FileForensicsService>();
         services.AddSingleton<IRealTimeYaraGuardService, RealTimeYaraGuardService>();
@@ -129,6 +131,7 @@ public partial class App : Application
         services.AddSingleton<IWindowsPrivacyHardenerService, WindowsPrivacyHardenerService>();
         // 12-Module Enterprise Mega-Suite Core Services
         services.AddSingleton<ILocalSiemService, LocalSiemService>();
+        services.AddSingleton<IEtwMonitoringService, EtwMonitoringService>();
         services.AddSingleton<ILanDiscoveryService, LanDiscoveryService>();
         services.AddSingleton<IPrivacyCleanerService, PrivacyCleanerService>();
         services.AddSingleton<ISoarPlaybookService, SoarPlaybookService>();
@@ -193,7 +196,15 @@ public partial class App : Application
         services.AddHttpClient<IBecettiAiService, BecettiAiService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<ISupportTicketService, SupportTicketService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IYaraEngineService, YaraEngineService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
-        services.AddHttpClient<IThreatIntelligenceService, ThreatIntelligenceService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
+        services.AddHttpClient<IThreatIntelligenceService, ThreatIntelligenceService>()
+            .ConfigurePrimaryHttpMessageHandler(() =>
+            {
+                var handler = NetworkResilientHandler();
+                // Do not let HttpClient automatically carry the personal API-key header
+                // across a redirect, especially HTTPS -> HTTP or to an untrusted host.
+                handler.AllowAutoRedirect = false;
+                return handler;
+            });
         services.AddHttpClient<IDataBreachService, DataBreachService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IIpReputationService, IpReputationService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
         services.AddHttpClient<IPasswordBreachService, PasswordBreachService>().ConfigurePrimaryHttpMessageHandler(NetworkResilientHandler);
@@ -510,6 +521,10 @@ public partial class App : Application
 
     private static void WireAdvancedSecurityGuards(ISettingsService settings, Services.NotificationService notifications, Microsoft.UI.Dispatching.DispatcherQueue uiQueue)
     {
+        var fullscreenMonitor = Services.GetRequiredService<IFullscreenActivityMonitorService>();
+        if (settings.Current.FullscreenQuietModeEnabled)
+            fullscreenMonitor.Start();
+
         var folderGuard = Services.GetRequiredService<IRealTimeYaraGuardService>();
         folderGuard.AutoQuarantineEnabled = settings.Current.RealTimeYaraAutoQuarantine;
         folderGuard.ThreatDetected += (_, ev) =>

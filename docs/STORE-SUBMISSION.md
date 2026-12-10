@@ -85,6 +85,14 @@ Store job rather than uploading a package with the wrong identity.
    features) — see `docs/API.md`.
 4. Hosted privacy policy URL (`store/privacy-policy.md`) and support contact.
 
+## Current Windows version
+
+The product version is **`1.3.0.0`**. The committed Windows sideload manifest
+uses that baseline; CI assigns a unique fourth component to each test MSIX
+(e.g. `1.3.0.<run-derived-revision>`) to ensure Windows recognizes each build
+as a distinct upgrade. The Microsoft Store submission uses **`1.3.0.0`**
+exactly because the Store reserves the fourth component.
+
 ## Steps
 1. `scripts/build.ps1` — build Release x64.
 2. `scripts/test.ps1` — run all tests; must pass.
@@ -422,14 +430,15 @@ here). Two supported ways to build it:
      step, then manually set `Signing method: Do not sign package` on the
      next screen - the resulting package is still uploadable to Partner
      Center by hand, you just skip the in-IDE account linking.)
-   - Version: leave at `1.0.0.0` for the first submission (bump the 3rd
-     number, the Build part, for subsequent updates - e.g. `1.0.1.0`).
+   - Version: use `1.3.0.0` for this release. Keep the fourth component at
+     `0` for the Store; bump the third component for a later Store update
+     (for example, `1.3.1.0`).
    - Architecture: check **x64** only (matches the current pipeline).
    - Leave **Generate app bundle: Never** (a single x64 package, no bundle
      needed for a desktop-only app with one architecture).
 5. Click **Create**. Visual Studio builds in Release and produces, under
    `packaging\Becetti.Security.App.Package\AppPackages\`, a folder
-   containing `BECETTI SECURITY_1.0.0.0_x64.msixupload` (if you picked the
+   containing `BECETTI SECURITY_1.3.0.0_x64.msixupload` (if you picked the
    Store path) - **this exact file is what you upload to Partner Center**.
    If you picked Sideloading + unsigned, you'll get a `.msix` there instead;
    that works too since Partner Center accepts a bare unsigned `.msix` for

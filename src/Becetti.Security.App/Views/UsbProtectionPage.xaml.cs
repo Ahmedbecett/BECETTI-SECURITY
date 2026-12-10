@@ -22,18 +22,9 @@ public sealed partial class UsbProtectionPage : Page
         await ViewModel.LoadAsync();
     }
 
-    /// <summary>
-    /// Sends the selected real removable drive's path to Smart Scan, prefilling the
-    /// Custom Scan target — the user still has to press Start Custom Scan themselves.
-    /// </summary>
-    private void ScanSelectedDrive_Click(object sender, RoutedEventArgs e)
+    /// <summary>Runs an explicit Microsoft Defender custom scan on the selected connected drive.</summary>
+    private async void ScanSelectedDrive_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.SelectedDrive is null)
-        {
-            ViewModel.ErrorMessage = "Select a connected drive first.";
-            return;
-        }
-
-        App.MainWindow?.NavigateTo("Scan", ViewModel.SelectedDrive.RootPath);
+        await ViewModel.ScanSelectedDriveWithDefenderAsync();
     }
 }

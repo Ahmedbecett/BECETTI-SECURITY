@@ -27,6 +27,15 @@
                     <Button x:Uid="RefreshButton" helpers:Loc.Uid="RefreshButton" Content="Refresh" Command="{x:Bind ViewModel.RefreshCommand}" Margin="0,12,0,0" />
                 </StackPanel>
             </Border>
+
+            <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Fullscreen Quiet / Gaming Mode" Style="{StaticResource ValueStyle}" />
+                    <TextBlock Text="When enabled, BECETTI SECURITY detects a fullscreen foreground app locally. Due scheduled scans wait until fullscreen use ends, and noncritical notifications are suppressed; critical security alerts remain enabled." Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <ToggleSwitch Header="Automatically enable fullscreen quiet mode" IsOn="{x:Bind ViewModel.FullscreenQuietModeEnabled, Mode=TwoWay}" />
+                    <TextBlock Text="{x:Bind ViewModel.FullscreenStatusText, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </Page>
