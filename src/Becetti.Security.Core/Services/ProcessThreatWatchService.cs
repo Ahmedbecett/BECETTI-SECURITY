@@ -19,6 +19,7 @@ public interface IProcessThreatWatchService
 /// Detects suspicious process/command-line patterns in real time (LOLBins, credential dumping,
 /// encoded PowerShell, Office->shell chains, injection tooling, etc.).
 /// </summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class ProcessThreatWatchService : IProcessThreatWatchService, IDisposable
 {
     private readonly object _lock = new();
