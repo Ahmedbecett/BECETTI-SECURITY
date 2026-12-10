@@ -619,6 +619,11 @@ jobs:
           "@ | Out-File -FilePath packaging\output\INSTALL.txt -Encoding utf8
 
       - name: Publish signed MSIX + certificate to a GitHub Release
+        # Only from main. A push to a working branch and its merge to main are two
+        # runs of the same commit; both used to publish, so one release ended up
+        # holding two differently-stamped packages of identical code. Branch pushes
+        # still build, sign and verify the package - they just do not publish it.
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

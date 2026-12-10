@@ -59,6 +59,47 @@ Microsoft Store for retail builds and is stamped per CI run for sideload builds.
 - Contract rows serve their specification on `/api/catalog` and
   `/api/catalog/{id}`, so the matrix and the detail page cannot disagree.
 
+### Cross-platform correctness (found by CI annotations, not by guesswork)
+
+The SOC host was written on Linux and its CI annotations exposed five real bugs
+that only appear elsewhere. Each one is fixed at the cause, with a regression test:
+
+- **`serve.py` could not print its own report on Windows.** A cp1252 console
+  cannot encode Arabic titles, arrows or en dashes, so `--once` died with
+  `UnicodeEncodeError` *after* a successful sweep. Streams are now UTF-8, and a
+  new `--out <file>` writes the report straight to disk, so no terminal encoding
+  sits between a sweep and its verifier.
+- **`disk_health` claimed Windows and read `/proc/mounts`.** It now enumerates
+  drives on Windows and degrades honestly when there is no mount table; the
+  POSIX-only `df -Pi` inode pass is skipped where `df` does not exist.
+- **`package_inventory` called `os.uname()`**, which does not exist on Windows, so
+  an optional SBOM write failed the entire inventory. Guarded, with a hostname
+  fallback.
+- **`webshell_hunter` treated a root-only read as an engine failure.** A web root
+  outside the read allow-list (e.g. `/var/www` on a runner) raised out of the
+  guard and reported `error` with zero observations. Such roots are now counted
+  and named; the engine degrades only when nothing readable is left.
+- **`suid_audit` died listing `/etc/sudoers.d`** when the account could not read
+  it - aborting a SUID result that had already been computed. Now reported as a
+  stated limit: "not readable by this account".
+
+### Honesty fixes in the sweep itself
+
+- **A budget-deferred engine no longer looks like one that ran and found
+  nothing.** The placeholder was being written into the store the console reads;
+  it now stays in the sweep report and `coverage.deferred`, and the previous real
+  result is preserved. The host-engine loop is extracted so this is unit-tested.
+- **The CI sweep contract is a testable script** (`soc/scripts/ci_sweep_check.py`)
+  instead of inline YAML: every registered engine must be either a measured state
+  or an explicitly deferred one, the sets must be disjoint, counts must agree, no
+  engine may error, and the five core engines must be `ok`. `tests/test_ci_contract.py`
+  pins each clause with synthetic reports. Failures are emitted as check
+  annotations, which stay readable even when runner logs are not.
+- **`pytest` runs in-process in CI** (`soc/scripts/run_tests_ci.py`) with one
+  annotation per failing test, and the signed package is published to a release
+  from `main` only, so one release no longer holds two differently-stamped
+  packages of identical code.
+
 ### Product shell
 
 - Version unified at **1.3.0.0** across `Directory.Build.props`, both MSIX
@@ -67,6 +108,9 @@ Microsoft Store for retail builds and is stamped per CI run for sideload builds.
   (`1.3.0.<run>`). `scripts/check-version.py` fails if any of those drift.
 - English + Arabic UI throughout the new views, in both the dark and the light
   palette.
+- The captured Zeek corpus (12 logs, 1725 records) is committed again: the root
+  `.gitignore`'s `*.log` rule had silently excluded it, so a fresh clone failed
+  three network-engine tests for a reason unrelated to code.
 
 ## 1.0.0.0 — 2026-11-28
 
