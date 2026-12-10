@@ -3,7 +3,7 @@
 All notable changes to BECETTI SECURITY are recorded here.
 
 The version in the newest `## [x.y.z]` heading is the **product version**. The
-CI pipeline reads it to publish a versioned release (`v1.1.0`) alongside the
+CI pipeline reads it to publish a versioned release (`v1.3.0`) alongside the
 per-commit build. To ship a new version: add a heading and a section describing
 what changed for the customer, in that customer's terms rather than in commit
 message terms.
@@ -14,6 +14,36 @@ component only on the sideload test builds so Windows treats every one as an
 upgrade.
 
 ---
+
+## [1.3.0] — 2026-12-10
+
+### The complete security workstation: SOC analytics, enterprise lab and autonomous defense
+
+Version 1.3.0.0 consolidates every feature line into one release. The app is no
+longer a collection of tools — it is a workstation an analyst can live in.
+
+**Investigation and response.** An embedded PowerShell/CMD terminal, an Enterprise
+Threat Lab (Windows Sandbox launch, AMSI live scanning, unbacked-memory hunting,
+live process threat watching, SIEM/Syslog export), SOC Analytics telemetry
+dashboards, Incident Correlation that stitches alerts into one attack story, and
+live VirusTotal / MalwareBazaar hash lookup with your own API key.
+
+**Autonomous defense.** A Data Breach Monitor watches your email addresses and
+tells you when they appear in new breaches. Self-Healing restores the hosts file
+and critical settings from snapshots when tampering is detected. Behavioral
+Biometrics learns your typing and mouse rhythm and raises an alert when something
+is off. The Threat Mesh shares signed threat indicators with other BECETTI
+devices on your local network. The Anti-Infostealer Shield watches browser and
+wallet data paths and blocks unauthorized access.
+
+**Enterprise control plane.** Organizations, fleet management, enrollment tokens,
+signed commands, patch rings, branding, SLA reporting and a Prometheus/Grafana
+observability stack — plus a platform agent that only runs when the device is
+enrolled.
+
+**Everything else.** ETW kernel telemetry, fullscreen-aware protection, MG Ads
+(with a switch in Settings), Store listing materials, and 514 UI strings in six
+languages.
 
 ## [1.1.0] — 2026-12-08
 

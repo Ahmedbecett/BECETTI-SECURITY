@@ -884,7 +884,7 @@ jobs:
           retention-days: 30
 
       - name: Publish signed MSIX + certificate to a GitHub Release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/arena/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
