@@ -39,9 +39,15 @@ the `.csproj` files, and **not compiled**, so the product build cannot break:
   response, syslog export, AMSI scan, process threat watch, unbacked-memory
   hunter, Windows sandbox, support tickets.
 
-To finish one: reconcile its interfaces with today's Core, uncomment its
-`<Compile>`/`<Page>` lines in the `.csproj`, and enable the matching
-`services.AddSingleton<...>` line in `App.xaml.cs` — in the same change.
+The eight recovered WinUI pages sit in `services/staged-app-modules/Views/`
+(see its README for why a `<Page Remove>` entry is not enough), the ViewModels
+stay in `src/Becetti.Security.App/ViewModels/` excluded from compilation, and the
+services/models in `src/Becetti.Security.Core/` are excluded the same way.
+
+To finish one: reconcile its interfaces with today's Core, move its view back
+into `Views/`, delete its `<Compile Remove>` lines in the App/Core `.csproj`, and
+enable the matching `services.AddSingleton<...>` line in `App.xaml.cs` — in the
+same change.
 
 ## Why not a merge
 

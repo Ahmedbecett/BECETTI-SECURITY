@@ -80,22 +80,6 @@
     <Compile Remove="ViewModels/SupportChatMessage.cs" />
     <Compile Remove="ViewModels/ThreatIntelLookupViewModel.cs" />
     <Compile Remove="Services/BehavioralMouseProbe.cs" />
-    <Page Remove="Views/AntiInfostealerPage.xaml" />
-    <Page Remove="Views/AutonomousDefensePage.xaml" />
-    <Page Remove="Views/EnterpriseLabPage.xaml" />
-    <Page Remove="Views/IncidentCorrelationPage.xaml" />
-    <Page Remove="Views/PowerShellConsolePage.xaml" />
-    <Page Remove="Views/SocAnalyticsPage.xaml" />
-    <Page Remove="Views/SupportAssistantPage.xaml" />
-    <Page Remove="Views/SupportAssistantView.xaml" />
-    <Page Remove="Views/AntiInfostealerPage.xaml.cs" />
-    <Page Remove="Views/AutonomousDefensePage.xaml.cs" />
-    <Page Remove="Views/EnterpriseLabPage.xaml.cs" />
-    <Page Remove="Views/IncidentCorrelationPage.xaml.cs" />
-    <Page Remove="Views/PowerShellConsolePage.xaml.cs" />
-    <Page Remove="Views/SocAnalyticsPage.xaml.cs" />
-    <Page Remove="Views/SupportAssistantPage.xaml.cs" />
-    <Page Remove="Views/SupportAssistantView.xaml.cs" />
   </ItemGroup>
 
 </Project>
