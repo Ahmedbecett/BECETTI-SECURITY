@@ -23,6 +23,9 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
     private readonly INetworkMonitorService _network;
     private readonly IWindowsHardeningService _hardening;
     private readonly IPersistenceHunterService _persistence;
+    private readonly IEventLogService _events;
+    private readonly IYaraEngineService _yara;
+    private readonly ISettingsService _settings;
 
     private int _amsiScans;
     private int _amsiBlocked;
@@ -46,13 +49,19 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
         IThreatFeedService feeds,
         INetworkMonitorService network,
         IWindowsHardeningService hardening,
-        IPersistenceHunterService persistence)
+        IPersistenceHunterService persistence,
+        IEventLogService events,
+        IYaraEngineService yara,
+        ISettingsService settings)
     {
         _watch = watch;
         _feeds = feeds;
         _network = network;
         _hardening = hardening;
         _persistence = persistence;
+        _events = events;
+        _yara = yara;
+        _settings = settings;
     }
 
     public void RecordAmsiScan(AmsiScanResult result, double latencyMs)
@@ -63,8 +72,9 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
             if (result.ShouldBlock) _amsiBlocked++;
             if (result.RiskScore >= 40) _amsiSuspicious++;
             _amsiLatencyTotalMs += Math.Max(0, latencyMs);
-            // heuristic indicator: encoded/obfuscated keywords are in findings
-            if (result.Findings.Any(f => f.Contains("encoded", StringComparison.OrdinalIgnoreCase) || f.Contains("obfuscat", StringComparison.OrdinalIgnoreCase) || f.Contains("Base64", StringComparison.OrdinalIgnoreCase)))
+            if (result.Findings.Any(f => f.Contains("encoded", StringComparison.OrdinalIgnoreCase)
+                                      || f.Contains("obfuscat", StringComparison.OrdinalIgnoreCase)
+                                      || f.Contains("Base64", StringComparison.OrdinalIgnoreCase)))
                 _amsiObfuscated++;
         }
     }
@@ -102,6 +112,8 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
     public async Task<SocAnalyticsSnapshot> GetSnapshotAsync(CancellationToken ct = default)
     {
         var now = DateTimeOffset.UtcNow;
+
+        // Process watch
         var alerts = _watch.GetRecentAlerts(500);
         var last60 = alerts.Where(a => (now - a.DetectedAt).TotalSeconds <= 60).ToList();
         var buckets = new int[12];
@@ -112,6 +124,7 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
             if (bucket >= 0 && bucket < buckets.Length) buckets[bucket]++;
         }
 
+        // Network
         int activeConnections = 0;
         int establishedConnections = 0;
         int listeningPorts = 0;
@@ -135,24 +148,50 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
         }
         catch { }
 
-        int feedTotal = 0;
+        // Threat feed
+        int feedTotal = 0, c2 = 0, domains = 0, hashes = 0;
         string feedStatus = "Not loaded.";
         try
         {
             var feeds = _feeds.GetStatus();
-            feedTotal = feeds.BotnetC2IpCount + feeds.MaliciousDomainCount + feeds.MalwareSha256Count;
+            c2 = feeds.BotnetC2IpCount;
+            domains = feeds.MaliciousDomainCount;
+            hashes = feeds.MalwareSha256Count;
+            feedTotal = feeds.TotalIndicators;
             feedStatus = feeds.Summary;
         }
         catch (Exception ex) { feedStatus = ex.Message; }
+        var feedBreakdown = new List<NameValueMetric>
+        {
+            new() { Name = "C2 IPs (Feodo)", Value = c2 },
+            new() { Name = "Malware domains (URLhaus)", Value = domains },
+            new() { Name = "SHA-256 hashes (MalwareBazaar)", Value = hashes }
+        };
 
-        int hardeningScore = 0;
+        // Hardening
+        int hardeningScore = 0, hardPass = 0, hardWarn = 0, hardFail = 0, hardTotal = 0;
+        var hardeningByCategory = new List<NameValueMetric>();
         try
         {
             var audit = await _hardening.AuditAsync(ct).ConfigureAwait(false);
-            if (audit.Success && audit.Value is not null) hardeningScore = audit.Value.ScorePercent;
+            if (audit.Success && audit.Value is not null)
+            {
+                hardeningScore = audit.Value.ScorePercent;
+                hardPass = audit.Value.PassedCount;
+                hardWarn = audit.Value.WarningCount;
+                hardFail = audit.Value.FailedCount;
+                hardTotal = audit.Value.TotalEvaluated;
+                hardeningByCategory = audit.Value.Checks
+                    .GroupBy(c => string.IsNullOrWhiteSpace(c.Category) ? "General" : c.Category)
+                    .Select(g => new NameValueMetric { Name = g.Key, Value = g.Count(x => !string.Equals(x.Status, "Passed", StringComparison.OrdinalIgnoreCase)) })
+                    .OrderByDescending(x => x.Value)
+                    .Take(8)
+                    .ToList();
+            }
         }
         catch { }
 
+        // Persistence + MITRE
         int persistenceFindings = 0;
         var mitreCounts = new List<NameValueMetric>();
         try
@@ -167,11 +206,66 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
                     .GroupBy(id => id)
                     .Select(g => new NameValueMetric { Name = g.Key, Value = g.Count() })
                     .OrderByDescending(x => x.Value)
-                    .Take(12)
                     .ToList();
             }
         }
         catch { }
+
+        // Full MITRE 24-technique coverage matrix (mapped by product + detection counts from persistence)
+        var detectedById = mitreCounts.ToDictionary(x => x.Name, x => x.Value, StringComparer.OrdinalIgnoreCase);
+        var mitreCoverage = MitreAttackMapper.GetAllMappedTechniques()
+            .Select(t => new MitreCoverageRow
+            {
+                TechniqueId = t.TechniqueId,
+                TechniqueName = t.TechniqueName,
+                Tactic = t.Tactic,
+                DetectionCount = detectedById.TryGetValue(t.TechniqueId, out var n) ? n : 0
+            })
+            .ToList();
+
+        // Event log trends (real events only)
+        var events = new List<SecurityEvent>();
+        try
+        {
+            var recent = await _events.ReadRecentAsync(500, ct).ConfigureAwait(false);
+            if (recent is not null) events = recent.ToList();
+        }
+        catch { }
+
+        var last24 = events.Where(e => (now - e.Timestamp).TotalHours <= 24).ToList();
+        int detections24 = last24.Count(e => IsDetectionEvent(e.Type));
+        int remediations24 = last24.Count(e => IsRemediationEvent(e.Type));
+        double meanRemediationMinutes = ComputeMeanRemediationMinutes(last24);
+
+        // 12 buckets x 2h = last 24h
+        var activityBuckets = new List<NameValueMetric>();
+        for (int i = 11; i >= 0; i--)
+        {
+            var start = now.AddHours(-(i + 1) * 2);
+            var end = now.AddHours(-i * 2);
+            var count = events.Count(e => e.Timestamp >= start && e.Timestamp < end);
+            activityBuckets.Add(new NameValueMetric { Name = $"-{i * 2}h", Value = count });
+        }
+
+        // YARA engine info (real)
+        string yaraVersion = string.Empty;
+        int yaraRules = 0;
+        try
+        {
+            var engine = await _yara.GetEngineInfoAsync(ct).ConfigureAwait(false);
+            if (engine.Success && engine.Value is not null)
+            {
+                yaraVersion = engine.Value.Version ?? string.Empty;
+                yaraRules = engine.Value.ActiveRuleCount > 0 ? engine.Value.ActiveRuleCount : engine.Value.TotalRuleFiles;
+            }
+        }
+        catch { }
+
+        // AI / languages
+        var settings = _settings.Current;
+        bool aiConfigured = !string.IsNullOrWhiteSpace(settings.AiApiBaseUrl);
+        string aiProvider = aiConfigured ? "BECETTI AI (backend)" : "None";
+        int supportedLanguages = 6; // ar/en/fr/es/de/tr
 
         lock (_lock)
         {
@@ -188,15 +282,43 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
                     .ToList();
             }
 
-            var memoryRisk = 0;
-            if (unbacked is not null)
-            {
-                memoryRisk = Math.Min(100, unbacked.SuspiciousFindings * 15);
-            }
+            var memoryRisk = unbacked is null ? 0 : Math.Min(100, unbacked.SuspiciousFindings * 15);
 
             return new SocAnalyticsSnapshot
             {
                 CapturedAt = now,
+
+                SecurityScore = hardeningScore, // real hardening-based score proxy shown in SOC module
+                SecurityGrade = ScoreToGrade(hardeningScore),
+                ProtectionLevel = hardeningScore >= 80 ? "High" : hardeningScore >= 50 ? "Medium" : "At Risk",
+                DefenderRealtimeEnabled = false, // not queried here (Dashboard shows live Defender)
+                FirewallEnabled = false,
+                EventsTotal = events.Count,
+                EventsLast24Hours = last24.Count,
+                DetectionsLast24Hours = detections24,
+                RemediationsLast24Hours = remediations24,
+                MeanRemediationMinutes = meanRemediationMinutes,
+                ThreatActivityBuckets = activityBuckets,
+
+                YaraEngineVersion = !string.IsNullOrWhiteSpace(yara?.EngineVersion) ? yara.EngineVersion : yaraVersion,
+                YaraRulesLoaded = yara?.TotalRulesLoaded ?? yaraRules,
+                YaraLastFilesScanned = yara?.FilesScanned ?? 0,
+                YaraLastMatches = yara?.Matches.Count ?? 0,
+                YaraLastScanSeconds = yara?.Duration.TotalSeconds ?? 0,
+                YaraFilesPerSecond = (yara is not null && yara.Duration.TotalSeconds > 0) ? yara.FilesScanned / yara.Duration.TotalSeconds : 0,
+                YaraMatchCategories = yaraCats,
+
+                ActiveConnections = activeConnections,
+                EstablishedConnections = establishedConnections,
+                ListeningPorts = listeningPorts,
+                ThreatFeedTotalIndicators = feedTotal,
+                ThreatFeedC2Ips = c2,
+                ThreatFeedMalwareDomains = domains,
+                ThreatFeedMalwareHashes = hashes,
+                ThreatFeedStatus = feedStatus,
+                TopRemoteEndpoints = topRemote,
+                ThreatFeedBreakdown = feedBreakdown,
+
                 ProcessWatcherActive = _watch.IsWatching,
                 ProcessAlertsTotal = alerts.Count,
                 ProcessAlertsLast60Seconds = last60.Count,
@@ -205,35 +327,75 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
                 UnbackedProcessesScanned = unbacked?.ProcessesScanned ?? 0,
                 UnbackedThreadsScanned = unbacked?.ThreadsScanned ?? 0,
                 MemoryRiskPercent = memoryRisk,
+                PersistenceFindings = persistenceFindings,
+                MitreTechniqueCounts = mitreCounts.Take(12).ToList(),
+                MitreCoverage = mitreCoverage,
+
+                HardeningScorePercent = hardeningScore,
+                HardeningPassed = hardPass,
+                HardeningWarnings = hardWarn,
+                HardeningFailed = hardFail,
+                HardeningTotal = hardTotal,
+                HardeningByCategory = hardeningByCategory,
+
+                AiConfigured = aiConfigured,
+                AiProvider = aiProvider,
+                SupportedLanguages = supportedLanguages,
+                SiemEventsExportedTotal = _siemEventsExportedTotal,
+                SiemLastExportEps = _siemLastExportEps,
+                SiemLastDestination = _siemLastDestination,
+                SiemLastStatus = _siemLastStatus,
                 SandboxAvailable = _sandboxAvailable,
                 SandboxStatus = _sandboxStatus,
+
                 AmsiScansTotal = _amsiScans,
                 AmsiBlockedTotal = _amsiBlocked,
                 AmsiSuspiciousTotal = _amsiSuspicious,
                 AmsiAvgLatencyMs = _amsiScans > 0 ? _amsiLatencyTotalMs / _amsiScans : 0,
-                AmsiObfuscatedCount = _amsiObfuscated,
-                AmsiObfuscationRatioPercent = _amsiScans > 0 ? (_amsiObfuscated * 100.0 / _amsiScans) : 0,
-                YaraEngineVersion = yara?.EngineVersion ?? string.Empty,
-                YaraRulesLoaded = yara?.TotalRulesLoaded ?? 0,
-                YaraLastFilesScanned = yara?.FilesScanned ?? 0,
-                YaraLastMatches = yara?.Matches.Count ?? 0,
-                YaraLastScanSeconds = yara?.Duration.TotalSeconds ?? 0,
-                YaraFilesPerSecond = (yara is not null && yara.Duration.TotalSeconds > 0) ? yara.FilesScanned / yara.Duration.TotalSeconds : 0,
-                YaraMatchCategories = yaraCats,
-                ActiveConnections = activeConnections,
-                EstablishedConnections = establishedConnections,
-                ListeningPorts = listeningPorts,
-                ThreatFeedTotalIndicators = feedTotal,
-                ThreatFeedStatus = feedStatus,
-                TopRemoteEndpoints = topRemote,
-                HardeningScorePercent = hardeningScore,
-                PersistenceFindings = persistenceFindings,
-                MitreTechniqueCounts = mitreCounts,
-                SiemEventsExportedTotal = _siemEventsExportedTotal,
-                SiemLastExportEps = _siemLastExportEps,
-                SiemLastDestination = _siemLastDestination,
-                SiemLastStatus = _siemLastStatus
+                AmsiObfuscationRatioPercent = _amsiScans > 0 ? (_amsiObfuscated * 100.0 / _amsiScans) : 0
             };
         }
     }
+
+    private static bool IsDetectionEvent(string? type)
+    {
+        if (string.IsNullOrWhiteSpace(type)) return false;
+        var t = type.ToLowerInvariant();
+        return t.Contains("detect") || t.Contains("threat") || t.Contains("malware") || t.Contains("yara.match") || t.Contains("quarantine.add") || t.Contains("blocked");
+    }
+
+    private static bool IsRemediationEvent(string? type)
+    {
+        if (string.IsNullOrWhiteSpace(type)) return false;
+        var t = type.ToLowerInvariant();
+        return t.Contains("remediat") || t.Contains("quarantine") || t.Contains("remove") || t.Contains("clean") || t.Contains("fix") || t.Contains("restore.point");
+    }
+
+    private static double ComputeMeanRemediationMinutes(List<SecurityEvent> events)
+    {
+        // Proxy: average gap between a detection and the next remediation event in the same 24h window.
+        var detections = events.Where(e => IsDetectionEvent(e.Type)).OrderBy(e => e.Timestamp).ToList();
+        var remediations = events.Where(e => IsRemediationEvent(e.Type)).OrderBy(e => e.Timestamp).ToList();
+        if (detections.Count == 0 || remediations.Count == 0) return 0;
+        var deltas = new List<double>();
+        foreach (var d in detections)
+        {
+            var r = remediations.FirstOrDefault(x => x.Timestamp >= d.Timestamp);
+            if (r is not null)
+            {
+                var mins = (r.Timestamp - d.Timestamp).TotalMinutes;
+                if (mins >= 0 && mins <= 24 * 60) deltas.Add(mins);
+            }
+        }
+        return deltas.Count == 0 ? 0 : deltas.Average();
+    }
+
+    private static string ScoreToGrade(int score) => score switch
+    {
+        >= 90 => "A",
+        >= 80 => "B",
+        >= 70 => "C",
+        >= 60 => "D",
+        _ => "E"
+    };
 }

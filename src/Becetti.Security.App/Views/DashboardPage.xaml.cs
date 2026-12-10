@@ -37,6 +37,9 @@ public sealed partial class DashboardPage : Page
     private void OpenEdr_Click(object sender, RoutedEventArgs e) =>
         App.MainWindow?.NavigateTo("EdrCenter", null);
 
+    private void OpenSocAnalytics_Click(object sender, RoutedEventArgs e) =>
+        App.MainWindow?.NavigateTo("SocAnalytics", null);
+
     private void OpenAdvancedDefense_Click(object sender, RoutedEventArgs e) =>
         App.MainWindow?.NavigateTo("AdvancedDefense", null);
 

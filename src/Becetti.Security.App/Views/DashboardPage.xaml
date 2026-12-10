@@ -90,6 +90,7 @@
                                 <Button x:Uid="ScanNowButton" helpers:Loc.Uid="ScanNowButton" Content="Scan Now" Style="{StaticResource PrimaryButtonStyle}" Click="ScanNowButton_Click" />
                                 <Button Content="YARA Engine" Click="OpenYara_Click" />
                                 <Button Content="EDR &amp; Hardening" Click="OpenEdr_Click" />
+                                <Button Content="SOC Analytics" Click="OpenSocAnalytics_Click" />
                             </StackPanel>
                         </StackPanel>
                         <Image Grid.Column="1" Source="Assets/RobotMascotHero.png" Width="116" Height="116" Margin="12,0,0,0" VerticalAlignment="Center">
