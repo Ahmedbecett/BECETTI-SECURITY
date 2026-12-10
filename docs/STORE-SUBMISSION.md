@@ -24,7 +24,7 @@ What was verified in this release preparation:
   MSIX build + WACK run in the Windows GitHub Actions workflow.
 
 Build the Store upload artifact:
-- push tag `store-package-1.3.0.0` (publishes the release), or
+- push tag `store-package-1.3.0.0-release` (publishes the release), or
 - run the **Store package** workflow manually (`workflow_dispatch`).
 
 The workflow produces:
