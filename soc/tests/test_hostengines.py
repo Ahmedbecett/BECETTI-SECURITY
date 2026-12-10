@@ -308,9 +308,12 @@ def test_deferred_engine_is_reported_not_faked(monkeypatch):
 
     report = SweepReport(sweep_id="t", started_at=datetime.now(timezone.utc))
     findings: list = []
-    # budget=0: the first non-core engine starts the clock and runs; the second sees
-    # the clock and is deferred. That is the real code path, not a stub.
-    orch._run_host_engines(ScanContext(), report, findings, set(), 0.0)
+    # A negative budget makes the second engine defer deterministically. budget=0 was
+    # flaky: on Windows time.time() has ~15.6 ms granularity, so the elapsed time
+    # between two calls can be exactly 0.0 and `elapsed > 0` is False. The first
+    # non-core engine always starts the clock and runs; every engine after it sees
+    # `elapsed > budget` with a negative budget, whatever the clock resolution is.
+    orch._run_host_engines(ScanContext(), report, findings, set(), -1.0)
     assert report.deferred == ["fim"], report.deferred
     assert second.calls == 0, "a deferred engine must not be executed"
     # The previous real result survives; the placeholder never reached STORE.
