@@ -12,7 +12,7 @@ namespace Becetti.Security.App.ViewModels;
 /// </summary>
 public sealed class CloudViewModel : ViewModelBase
 {
-    private const string AppVersion = "1.0.0";
+    private static readonly string AppVersion = typeof(CloudViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.3.0";
 
     private readonly ICloudService _cloud;
     private readonly ISettingsService _settings;

@@ -10,23 +10,23 @@ namespace Becetti.Security.App.ViewModels;
 /// </summary>
 public sealed class UpdatesViewModel : ViewModelBase
 {
-    private const string CurrentAppVersion = "1.0.0";
-
     private readonly ICloudService _cloud;
     private readonly IDefenderService _defender;
     private readonly IEventLogService _events;
     private readonly SoundService _sound;
+    private readonly IAppUpdaterService _appUpdater;
 
     private string _appUpdateText = "Not checked yet.";
     private string _signatureText = "Unknown";
     private string _storeText = "Microsoft Store updates are managed by the Store app. BECETTI SECURITY does not install its own updates.";
 
-    public UpdatesViewModel(ICloudService cloud, IDefenderService defender, IEventLogService events, SoundService sound)
+    public UpdatesViewModel(ICloudService cloud, IDefenderService defender, IEventLogService events, SoundService sound, IAppUpdaterService appUpdater)
     {
         _cloud = cloud;
         _defender = defender;
         _events = events;
         _sound = sound;
+        _appUpdater = appUpdater;
         CheckAppUpdatesCommand = new RelayCommand(CheckAppUpdatesAsync);
         UpdateSignaturesCommand = new RelayCommand(UpdateSignaturesAsync);
         RefreshSignaturesCommand = new RelayCommand(LoadSignaturesAsync);
@@ -39,7 +39,7 @@ public sealed class UpdatesViewModel : ViewModelBase
     public string AppUpdateText { get => _appUpdateText; set => SetProperty(ref _appUpdateText, value); }
     public string SignatureText { get => _signatureText; set => SetProperty(ref _signatureText, value); }
     public string StoreText { get => _storeText; set => SetProperty(ref _storeText, value); }
-    public string CurrentVersion => CurrentAppVersion;
+    public string CurrentVersion => _appUpdater.GetCurrentVersion();
 
     public async Task CheckAppUpdatesAsync()
     {
@@ -50,13 +50,13 @@ public sealed class UpdatesViewModel : ViewModelBase
         ClearMessages();
         try
         {
-            var result = await _cloud.CheckUpdatesAsync(CurrentAppVersion);
+            var result = await _cloud.CheckUpdatesAsync(CurrentVersion);
             if (result.Success && result.Value is not null)
             {
                 var u = result.Value;
                 AppUpdateText = u.UpdateAvailable
                     ? $"Version {u.LatestVersion} is available (channel: {u.Channel}).\n{u.ReleaseNotes ?? string.Empty}\nGet it from the Microsoft Store: {u.StoreUrl ?? "see Store app"}"
-                    : $"You are on the latest published version ({CurrentAppVersion}).";
+                    : $"You are on the latest published version ({CurrentVersion}).";
                 await _events.RecordAsync("updates.checked", AppUpdateText, true);
             }
             else

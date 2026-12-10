@@ -79,7 +79,7 @@ public sealed class AppUpdaterService : IAppUpdaterService
         var useEntry = entry?.GetName().Name?.StartsWith("Becetti.Security", StringComparison.OrdinalIgnoreCase) == true;
         var v = (useEntry ? entry!.GetName().Version : null)
                 ?? typeof(AppUpdaterService).Assembly.GetName().Version;
-        return v is null ? "1.0.0.0" : $"{v.Major}.{v.Minor}.{v.Build}.{Math.Max(0, v.Revision)}";
+        return v is null ? "1.3.0.0" : $"{v.Major}.{v.Minor}.{v.Build}.{Math.Max(0, v.Revision)}";
     }
 
     public async Task<OperationResult<AppReleaseInfo>> CheckLatestGitHubReleaseAsync(CancellationToken ct = default)
@@ -216,6 +216,6 @@ public sealed class AppUpdaterService : IAppUpdaterService
     private static string ExtractVersionFromTag(string tag)
     {
         var m = Regex.Match(tag ?? string.Empty, "(\\d+\\.\\d+(?:\\.\\d+)?(?:\\.\\d+)?)");
-        return m.Success ? m.Groups[1].Value : "1.0.0.0";
+        return m.Success ? m.Groups[1].Value : "1.3.0.0";
     }
 }

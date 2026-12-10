@@ -1,5 +1,17 @@
 # BECETTI SECURITY — Microsoft Store Readiness Report
 
+## 1.3.0.0 (current target)
+
+- **Version:** `1.3.0.0` (Store-compliant: 4th component is 0)
+- **Identity:** `Ahmedbecetti.BECETTISECURITY` / `CN=A5D5DC31-4A15-4059-8030-D96C51054596`
+- **Publisher display name:** `Ahmedbecetti`
+- **Architecture:** x64
+- **Capabilities:** `runFullTrust`, `internetClient`
+- **Validated (Linux sandbox):** `scripts/validate_structure.py` PASS, `scripts/prepare-store-package.ps1` PASS, localization 6/6 languages in sync (424 keys)
+- **Validated (Windows CI):** build/test/MSIX/WACK run via GitHub Actions workflows (`ci.yml`, `store-package.yml`)
+
+## 1.0.0.0 (historical record)
+
 Date: 2026-11-20. Repository state: branch `arena/1590a9fd-becetti-security`,
 commit `56aea3d` (plus the doc/script additions made alongside this report).
 

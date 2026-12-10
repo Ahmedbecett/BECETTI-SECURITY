@@ -34,7 +34,7 @@ public sealed class DashboardViewModel : ViewModelBase
     private string _deviceText = "Unknown";
     private string _cloudText = "Not configured";
     private string _lastScanText = "No scan has run yet";
-    private string _appVersion = "1.0.0";
+    private string _appVersion = "1.3.0";
     private ProtectionLevel _protectionLevel = ProtectionLevel.Unknown;
     private SecurityScoreResult _securityScore = new();
     private string _aiBriefingText = "Click 'Generate AI Briefing' for an instant executive security summary based on your live Windows, YARA, and Shield telemetry.";
@@ -308,7 +308,7 @@ public sealed class DashboardViewModel : ViewModelBase
                 ? $"{_settings.Current.LastVerifiedScan.Value.ToLocalTime():g} — {_settings.Current.LastScanSummary}"
                 : "No scan has run yet";
 
-            AppVersion = typeof(DashboardViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
+            AppVersion = typeof(DashboardViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.3.0";
             StatusMessage = "Live command center telemetry updated.";
         }
         finally

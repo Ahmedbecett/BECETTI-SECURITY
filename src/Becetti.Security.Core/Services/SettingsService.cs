@@ -43,6 +43,9 @@ public sealed class SettingsService : ISettingsService
                 {
                     "ar" => "ar",
                     "fr" => "fr",
+                    "es" => "es",
+                    "de" => "de",
+                    "tr" => "tr",
                     _ => "en"
                 };
                 Current = new AppSettings

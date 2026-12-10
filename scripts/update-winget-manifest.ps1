@@ -10,8 +10,8 @@
 #
 # Usage (run on Windows against an already-published asset):
 #   .\scripts\update-winget-manifest.ps1 -Tag msix-test-4d18851 `
-#       -AssetName BECETTI-SECURITY_1.0.0.1171_x64.msix `
-#       -PackagePath .\BECETTI-SECURITY_1.0.0.1171_x64.msix
+#       -AssetName BECETTI-SECURITY_1.3.0.0_x64.msix `
+#       -PackagePath .\BECETTI-SECURITY_1.3.0.0_x64.msix
 param(
     [Parameter(Mandatory = $true)][string]$Tag,
     [Parameter(Mandatory = $true)][string]$AssetName,

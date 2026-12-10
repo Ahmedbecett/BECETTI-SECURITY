@@ -1,5 +1,37 @@
 # Microsoft Store Submission — Release Procedure
 
+## 1.3.0.0 — Store submission preparation (this release)
+
+Version bump to **1.3.0.0** (fourth component `0`, as required by Microsoft
+Store). The same Partner Center identity is preserved:
+
+- **Package/Identity/Name:** `Ahmedbecetti.BECETTISECURITY`
+- **Package/Identity/Publisher:** `CN=A5D5DC31-4A15-4059-8030-D96C51054596`
+- **Package/Identity/Version:** `1.3.0.0`
+- **Package/Identity/ProcessorArchitecture:** `x64`
+- **Package/Properties/PublisherDisplayName:** `Ahmedbecetti`
+- **Capabilities (only):** `runFullTrust`, `internetClient`
+
+What was verified in this release preparation:
+- All version sources bumped consistently (`Directory.Build.props`,
+  app + store manifests, wapproj, packaging scripts, CI/store workflows,
+  API version, in-app About/Updates/Dashboard/Cloud/Contact version sources).
+- `scripts/prepare-store-package.ps1` passes (identity, version rules,
+  capabilities, assets, resource languages).
+- `scripts/validate_structure.py` passes (XML/JSON/C# structure).
+- Localization catalogs remain in sync (6 languages, 424 keys each, no drift).
+- Core/Api source compiles structurally (braces/XML validated); full WinUI
+  MSIX build + WACK run in the Windows GitHub Actions workflow.
+
+Build the Store upload artifact:
+- push tag `store-package-1.3.0.0` (publishes the release), or
+- run the **Store package** workflow manually (`workflow_dispatch`).
+
+The workflow produces:
+- `BECETTI-SECURITY_1.3.0.0_x64.msixupload` (unsigned, for Partner Center)
+- `store-package-verification.txt` (identity/capabilities/payload/SHA-256)
+- `WACK-REPORT.xml` (must be all PASS, exit code 0)
+
 ## Prerequisites
 1. Windows 10/11 machine with .NET 8 SDK, Windows SDK, Visual Studio 2022
    (or the CI pipeline) for the WinUI 3 build.
