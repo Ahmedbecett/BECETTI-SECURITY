@@ -266,3 +266,53 @@ def test_engine_registry_exposes_core_and_host_engines_separately():
     assert host_ids & CORE == set()
     ordered = [e.engine_id for e in REGISTRY.all()]
     assert ordered[:8] == ["defender", "yara", "clamav", "eventlog", "sysmon", "sigma", "osquery", "zeek"]
+
+
+# --------------------------------------------------- deferred engines (honesty)
+def test_deferred_engine_is_reported_not_faked(monkeypatch):
+    """A budget-deferred engine must never look like one that ran and found nothing.
+
+    The server retries it on the next tick; the console reads STORE. If the sweep
+    wrote the placeholder into STORE, the contract view would show the engine as
+    executed with zero findings - the exact failure mode this host exists to avoid.
+    """
+    from datetime import datetime, timezone
+
+    from becetti_soc.orchestrator import Orchestrator
+    from becetti_soc.state import STORE
+
+    class _FakeEngine:
+        def __init__(self, engine_id):
+            self.engine_id = engine_id
+            self.name = engine_id
+            self.post_sweep = False
+            self.calls = 0
+
+        def safe_run(self, ctx):
+            self.calls += 1
+            now = datetime.now(timezone.utc)
+            return EngineResult(engine_id=self.engine_id, engine_name=self.name,
+                                state="ok", started_at=now, finished_at=now,
+                                records_in=1, detail="ran"), []
+
+    from becetti_soc.engines.base import ScanContext
+    from becetti_soc.models import EngineResult
+    from becetti_soc.orchestrator import Orchestrator, SweepReport
+
+    orch = Orchestrator()
+    # Two engines: the first consumes the (zero) budget, the second must defer.
+    first, second = _FakeEngine("canary_guard"), _FakeEngine("fim")
+    sentinel = object()
+    STORE.engine_results["fim"] = sentinel                  # previous real result
+    monkeypatch.setattr("becetti_soc.orchestrator.REGISTRY.all", lambda: [first, second])
+
+    report = SweepReport(sweep_id="t", started_at=datetime.now(timezone.utc))
+    findings: list = []
+    # budget=0: the first non-core engine starts the clock and runs; the second sees
+    # the clock and is deferred. That is the real code path, not a stub.
+    orch._run_host_engines(ScanContext(), report, findings, set(), 0.0)
+    assert report.deferred == ["fim"], report.deferred
+    assert second.calls == 0, "a deferred engine must not be executed"
+    # The previous real result survives; the placeholder never reached STORE.
+    assert STORE.engine_results["fim"] is sentinel
+    assert "deferred" in [e["state"] for e in report.engines]

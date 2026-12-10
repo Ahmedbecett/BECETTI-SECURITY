@@ -58,6 +58,9 @@ class Orchestrator:
         self.last_report: SweepReport | None = None
         self.history: list[dict] = []
         self.cursor: dict[str, dict] = {}
+        #: Last real result per engine, so the console can keep showing a measured
+        #: value while an engine waits for its turn instead of a blank.
+        self._last_good: dict[str, object] = {}
         self._last_window: list[Event] = []
         self._booted = False
 
@@ -125,6 +128,45 @@ class Orchestrator:
         return events, sources
 
     # ------------------------------------------------------------------- sweep
+    def _run_host_engines(self, ctx, report: SweepReport, all_findings: list,
+                          core_ids: set[str], budget: float) -> None:
+        """Run the non-core host engines inside a wall-clock budget.
+
+        The eight telemetry engines always run. Catalogue host engines share
+        ``budget`` seconds so a slow filesystem can never stall the console; an
+        engine that runs out of budget is recorded as ``deferred`` for the next
+        tick - never silently skipped, never executed as a placeholder, and never
+        written to STORE, because a placeholder there would look exactly like
+        "this engine ran and found nothing".
+        """
+        host_started = 0.0
+        for engine in REGISTRY.all():
+            if getattr(engine, "post_sweep", False):
+                continue                       # executed in phase 2 (after the upsert)
+            if engine.engine_id not in core_ids:
+                if host_started == 0.0:
+                    host_started = time.time()
+                elif (time.time() - host_started) > budget:
+                    previous = STORE.engine_result(engine.engine_id)
+                    previous_version = getattr(previous, "version", "") or ""
+                    result = EngineResult(
+                        engine_id=engine.engine_id, engine_name=engine.name,
+                        state="deferred", started_at=utcnow(), finished_at=utcnow(),
+                        version=previous_version,
+                        detail=("Deferred: the host-engine time budget "
+                                f"({budget:.0f}s) was exhausted this tick; it runs on the next one."),
+                    )
+                    report.engines.append(result.to_dict())
+                    report.deferred.append(engine.engine_id)
+                    continue
+            result, findings = engine.safe_run(ctx)
+            report.engines.append(result.to_dict())
+            all_findings.extend(findings)
+            if result.state in ("ok", "degraded", "not_installed", "error"):
+                self._last_good[engine.engine_id] = result
+            if result.error:
+                report.errors.append(f"{result.engine_name}: {result.error[:300]}")
+
     def sweep(self, full: bool = False, targets: list[Path] | None = None,
               auto_samples: bool = False) -> SweepReport:
         if not self._lock.acquire(blocking=False):
@@ -165,31 +207,7 @@ class Orchestrator:
             # on the next tick — never silently skipped and never faked.
             core_ids = {e.engine_id for e in REGISTRY.core()}
             budget = float(os.environ.get("BECETTI_SOC_HOST_BUDGET", "60"))
-            host_started = 0.0
-            for engine in REGISTRY.all():
-                if getattr(engine, "post_sweep", False):
-                    continue                       # executed in phase 2 (after the upsert)
-                if engine.engine_id not in core_ids:
-                    if host_started == 0.0:
-                        host_started = time.time()
-                    elif (time.time() - host_started) > budget:
-                        previous = STORE.engine_result(engine.engine_id)
-                        result = EngineResult(
-                            engine_id=engine.engine_id, engine_name=engine.name,
-                            state="deferred", started_at=utcnow(), finished_at=utcnow(),
-                            version=previous.version if previous else "",
-                            detail=("Deferred: the host-engine time budget "
-                                    f"({budget:.0f}s) was exhausted this tick; it runs on the next one."),
-                        )
-                        STORE.set_engine_result(result)
-                        report.engines.append(result.to_dict())
-                        report.deferred.append(engine.engine_id)
-                        continue
-                result, findings = engine.safe_run(ctx)
-                report.engines.append(result.to_dict())
-                all_findings.extend(findings)
-                if result.error:
-                    report.errors.append(f"{result.engine_name}: {result.error[:300]}")
+            self._run_host_engines(ctx, report, all_findings, core_ids, budget)
 
             fresh = STORE.upsert_findings(all_findings)
 
@@ -200,6 +218,8 @@ class Orchestrator:
                 result, findings = engine.safe_run(ctx)
                 report.engines.append(result.to_dict())
                 all_findings.extend(findings)
+                if result.state in ("ok", "degraded", "not_installed", "error"):
+                    self._last_good[engine.engine_id] = result
                 if result.error:
                     report.errors.append(f"{result.engine_name}: {result.error[:300]}")
             if any(getattr(e, "post_sweep", False) for e in REGISTRY.all()):
