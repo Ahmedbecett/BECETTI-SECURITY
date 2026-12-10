@@ -107,7 +107,13 @@ def assess_risk(findings: Iterable[Finding], engine_results: Iterable[EngineResu
 
 
 def assess_posture(engine_results: list[EngineResult], host_metrics: dict) -> PostureAssessment:
-    """Coverage health: which of the eight sensors is genuinely live right now."""
+    """Coverage health across the whole engine fleet.
+
+    The eight telemetry sensors keep their explicit weights (they are what actually
+    produces network/endpoint evidence). Catalogue host engines contribute a
+    *coverage* component: of all engines that exist, how many really executed. An
+    engine that is ``not_installed`` earns nothing, ``degraded`` earns 45%.
+    """
     results = {r.engine_id: r for r in engine_results}
     factors: list[dict] = []
     earned = 0.0
@@ -139,6 +145,23 @@ def assess_posture(engine_results: list[EngineResult], host_metrics: dict) -> Po
             factors.append({"engine": "host", "state": "degraded", "weight": 0,
                             "earned": 0, "note": f"Low disk headroom ({cushion:.1f}% free)"})
             earned -= 3
+
+    # Fleet coverage: 25 points of the posture score, weighted by how much of the
+    # contract actually ran.  This is computed from engine results only — a planned
+    # engine has no result and is therefore *not* counted here (catalogue.plan()
+    # reports contract coverage separately, with its own denominator).
+    executed = [r for r in results.values() if r.state in ("ok", "degraded", "not_installed", "error")]
+    if executed:
+        ok = sum(1 for r in executed if r.state == "ok")
+        part = sum(1 for r in executed if r.state == "degraded")
+        coverage = (ok + 0.45 * part) / len(executed)
+        factors.append({
+            "engine": "fleet", "state": "ok" if coverage > 0.85 else "degraded",
+            "weight": 25, "earned": round(25 * coverage, 1),
+            "note": f"{ok}/{len(executed)} registered engines executed cleanly",
+        })
+        earned += 25 * coverage
+        total += 25
 
     score = max(0, min(100, round((earned / total) * 100 if total else 0)))
     grade = "A" if score >= 90 else "B" if score >= 78 else "C" if score >= 62 else "D" if score >= 45 else "F"
@@ -185,15 +208,22 @@ def host_metrics() -> dict:
     return metrics
 
 
-def engine_health(engine_results: list[EngineResult]) -> dict:
-    states = Counter(r.state for r in engine_results)
+def engine_health(engine_results: list[EngineResult] | Iterable[EngineResult]) -> dict:
+    results = list(engine_results)
+    states = Counter(r.state for r in results)
     ok = states.get("ok", 0)
     total = sum(states.values()) or 1
+    #: Engines that are registered and *can* run on this host right now.
+    executable = ok + states.get("degraded", 0)
     return {
-        "score": round(100 * ok / total),
+        "score": round(100 * (ok + 0.5 * states.get("degraded", 0)) / total),
         "ok": ok,
         "degraded": states.get("degraded", 0),
         "not_installed": states.get("not_installed", 0),
         "error": states.get("error", 0),
         "total": total,
+        "executable": executable,
+        "core_ok": sum(1 for r in results
+                       if r.engine_id in CORE_ENGINES and r.state in ("ok", "degraded")),
+        "core_total": len([r for r in results if r.engine_id in CORE_ENGINES]) or len(CORE_ENGINES),
     }

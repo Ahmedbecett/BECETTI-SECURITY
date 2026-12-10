@@ -1,0 +1,5 @@
+invoice_id,card_number,cardholder,expiry,cvv,email
+INV-2024-0912,4111 1111 1111 1111,A. Customer,09/27,123,a.customer@example.com
+INV-2024-0913,5500 0000 0000 0004,B. Customer,04/26,456,b.customer@example.com
+INV-2024-0914,3400 000000 00000,C. Customer,11/28,789,c.customer@example.com
+INV-2024-0915,DE00 3704 0044 0532 0130 00,D. Kunde,01/29,321,d.kunde@example.com

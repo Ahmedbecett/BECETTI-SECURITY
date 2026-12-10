@@ -67,7 +67,8 @@ live charts, health & risk gauges, one console per engine).
 python -m pip install -r soc/requirements.txt
 python soc/serve.py --probe                       # honest per-engine availability
 python soc/serve.py                               # console on http://localhost:8787
-python -m pytest soc/tests -q                     # 29 verification tests
+python -m pytest soc/tests -q                     # 53 verification tests
+python soc/scripts/catalog_audit.py               # regenerate the 150-engine status matrix
 ```
 
 | Engine | What actually runs | Example real detection |
@@ -86,6 +87,27 @@ and produce **zero** findings — nothing is ever simulated. Every finding carri
 the artifact path + line offset or the command line that produced it.
 See [`soc/README.md`](soc/README.md) and [`soc/third-party-notices.md`](soc/third-party-notices.md).
 
+### The 150-engine contract, measured rather than claimed
+
+The engineering specification lists 150 engines across 10 categories. All 150 are
+in the catalogue, and every row carries the status the host can actually prove:
+
+| Status | Rows | Meaning |
+| :-- | --: | :-- |
+| `ok` / `degraded` / `not_installed` | **64** | a real engine executes in this repository (`soc/becetti_soc/hostengines`, 45 engines + the 8 telemetry engines) |
+| `in-app` | **34** | implemented in the WinUI app (`src/Becetti.Security.Core/Services`), not run by the SOC host |
+| `planned` | **48** | no engine exists yet; such a row can never produce a finding |
+
+94.1 % of the host-engine rows executed during the sweep that generated
+[`soc/CATALOG.md`](soc/CATALOG.md); the 4 that did not are Defender (no Windows),
+ClamAV (not installed), WFP filters (Windows-only) and the host firewall audit (no
+nft/iptables on the box) — each reports its install hint instead of a verdict.
+Items 36-72 of the brief were truncated (the text jumps 35 → 73); the 40 affected
+rows are flagged `reconstructed` in the console and in the API. Nothing in the
+matrix is hand-written: `soc/scripts/catalog_audit.py` regenerates it and fails
+the build when an invariant breaks (a planned row claiming an engine, a blocked
+engine that produced findings, a mismatch between the 150 rows and the registry).
+
 ---
 
 ## 🗂️ Repository Structure
@@ -95,7 +117,7 @@ See [`soc/README.md`](soc/README.md) and [`soc/third-party-notices.md`](soc/thir
 - `tests/Becetti.Security.Core.Tests/` — Comprehensive xUnit test suite covering Core engines, EDR, Hardening, Forensics, Localization parity, and Global Wave services
 - `backend/becetti-ai/` — Vercel-hosted BECETTI AI backend proxy + Official 6-language Global Website (`https://becetti-ai-backend.vercel.app`)
 - `packaging/winget/` — Official Winget package manifest
-- `soc/` — Real-engine SOC host (Python, stdlib control plane) + live console, real SigmaHQ/YARA rule packs, captured telemetry corpus and 29 verification tests
+- `soc/` — Real-engine SOC host (Python, stdlib control plane) + live console, 45 catalogue host engines, the 150-engine status matrix, real SigmaHQ/YARA/CVE feeds, captured telemetry corpus and 53 verification tests
 
 ---
 

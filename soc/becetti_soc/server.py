@@ -11,7 +11,11 @@ Routes (prefix ``/api``):
   GET  /api/events                  normalised telemetry (filter by source/channel/eid)
   GET  /api/attack                  ATT&CK coverage from real detections
   GET  /api/graph                   hosts / engines / destinations relationship graph
+  GET  /api/timeline                per-minute telemetry volume by source
   GET  /api/rules                   Sigma + YARA inventory
+  GET  /api/catalog                 all 150 contracted engines with honest status
+  GET  /api/catalog/{id}            one catalogue item: spec, status, dependencies
+  GET  /api/catalog/{id}/run        execute that item's backing host engine now
   GET  /api/stream                  Server-Sent Events feed (metrics, findings, engines)
   POST /api/sweep                   force a sweep (?full=1, ?auto=1)
   POST /api/scan                    multi-engine scan of a real path
@@ -35,6 +39,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from .config import PATHS, SETTINGS
+from . import catalog
 from .engines import REGISTRY
 from .models import Finding, iso, utcnow
 from .orchestrator import ORCHESTRATOR
@@ -194,6 +199,19 @@ class SocHandler(BaseHTTPRequestHandler):
             self._json(self._rules())
             return
 
+        if route == "/api/catalog":
+            self._json(self._catalog())
+            return
+
+        if route.startswith("/api/catalog/"):
+            item_id = route.split("/")[3]
+            payload = self._catalog_item(item_id)
+            if payload is None:
+                self._json({"error": "unknown catalogue item"}, 404)
+                return
+            self._json(payload)
+            return
+
         if route == "/api/report":
             fmt = (q.get("format") or "json").lower()
             payload = report_payload(STORE)
@@ -230,6 +248,27 @@ class SocHandler(BaseHTTPRequestHandler):
             report = ORCHESTRATOR.scan_targets([Path(t) for t in targets],
                                               engines=runtimes)
             self._json(report)
+            return
+
+        if route.startswith("/api/catalog/") and route.endswith("/run"):
+            item_id = route.split("/")[3]
+            item = catalog.get(item_id)
+            if item is None:
+                self._json({"error": "unknown catalogue item"}, 404)
+                return
+            engine = REGISTRY.get(item.engine_id)
+            if engine is None:
+                self._json({"error": "this catalogue item is not backed by a host engine",
+                            "item": item.to_dict()}, 409)
+                return
+            from .engines.base import ScanContext
+            ctx = ScanContext(events=STORE.all_events()[-8000:], targets=[], full=True,
+                              host=STORE.host_metrics)
+            result, findings = engine.safe_run(ctx)
+            STORE.upsert_findings(findings)
+            self._json({"item": item.to_dict(), "result": result.to_dict(),
+                        "findings": [f.to_dict() for f in findings[:50]],
+                        "at": iso(utcnow())})
             return
 
         if route.startswith("/api/engines/") and route.endswith("/probe"):
@@ -434,6 +473,66 @@ class SocHandler(BaseHTTPRequestHandler):
             "yara": {"files": yara_files, "count": len(yara_files),
                      "compiled": getattr(yara, "_compile_stats", {}) if yara else {}},
         }
+
+    # --------------------------------------------------------------- catalogue
+    def _catalog(self) -> dict:
+        """The 150-engine contract, joined to what actually ran on this host."""
+        results = {r.engine_id: r for r in STORE.engine_list()}
+        findings = STORE.finding_list()
+        per_engine = Counter(f.engine for f in findings)
+        sev_by_engine: dict[str, Counter] = defaultdict(Counter)
+        for f in findings:
+            sev_by_engine[f.engine][f.severity] += 1
+        rows = []
+        for item in catalog.iter_items():
+            row = item.to_dict()
+            result = results.get(item.engine_id) if item.engine_id else None
+            row["runtime"] = None if result is None else {
+                "state": result.state, "detail": result.detail, "version": result.version,
+                "duration_ms": result.duration_ms, "records_in": result.records_in,
+                "findings": result.findings_out, "install_hint": result.install_hint,
+                "command": result.command, "error": result.error,
+                "finished_at": iso(result.finished_at),
+            }
+            row["findings"] = per_engine.get(item.engine_id, 0) if item.engine_id else 0
+            row["by_severity"] = dict(sev_by_engine.get(item.engine_id, {})) if item.engine_id else {}
+            # Effective status: the contract status, narrowed by what the host proved.
+            if item.status == catalog.STATUS_HOST:
+                if result is None:
+                    row["effective"] = "not_registered"
+                elif result.state in ("ok", "degraded", "error", "not_installed"):
+                    row["effective"] = result.state
+                else:
+                    row["effective"] = result.state
+            else:
+                row["effective"] = item.status
+            rows.append(row)
+        summary = catalog.summary()
+        summary["executed"] = sum(1 for r in rows if r["effective"] in ("ok", "degraded"))
+        summary["blocked"] = sum(1 for r in rows if r["effective"] in ("not_installed", "error"))
+        summary["contract_coverage"] = round(
+            100 * summary["executed"] / max(1, summary["total"]), 1)
+        summary["host_coverage"] = round(
+            100 * summary["executed"] / max(1, summary["host"]), 1)
+        return {
+            "summary": summary,
+            "categories": catalog.CATEGORIES,
+            "items": rows,
+            "generated_at": iso(utcnow()),
+        }
+
+    def _catalog_item(self, item_id: str) -> dict | None:
+        item = catalog.get(item_id)
+        if item is None:
+            return None
+        payload = self._catalog()
+        for row in payload["items"]:
+            if row["id"] == item_id:
+                row["sibling_engines"] = [i.id for i in catalog.BY_ENGINE.get(item.engine_id, [])]
+                result = next((r for r in STORE.engine_list() if r.engine_id == item.engine_id), None)
+                row["probe"] = result.to_dict() if result else None
+                return row
+        return None
 
     def _timeline(self, q: dict) -> dict:
         minutes = int(q.get("minutes") or 120)

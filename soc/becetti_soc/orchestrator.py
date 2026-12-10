@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from . import catalog
 from .config import PATHS, SETTINGS
 from .engines.base import REGISTRY, ScanContext
 from .ingest import SUPPORTED_SUFFIXES, load_artifact
@@ -30,6 +31,8 @@ class SweepReport:
     findings: int = 0
     new_findings: int = 0
     engines: list[dict] = field(default_factory=list)
+    deferred: list[str] = field(default_factory=list)
+    coverage: dict = field(default_factory=dict)
     risk: dict = field(default_factory=dict)
     posture: dict = field(default_factory=dict)
     sources: list[dict] = field(default_factory=list)
@@ -41,6 +44,7 @@ class SweepReport:
             "finished_at": iso(self.finished_at), "duration_ms": self.duration_ms,
             "events": self.events, "findings": self.findings,
             "new_findings": self.new_findings, "engines": self.engines,
+            "deferred": self.deferred, "coverage": self.coverage,
             "risk": self.risk, "posture": self.posture, "sources": self.sources,
             "errors": self.errors,
         }
@@ -155,7 +159,30 @@ class Orchestrator:
             )
 
             all_findings: list[Finding] = []
+            # The eight telemetry engines always run.  Catalogue host engines share a
+            # wall-clock budget so a slow filesystem can never stall the console; an
+            # engine that runs out of budget is reported as ``deferred`` and picked up
+            # on the next tick — never silently skipped and never faked.
+            core_ids = {e.engine_id for e in REGISTRY.core()}
+            budget = float(os.environ.get("BECETTI_SOC_HOST_BUDGET", "60"))
+            host_started = 0.0
             for engine in REGISTRY.all():
+                if engine.engine_id not in core_ids:
+                    if host_started == 0.0:
+                        host_started = time.time()
+                    elif (time.time() - host_started) > budget:
+                        previous = STORE.engine_result(engine.engine_id)
+                        result = EngineResult(
+                            engine_id=engine.engine_id, engine_name=engine.name,
+                            state="deferred", started_at=utcnow(), finished_at=utcnow(),
+                            version=previous.version if previous else "",
+                            detail=("Deferred: the host-engine time budget "
+                                    f"({budget:.0f}s) was exhausted this tick; it runs on the next one."),
+                        )
+                        STORE.set_engine_result(result)
+                        report.engines.append(result.to_dict())
+                        report.deferred.append(engine.engine_id)
+                        continue
                 result, findings = engine.safe_run(ctx)
                 report.engines.append(result.to_dict())
                 all_findings.extend(findings)
@@ -167,6 +194,17 @@ class Orchestrator:
             report.new_findings = len(fresh)
             report.finished_at = utcnow()
             report.duration_ms = int((time.time() - t0) * 1000)
+
+            executed = sum(1 for e in report.engines if e["state"] in ("ok", "degraded"))
+            report.coverage = {
+                "registered": len(report.engines),
+                "executed": executed,
+                "deferred": len(report.deferred),
+                "not_installed": sum(1 for e in report.engines if e["state"] == "not_installed"),
+                "errors": sum(1 for e in report.engines if e["state"] == "error"),
+                "catalog_total": len(catalog.ITEMS),
+                "catalog_host": catalog.summary()["host"],
+            }
 
             risk = assess_risk(STORE.finding_list(), STORE.engine_list())
             posture = assess_posture(STORE.engine_list(), STORE.host_metrics)
@@ -200,6 +238,7 @@ class Orchestrator:
                 "duration_ms": report.duration_ms, "events": report.events,
                 "findings": report.findings, "new": report.new_findings,
                 "risk": risk.score, "engines": [e["state"] for e in report.engines],
+                "deferred": len(report.deferred),
             })
             self.history = self.history[-120:]
             STORE.scan_history.append({

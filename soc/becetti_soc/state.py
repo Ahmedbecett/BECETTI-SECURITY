@@ -133,6 +133,10 @@ class StateStore:
             self.engine_results[result.engine_id] = result
         self._emit({"type": "engine", "item": result.to_dict()})
 
+    def engine_result(self, engine_id: str) -> EngineResult | None:
+        with self._lock:
+            return self.engine_results.get(engine_id)
+
     def engine_list(self) -> list[EngineResult]:
         with self._lock:
             return list(self.engine_results.values())

@@ -55,7 +55,36 @@ jobs:
           assert report["findings"] > 0, "no real detections produced"
           ok = {e["engine_id"] for e in report["engines"] if e["state"] == "ok"}
           assert {"yara", "sigma", "sysmon", "eventlog", "zeek"} <= ok, ok
+          coverage = report["coverage"]
+          print("coverage:", coverage)
+          assert coverage["registered"] >= 45, coverage
+          assert coverage["executed"] >= 35, coverage
+          assert coverage["errors"] == 0, coverage
+          assert not report["deferred"], report["deferred"]
           PY
+
+      - name: Contract audit (150 rows, every invariant)
+        shell: bash
+        run: |
+          python soc/scripts/catalog_audit.py --json catalog-audit.json --markdown CATALOG.ci.md
+          python - <<'PY'
+          import json
+          data = json.load(open("catalog-audit.json"))
+          items, summary = data["items"], data["summary"]
+          assert summary["total"] == 150, summary
+          assert len(items) == 150
+          assert {i["category"] for i in items} == set(range(1, 11))
+          assert all(sum(1 for i in items if i["category"] == c) == 15 for c in range(1, 11))
+          executed = sum(1 for i in items if i["effective"] in ("ok", "degraded"))
+          print(f"executed {executed}/{summary['host']} host rows")
+          assert executed >= 30, executed
+          blocked = [i for i in items if i["effective"] == "not_installed"]
+          assert all(i["findings"] == 0 for i in blocked), blocked
+          assert all(i["install_hint"] or i["detail"] for i in blocked), blocked
+          windows_only = [i for i in items if "windows" in " ".join(i["deps"]).lower()]
+          print("windows-dependent rows:", [i["id"] for i in windows_only][:8])
+          PY
+
 
       - name: Serve and exercise the API
         shell: bash
@@ -72,4 +101,8 @@ jobs:
           curl -sf -X POST http://127.0.0.1:8787/api/scan \
             -H 'Content-Type: application/json' \
             -d '{"targets":["soc/samples/files/EICAR.com"]}' | head -c 400; echo
+          echo "-- 150-engine contract API"
+          curl -sf http://127.0.0.1:8787/api/catalog | python3 -c \
+            "import json,sys; d=json.load(sys.stdin); s=d['summary']; print(s['total'], s['host'], s['in_app'], s['planned'], s['executed']); assert len(d['items'])==150"
+          curl -sf -X POST http://127.0.0.1:8787/api/catalog/e001/run | head -c 300; echo
           kill $SERVER

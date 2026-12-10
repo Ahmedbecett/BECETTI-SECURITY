@@ -142,7 +142,10 @@ def test_sigma_does_not_match_benign_event(sigma_rules):
 # ------------------------------------------------------------------------ engine
 def test_every_engine_is_registered_and_probes_honestly():
     ids = [e.engine_id for e in REGISTRY.all()]
-    assert ids == ["defender", "yara", "clamav", "eventlog", "sysmon", "sigma", "osquery", "zeek"]
+    # The eight telemetry engines keep their fixed order at the head of the fleet;
+    # catalogue host engines follow them in priority order (see test_hostengines).
+    assert ids[:8] == ["defender", "yara", "clamav", "eventlog", "sysmon", "sigma", "osquery", "zeek"]
+    assert len(ids) > 8, "catalogue host engines are not registered"
     for engine in REGISTRY.all():
         result = engine.probe()
         assert result.state in ("ok", "degraded", "not_installed", "error")

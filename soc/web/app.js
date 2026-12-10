@@ -9,7 +9,7 @@
   // ---------------------------------------------------------------- i18n
   const I18N = {
     en: {
-      nav_group_ops: "Operations", nav_group_intel: "Analysis",
+      nav_group_ops: "Operations", nav_group_intel: "Analysis", nav_group_contract: "Contract",
       nav_overview: "Command overview", nav_engines: "Analysis engines", nav_findings: "Detections",
       nav_coverage: "ATT&CK coverage", nav_network: "Network (Zeek)", nav_telemetry: "Telemetry",
       nav_rules: "Detection content", nav_scan: "Multi-engine scan",
@@ -29,9 +29,18 @@
       ack: "Acknowledge", close: "Close finding", copy: "Copy evidence", report: "Evidence report",
       lang: "العربية", theme: "Toggle theme", kpi_24h: "last 24 h", kpi_open: "open now",
       sensor_matrix: "Sensor matrix",
+      nav_contract: "150-engine contract", h_contract: "150-engine contract",
+      nav_group_contract: "Contract", matrix: "Engine matrix", coverage_gap: "Coverage split",
+      host_engines: "host engines", in_app_engines: "in the Windows app", planned_engines: "planned",
+      contract_rows: "Contracted engines", executed_now: "Executed on this host", blocked_now: "Blocked (tooling/platform)",
+      contract_coverage: "Contract coverage", host_coverage: "Host-engine coverage",
+      status_col: "Status", class_col: "Engine class", category_col: "Category", deps_col: "Dependencies",
+      findings_col: "Findings", runtime_col: "Runtime", run_now: "Run this engine now", back: "Back to matrix",
+      spec_note: "Item", not_specified: "reconstructed — items 36-72 were missing from the brief",
+      run_result: "Live execution result", install_hint: "Install hint", no_runtime: "No runtime — this row is not executed by the SOC host.",
     },
     ar: {
-      nav_group_ops: "العمليات", nav_group_intel: "التحليل",
+      nav_group_ops: "العمليات", nav_group_intel: "التحليل", nav_group_contract: "العقد",
       nav_overview: "لوحة القيادة", nav_engines: "محركات التحليل", nav_findings: "الاكتشافات",
       nav_coverage: "تغطية ATT&CK", nav_network: "الشبكة (Zeek)", nav_telemetry: "البيانات الخام",
       nav_rules: "محتوى الكشف", nav_scan: "فحص متعدد المحركات",
@@ -51,6 +60,15 @@
       ack: "تأكيد", close: "إغلاق الاكتشاف", copy: "نسخ الدليل", report: "تقرير الأدلة",
       lang: "English", theme: "تغيير المظهر", kpi_24h: "آخر ٢٤ ساعة", kpi_open: "مفتوح الآن",
       sensor_matrix: "مصفوفة المستشعرات",
+      nav_contract: "عقد ١٥٠ محركًا", h_contract: "عقد ١٥٠ محركًا",
+      nav_group_contract: "العقد", matrix: "مصفوفة المحركات", coverage_gap: "توزيع التغطية",
+      host_engines: "محركات المضيف", in_app_engines: "داخل تطبيق ويندوز", planned_engines: "مخطط",
+      contract_rows: "المحركات المتعاقد عليها", executed_now: "تعمل فعليًا على هذا المضيف", blocked_now: "محجوبة (أدوات/منصة)",
+      contract_coverage: "تغطية العقد", host_coverage: "تغطية محركات المضيف",
+      status_col: "الحالة", class_col: "صنف المحرك", category_col: "الفئة", deps_col: "المتطلبات",
+      findings_col: "الاكتشافات", runtime_col: "التنفيذ", run_now: "تشغيل هذا المحرك الآن", back: "رجوع للمصفوفة",
+      spec_note: "البند", not_specified: "معاد بناؤه — البنود ٣٦-٧٢ كانت ناقصة في الموجز",
+      run_result: "نتيجة التنفيذ الحية", install_hint: "خطوات التثبيت", no_runtime: "لا يوجد تنفيذ — هذا البند لا يشغّله مضيف SOC.",
     },
   };
 
@@ -88,6 +106,9 @@
       { id: "findings", label: "nav_findings", icon: "findings" },
       { id: "scan", label: "nav_scan", icon: "scan" },
     ]},
+    { group: "contract", items: [
+      { id: "contract", label: "nav_contract", icon: "layers" },
+    ]},
     { group: "intel", items: [
       { id: "coverage", label: "nav_coverage", icon: "attack" },
       { id: "network", label: "nav_network", icon: "network" },
@@ -110,6 +131,8 @@
     live: false,
     lastPulse: Date.now(),
     engineFilter: null,
+    catalog: null,
+    catalogFilter: { status: "all", q: "" },
     spark: { risk: [], events: [], findings: [] },
     history: [],
   };
@@ -189,6 +212,9 @@
         label2.className = "nav-label";
         label2.textContent = state.lang === "ar" ? "المحركات" : "Engines";
         nav.appendChild(label2);
+        // Fleet sub-nav: the original eight keep their hand-written console pages,
+        // every other registered engine gets a generated console page.
+        const seen = new Set();
         ENGINES.forEach((e) => {
           const res = state.engines.find((r) => r.engine_id === e.id);
           const st = res ? res.state : "pending";
@@ -197,7 +223,22 @@
           btn.innerHTML = `<span class="ic"><span class="dot ${st}"></span></span><span class="lbl">${esc(e.name)}</span>`;
           btn.onclick = () => navigate(`engine/${e.id}`);
           nav.appendChild(btn);
+          seen.add(e.id);
         });
+        const fleet = (state.engines || []).filter((r) => !seen.has(r.engine_id));
+        if (fleet.length) {
+          const more = document.createElement("div");
+          more.className = "nav-label";
+          more.textContent = state.lang === "ar" ? `محركات المضيف (${fleet.length})` : `Host engines (${fleet.length})`;
+          nav.appendChild(more);
+          fleet.forEach((r) => {
+            const btn = document.createElement("button");
+            btn.className = `nav-item ${state.route === `engine/${r.engine_id}` ? "active" : ""}`;
+            btn.innerHTML = `<span class="ic"><span class="dot ${r.state}"></span></span><span class="lbl">${esc(r.engine_name || r.engine_id)}</span>`;
+            btn.onclick = () => navigate(`engine/${r.engine_id}`);
+            nav.appendChild(btn);
+          });
+        }
       }
     });
     updateBadges();
@@ -227,12 +268,28 @@
     const titles = {
       overview: "h_overview", engines: "h_engines", findings: "h_findings", coverage: "h_coverage",
       network: "h_network", telemetry: "h_telemetry", rules: "h_rules", scan: "h_scan",
+      contract: "h_contract",
     };
-    const engine = route.startsWith("engine/") ? ENGINES.find((e) => e.id === route.split("/")[1]) : null;
-    $("#page-title").textContent = engine ? engine.name : t(titles[route] || "h_overview");
-    $("#page-sub").textContent = engine ? engine.vendor : (state.overview ? `${state.overview.kpis.events} events · ${state.overview.kpis.sweeps} sweeps` : "");
+    const engineId = route.startsWith("engine/") ? route.split("/")[1] : "";
+    let engine = engineId ? ENGINES.find((e) => e.id === engineId) : null;
+    if (engineId && !engine) {
+      const live = (state.engines || []).find((x) => x.engine_id === engineId);
+      if (live) {
+        const meta = (state.catalog && state.catalog.items.find((i) => i.engine_id === engineId)) || null;
+        engine = { id: engineId, name: live.engine_name || engineId, vendor: "BECETTI host engine",
+                   icon: "cpu", role: meta ? meta.name_en : "host check",
+                   dataset: meta ? meta.deps.join(" · ") : "", technique: meta ? meta.note : "" };
+      }
+    }
+    const contractItem = route.startsWith("contract/") ? route.split("/")[1] : "";
+    $("#page-title").textContent = engine ? engine.name : contractItem ? `#${contractItem}` : t(titles[route] || "h_overview");
+    $("#page-sub").textContent = engine ? (engine.vendor + (engine.dataset ? " · " + engine.dataset : "")) : contractItem
+      ? (state.catalog && (state.catalog.items.find((r) => r.id === contractItem) || {}).cls) || "engine contract"
+      : (state.overview ? `${state.overview.kpis.events} events · ${state.overview.kpis.sweeps} sweeps` : "");
 
     if (engine) return renderEngineDetail(engine);
+    if (route === "contract") return renderContract();
+    if (route.startsWith("contract/")) return renderContractItem(route.split("/")[1]);
     if (route === "engines") return renderEngines();
     if (route === "findings") return renderFindings();
     if (route === "coverage") return renderCoverage();
@@ -514,6 +571,12 @@
   function renderEngineDetail(e) {
     const view = $("#view");
     const r = state.engines.find((x) => x.engine_id === e.id) || { state: "pending", detail: "not executed yet" };
+    if (!e.generated) {
+      const meta = (state.catalog && state.catalog.items.find((i) => i.engine_id === e.id)) || null;
+      e = { ...e, generated: true, role: meta ? meta.name_en : "Host check",
+            dataset: meta ? meta.deps.join(" · ") : (r.detail || ""), vendor: e.vendor || "BECETTI host engine",
+            icon: e.icon || "cpu", technique: meta ? meta.note : "" };
+    }
     const findings = state.findings.filter((f) => f.engine === e.id || f.rule_id.indexOf(e.id + ":") === 0);
     const bySev = ["critical", "high", "medium", "low", "info"].reduce((acc, s) => { acc[s] = findings.filter((f) => f.severity === s).length; return acc; }, {});
     const techniques = {};
@@ -617,13 +680,24 @@
       } catch (err) { toast(String(err.message), "err"); }
       btn.disabled = false;
     };
+    // Per-engine execution: the catalogue row for this engine is run on its own
+    // (same code path the contract matrix uses), then the page re-renders.
     $("#btn-engine-sweep").onclick = async () => {
+      const btn = $("#btn-engine-sweep");
+      btn.disabled = true;
       try {
-        await api("/api/sweep", { method: "POST" });
-        toast("Sweep complete — all engines re-executed", "ok");
+        const meta = (state.catalog && state.catalog.items.find((i) => i.engine_id === e.id)) || null;
+        if (meta) {
+          const res = await api(`/api/catalog/${meta.id}/run`, { method: "POST", body: {} });
+          toast(`${e.name}: ${res.result.state} · ${res.result.records_in} observations · ${res.findings.length} findings`, "ok");
+        } else {
+          await api("/api/sweep", { method: "POST" });
+          toast("Sweep complete — all engines re-executed", "ok");
+        }
         await refreshCore();
         render();
       } catch (err) { toast(String(err.message), "err"); }
+      btn.disabled = false;
     };
   }
 
@@ -1096,6 +1170,229 @@
     };
   }
 
+
+  // ------------------------------------------------------------- contract
+  const STATUS_ORDER = ["critical", "high", "medium", "low", "info"];
+
+  function catName(num) {
+    const c = (state.catalog && state.catalog.categories && state.catalog.categories[num]) || {};
+    return state.lang === "ar" ? (c.ar || c.en || `#${num}`) : (c.en || `#${num}`);
+  }
+
+  function statusTag(eff) {
+    const map = { host: "host", ok: "ok", "in-app": "in-app", planned: "planned",
+                  not_installed: "not_installed", error: "error", degraded: "degraded",
+                  deferred: "deferred" };
+    const cls = map[eff] || "planned";
+    const label = eff === "not_installed" ? (state.lang === "ar" ? "غير مثبّت" : "not installed")
+      : eff === "in-app" ? (state.lang === "ar" ? "داخل التطبيق" : "in-app")
+      : eff === "ok" ? (state.lang === "ar" ? "منفّذ" : "executed")
+      : eff;
+    return `<span class="tag ${cls}">${esc(label)}</span>`;
+  }
+
+  function filteredItems() {
+    const data = state.catalog;
+    if (!data) return [];
+    const f = state.catalogFilter;
+    const q = f.q.trim().toLowerCase();
+    return data.items.filter((row) => {
+      if (f.status === "host" && !["ok", "degraded", "not_installed", "error"].includes(row.effective)) return false;
+      if (f.status === "blocked" && !["not_installed", "error"].includes(row.effective)) return false;
+      if (f.status === "in-app" && row.effective !== "in-app") return false;
+      if (f.status === "planned" && row.effective !== "planned") return false;
+      if (!q) return true;
+      return [row.number, row.cls, row.name_en, row.name_ar, row.engine_id, row.service,
+              row.deps.join(" "), row.note].join(" ").toLowerCase().includes(q);
+    });
+  }
+
+  function kpiTile({ label, value, suffix = "", hint = "", tone = "" }) {
+    return `<div class="kpi-tile ${tone}">
+      <div class="lbl">${esc(label)}</div>
+      <div class="num2">${typeof value === "number" ? num(value) : esc(value)}${suffix ? `<small>${esc(suffix)}</small>` : ""}</div>
+      <div class="hint2">${esc(hint)}</div>
+    </div>`;
+  }
+
+  function renderContract() {
+    const view = $("#view");
+    const data = state.catalog;
+    if (!data) { view.innerHTML = `<div class="view-inner"><div class="contract">${skeleton()}</div></div>`; return; }
+    const s = data.summary;
+    const rows = filteredItems();
+    view.innerHTML = `
+      <div class="view-inner contract">
+        <div class="grid-kpi">
+          ${kpiTile({ label: t("contract_rows"), value: s.total, suffix: "/ 150",
+                      hint: `${s.host} ${t("host_engines")} · ${s.in_app} ${t("in_app_engines")} · ${s.planned} ${t("planned_engines")}` })}
+          ${kpiTile({ label: t("executed_now"), value: s.executed, suffix: "/ " + s.host,
+                      tone: "good", hint: `${s.host_coverage}% ${t("host_coverage")}` })}
+          ${kpiTile({ label: t("blocked_now"), value: s.blocked, tone: s.blocked ? "warn" : "good",
+                      hint: (data.items.filter((r) => r.effective === "not_installed").map((r) => r.runtime && r.runtime.install_hint).filter(Boolean)[0] || "—").slice(0, 74) })}
+          ${kpiTile({ label: t("contract_coverage"), value: s.contract_coverage, suffix: "%",
+                      hint: `${s.executed} / ${s.total} rows execute real code` })}
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><h3>${t("coverage_gap")}</h3><div class="sp"></div>
+            <span class="small" style="color:var(--c-muted)">${t("host_engines")} / ${t("in_app_engines")} / ${t("planned_engines")}</span></div>
+          <div class="panel-b"><div class="cat-bars">${Object.values(data.categories).map((c, i) => {
+            const cat = s.by_category[String(c.number)] || { total: 15, host: 0, in_app: 0, planned: 0, reconstructed: 0 };
+            const pct = Math.round(100 * cat.host / Math.max(1, cat.total));
+            return `<div class="cat-row">
+              <div class="nm">${esc(state.lang === "ar" ? c.ar : c.en)} <span>· ${cat.total}${cat.reconstructed ? " · " + t("not_specified") : ""}</span></div>
+              <div class="track" title="${cat.host} host / ${cat.in_app} in-app / ${cat.planned} planned">
+                <div class="seg host" style="width:${(100 * cat.host) / cat.total}%"></div>
+                <div class="seg app" style="width:${(100 * cat.in_app) / cat.total}%"></div>
+                <div class="seg plan" style="width:${(100 * cat.planned) / cat.total}%"></div>
+              </div>
+              <div class="pct">${cat.host}/${cat.total}</div>
+            </div>`;
+          }).join("")}</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h">
+            <h3>${t("matrix")}</h3>
+            <div class="sp"></div>
+            <div class="filters">
+              <input type="search" id="cat-q" placeholder="${esc(t("search"))}" value="${esc(state.catalogFilter.q)}">
+              ${[["all", t("all")], ["host", t("host_engines")], ["blocked", t("blocked_now")],
+                 ["in-app", t("in_app_engines")], ["planned", t("planned_engines")]].map(([k, lbl]) =>
+                `<button class="chip" data-st="${k}" aria-pressed="${state.catalogFilter.status === k}">${esc(lbl)}</button>`).join("")}
+            </div>
+          </div>
+          <div class="panel-b" style="padding:0">
+            <div class="mtx-wrap"><table class="mtx">
+              <thead><tr>
+                <th>#</th><th>${t("class_col")}</th><th>${t("category_col")}</th>
+                <th>${t("status_col")}</th><th>${t("deps_col")}</th><th class="num">${t("findings_col")}</th>
+                <th>${t("runtime_col")}</th>
+              </tr></thead>
+              <tbody>${rows.map((r) => `<tr class="clickable" data-item="${r.id}">
+                <td class="n">${String(r.number).padStart(3, "0")}</td>
+                <td><span class="cls">${esc(r.cls)}</span>
+                  <div class="nm2"><small>${esc(state.lang === "ar" ? r.name_ar : r.name_en)}${r.reconstructed ? " · " + esc(t("not_specified")) : ""}</small></div></td>
+                <td class="deps">${esc(catName(r.category))}</td>
+                <td>${statusTag(r.effective)}</td>
+                <td class="deps">${r.deps.map(esc).join(" · ")}</td>
+                <td class="num">${r.findings || "—"}</td>
+                <td class="deps">${r.runtime ? `${r.runtime.duration_ms} ms · ${esc((r.runtime.detail || "").slice(0, 58))}` : "—"}</td>
+              </tr>`).join("") || `<tr><td colspan="7" style="padding:18px;color:var(--c-muted)">${esc(t("no_data"))}</td></tr>`}</tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="small" style="color:var(--c-muted);margin-top:10px">
+          ${esc(state.lang === "ar"
+            ? "كل صف يعرض ما يثبته المضيف فعليًا: المحركات التي لا تستطيع العمل تظهر «غير مثبّت» مع خطوات التثبيت ولا تنتج أي اكتشاف."
+            : "Every row reports what the host can prove. Engines that cannot run are marked not installed with an install hint and produce zero findings.")}
+        </div>
+      </div>`;
+    $("#cat-q").oninput = debounce((ev) => {
+      state.catalogFilter.q = ev.target.value;
+      renderContract();
+    }, 250);
+    $$(".contract .chip").forEach((b) => {
+      b.onclick = () => { state.catalogFilter.status = b.dataset.st; renderContract(); };
+    });
+    $$("tr[data-item]").forEach((tr) => { tr.onclick = () => navigate(`contract/${tr.dataset.item}`); });
+  }
+
+  function renderContractItem(itemId) {
+    const view = $("#view");
+    const data = state.catalog;
+    if (!data) { view.innerHTML = `<div class="view-inner"><div class="contract">${skeleton()}</div></div>`; return; }
+    const row = data.items.find((r) => r.id === itemId);
+    if (!row) { view.innerHTML = `<div class="view-inner contract"><div class="panel"><div class="panel-b">${esc(t("no_data"))}</div></div></div>`; return; }
+    const rt = row.runtime;
+    const sev = Object.entries(row.by_severity || {}).sort((a, b) => STATUS_ORDER.indexOf(a[0]) - STATUS_ORDER.indexOf(b[0]));
+    const maxSev = Math.max(1, ...sev.map((x) => x[1]));
+    view.innerHTML = `
+      <div class="view-inner contract">
+        <button class="btn2" id="c-back">← ${t("back")}</button>
+        <div class="panel">
+          <div class="panel-h">
+            <h3>${String(row.number).padStart(3, "0")} · ${esc(row.cls)}</h3>
+            <div class="sp"></div>
+            ${statusTag(row.effective)}
+            ${row.reconstructed ? `<span class="tag reconstructed">${esc(t("not_specified"))}</span>` : ""}
+          </div>
+          <div class="panel-b">
+            <div class="detail-h">
+              <span class="big">${esc(state.lang === "ar" ? row.name_ar : row.name_en)}</span>
+              <span class="small" style="color:var(--c-muted)">${esc(catName(row.category))}</span>
+            </div>
+            <div style="height:12px"></div>
+            <div class="kv">
+              <span class="k2">${t("spec_note")}</span><span class="v2 mono2">${row.id} · #${row.number}</span>
+              <span class="k2">${t("status_col")}</span><span class="v2">${esc(row.status)} → <b>${esc(row.effective)}</b></span>
+              <span class="k2">${t("deps_col")}</span><span class="v2 mono2">${row.deps.map(esc).join(" · ")}</span>
+              <span class="k2">Engine id</span><span class="v2 mono2">${esc(row.engine_id || "—")}</span>
+              <span class="k2">${t("in_app_engines")}</span><span class="v2 mono2">${esc(row.service || "—")}</span>
+              <span class="k2">Note</span><span class="v2">${esc(row.note || "—")}</span>
+            </div>
+            ${rt ? `<div class="hintline ${rt.state === "ok" ? "ok" : rt.state === "not_installed" || rt.state === "error" ? "err" : ""}">
+                <b>${esc(t("runtime_col"))}:</b> ${esc(rt.state)} · ${rt.duration_ms} ms ·
+                ${esc(String(rt.records_in))} observations · ${rt.findings} findings<br>
+                <span class="mono2">${esc(rt.detail || "")}</span>
+                ${rt.install_hint ? `<div style="margin-top:6px"><b>${esc(t("install_hint"))}:</b> <span class="mono2">${esc(rt.install_hint)}</span></div>` : ""}
+                ${rt.command ? `<div style="margin-top:4px"><b>Command:</b> <span class="mono2">${esc(rt.command)}</span></div>` : ""}
+              </div>` : `<div class="hintline">${esc(t("no_runtime"))}</div>`}
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><h3>${t("findings_col")}</h3><div class="sp"></div>
+            <span class="small" style="color:var(--c-muted)">${row.findings} total</span></div>
+          <div class="panel-b">
+            <div class="sev-bars">
+              ${sev.length ? sev.map(([k, v]) => `<div class="r">
+                  <div class="sevdot ${k}"><i></i>${esc(k)}</div>
+                  <div class="b" style="width:${Math.round(100 * v / maxSev)}%;background:${SEV[k] || "#3B82F6"}"></div>
+                  <div class="mono2" style="color:var(--c-muted)">${v}</div></div>`).join("")
+                : `<div class="small" style="color:var(--c-muted)">${esc(t("no_data"))}</div>`}
+            </div>
+            ${row.engine_id ? `<div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
+              <button class="btn2" id="c-run" ${["not_installed", "not_ready"].includes(row.effective) ? "disabled" : ""}>
+                ▶ ${t("run_now")}</button>
+              <button class="btn2" id="c-findings">${t("findings_col")} →</button>
+            </div><div id="c-run-out" style="margin-top:12px"></div>` : ""}
+          </div>
+        </div>
+      </div>`;
+    $("#c-back").onclick = () => navigate("contract");
+    const findingsBtn = $("#c-findings");
+    if (findingsBtn) findingsBtn.onclick = () => { state.engineFilter = row.engine_id; navigate("findings"); };
+    const runBtn = $("#c-run");
+    if (runBtn) runBtn.onclick = async () => {
+      const out = $("#c-run-out");
+      runBtn.disabled = true;
+      out.innerHTML = `<div class="toolbar"><div class="spin"></div><span class="muted">${esc(t("run_result"))}…</span></div>`;
+      try {
+        const res = await api(`/api/catalog/${row.id}/run`, { method: "POST", body: {} });
+        const r = res.result;
+        out.innerHTML = `<div class="hintline ${r.state === "ok" ? "ok" : "err"}">
+          <b>${esc(r.engine_name)}</b> · ${esc(r.state)} · ${r.duration_ms} ms · ${r.records_in} observations · ${res.findings.length} findings
+          <div class="mono2" style="margin-top:5px">${esc(r.detail || r.error || "")}</div></div>
+          ${res.findings.length ? `<div class="mtx-wrap" style="max-height:320px;margin-top:10px"><table class="mtx">
+            <thead><tr><th>Severity</th><th>Rule</th><th>Subject</th><th>Source</th></tr></thead>
+            <tbody>${res.findings.map((f) => `<tr class="clickable" data-fid="${f.id}">
+              <td><span class="sevdot ${f.severity}"><i></i>${esc(f.severity)}</span></td>
+              <td>${esc(f.rule_name)}</td><td class="mono2">${esc(f.subject).slice(0, 70)}</td>
+              <td class="mono2">${esc((f.source_ref && (f.source_ref.origin || "")) + (f.source_ref && f.source_ref.line ? ":" + f.source_ref.line : ""))}</td>
+            </tr>`).join("")}</tbody></table></div>` : ""}`;
+        $$("#c-run-out tr[data-fid]").forEach((tr) => { tr.onclick = () => openFinding(tr.dataset.fid); });
+        await refreshCore();
+        renderNav();
+      } catch (err) {
+        out.innerHTML = `<div class="hintline err">${esc(String(err.message))}</div>`;
+      } finally {
+        runBtn.disabled = false;
+      }
+    };
+  }
+
   function skeleton() {
     return `<div class="grid g-kpi">${Array.from({ length: 4 }).map(() => `<div class="card"><div class="card-b"><div class="skel" style="height:74px"></div></div></div>`).join("")}</div>
       <div class="card"><div class="card-b"><div class="skel" style="height:190px"></div></div></div>
@@ -1104,10 +1401,12 @@
 
   // ---------------------------------------------------------------- data
   async function refreshCore() {
-    const [ov, en] = await Promise.all([
+    const [ov, en, cat] = await Promise.all([
       api("/api/overview").catch(() => null),
       api("/api/engines").catch(() => null),
+      api("/api/catalog").catch(() => null),
     ]);
+    if (cat) state.catalog = cat;
     if (ov) {
       state.overview = ov;
       state.engines = ov.engines || [];

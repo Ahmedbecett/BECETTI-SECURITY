@@ -58,3 +58,5 @@ src/Becetti.Security.App/Native/yara/win-x64/COPYING
 soc/.state/
 __pycache__/
 *.pyc
+catalog-audit.json
+CATALOG.ci.md

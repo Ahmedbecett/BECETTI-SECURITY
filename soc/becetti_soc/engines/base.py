@@ -92,9 +92,17 @@ class EngineRegistry:
         return self.engines.get(engine_id)
 
     def all(self) -> list[Engine]:
-        order = ["defender", "yara", "clamav", "eventlog", "sysmon", "sigma", "osquery", "zeek"]
-        return sorted(self.engines.values(),
-                      key=lambda e: order.index(e.engine_id) if e.engine_id in order else 99)
+        core = ["defender", "yara", "clamav", "eventlog", "sysmon", "sigma", "osquery", "zeek"]
+        def key(e: "Engine"):
+            if e.engine_id in core:
+                return (0, core.index(e.engine_id), 0, e.engine_id)
+            return (1, 0, getattr(e, "priority", 60), e.engine_id)
+        return sorted(self.engines.values(), key=key)
+
+    def core(self) -> list["Engine"]:
+        """The original eight telemetry engines (used by posture scoring)."""
+        core = {"defender", "yara", "clamav", "eventlog", "sysmon", "sigma", "osquery", "zeek"}
+        return [e for e in self.all() if e.engine_id in core]
 
 
 REGISTRY = EngineRegistry()

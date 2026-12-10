@@ -605,3 +605,128 @@ html[data-theme="light"] .toast { background: #fff; }
   .app { grid-template-columns: 1fr; height: auto; }
   .view { overflow: visible; }
 }
+
+
+/* ============================================================================
+   150-engine contract — KPI → chart → matrix table, per the engineering spec
+   Palette is the spec's, scoped so the rest of the console keeps its palette:
+   #0B1120 surface · #111827 card · #1E293B border · #3B82F6 accent
+   severity #EF4444 / #F97316 / #EAB308 / #10B981
+   ========================================================================== */
+.contract {
+  --c-bg: #0B1120; --c-card: #111827; --c-border: #1E293B; --c-accent: #3B82F6;
+  --c-crit: #EF4444; --c-high: #F97316; --c-med: #EAB308; --c-ok: #10B981;
+  --c-text: #E5E7EB; --c-muted: #94A3B8;
+}
+html[data-theme="light"] .contract {
+  --c-bg: #F1F5F9; --c-card: #FFFFFF; --c-border: #E2E8F0; --c-accent: #2563EB;
+  --c-text: #0F172A; --c-muted: #64748B;
+}
+.contract .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.contract .kpi-tile {
+  background: var(--c-card); border: 1px solid var(--c-border); border-radius: 10px;
+  padding: 14px 16px; position: relative; overflow: hidden;
+}
+.contract .kpi-tile::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--c-accent);
+}
+.contract .kpi-tile.warn::after { background: var(--c-med); }
+.contract .kpi-tile.bad::after { background: var(--c-crit); }
+.contract .kpi-tile.good::after { background: var(--c-ok); }
+.contract .kpi-tile .lbl {
+  font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--c-muted);
+}
+.contract .kpi-tile .num2 {
+  font: 600 26px/1.15 var(--mono); color: var(--c-text); margin-top: 6px;
+}
+.contract .kpi-tile .num2 small { font-size: 12px; color: var(--c-muted); margin-left: 4px; }
+.contract .kpi-tile .hint2 { font-size: 11.5px; color: var(--c-muted); margin-top: 4px; }
+
+.contract .panel {
+  background: var(--c-card); border: 1px solid var(--c-border); border-radius: 10px;
+  margin-top: 16px; overflow: hidden;
+}
+.contract .panel-h {
+  display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+  border-bottom: 1px solid var(--c-border);
+}
+.contract .panel-h h3 { margin: 0; font-size: 13px; color: var(--c-text); font-weight: 600; letter-spacing: .02em; }
+.contract .panel-h .sp { flex: 1; }
+.contract .panel-b { padding: 14px 16px; }
+
+.contract .cat-bars { display: grid; gap: 8px; }
+.contract .cat-row { display: grid; grid-template-columns: 190px 1fr 76px; gap: 12px; align-items: center; }
+.contract .cat-row .nm { font-size: 12px; color: var(--c-text); }
+.contract .cat-row .nm span { color: var(--c-muted); font-size: 11px; }
+.contract .cat-row .track {
+  height: 9px; border-radius: 5px; background: rgba(148, 163, 184, .18); overflow: hidden; display: flex;
+}
+.contract .cat-row .seg.host { background: var(--c-accent); }
+.contract .cat-row .seg.app { background: #8B5CF6; }
+.contract .cat-row .seg.plan { background: var(--c-border); }
+.contract .cat-row .pct { font: 600 12px var(--mono); color: var(--c-muted); text-align: right; }
+
+.contract .mtx-wrap { overflow: auto; max-height: 62vh; }
+table.mtx { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.mtx thead th {
+  position: sticky; top: 0; z-index: 2; background: var(--c-card); text-align: left;
+  font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--c-muted);
+  font-weight: 600; padding: 9px 12px; border-bottom: 1px solid var(--c-border); white-space: nowrap;
+}
+table.mtx tbody td { padding: 9px 12px; border-bottom: 1px solid rgba(148, 163, 184, .12); vertical-align: top; }
+table.mtx tbody tr:hover { background: rgba(59, 130, 246, .06); }
+table.mtx tbody tr.clickable { cursor: pointer; }
+table.mtx .n { font: 600 11.5px var(--mono); color: var(--c-muted); }
+table.mtx .cls { font: 12px var(--mono); color: var(--c-text); }
+table.mtx .nm2 { color: var(--c-text); }
+table.mtx .nm2 small { display: block; color: var(--c-muted); font-size: 11px; margin-top: 2px; }
+table.mtx .deps { color: var(--c-muted); font: 11px var(--mono); }
+.tag {
+  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px;
+  letter-spacing: .04em; text-transform: uppercase; border: 1px solid transparent; white-space: nowrap;
+}
+.tag.host, .tag.ok { color: var(--c-ok); border-color: rgba(16, 185, 129, .45); background: rgba(16, 185, 129, .12); }
+.tag.in-app { color: #A78BFA; border-color: rgba(139, 92, 246, .45); background: rgba(139, 92, 246, .12); }
+.tag.planned { color: var(--c-muted); border-color: var(--c-border); background: rgba(148, 163, 184, .1); }
+.tag.not_installed, .tag.error { color: var(--c-crit); border-color: rgba(239, 68, 68, .45); background: rgba(239, 68, 68, .12); }
+.tag.degraded, .tag.deferred { color: var(--c-med); border-color: rgba(234, 179, 8, .45); background: rgba(234, 179, 8, .12); }
+.tag.reconstructed { color: var(--c-high); border-color: rgba(249, 115, 22, .5); background: rgba(249, 115, 22, .12); }
+.sevdot { display: inline-flex; align-items: center; gap: 6px; color: var(--c-text); font-size: 12px; }
+.sevdot i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.sevdot.critical i { background: var(--c-crit); }
+.sevdot.high i { background: var(--c-high); }
+.sevdot.medium i { background: var(--c-med); }
+.sevdot.low i, .sevdot.info i { background: var(--c-ok); }
+
+.contract .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.contract .filters input[type="search"] {
+  flex: 1; min-width: 220px; background: var(--c-bg); border: 1px solid var(--c-border);
+  border-radius: 8px; color: var(--c-text); padding: 8px 11px; font-size: 12.5px;
+}
+.contract .chip {
+  border: 1px solid var(--c-border); background: transparent; color: var(--c-muted);
+  border-radius: 999px; padding: 6px 12px; font-size: 11.5px; cursor: pointer;
+}
+.contract .chip[aria-pressed="true"] { color: #fff; background: var(--c-accent); border-color: var(--c-accent); }
+.contract .chip:hover { color: var(--c-text); }
+
+.contract .detail-h { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.contract .detail-h .big { font: 600 19px var(--mono); color: var(--c-text); }
+.contract .kv { display: grid; grid-template-columns: 168px 1fr; gap: 7px 14px; font-size: 12.5px; }
+.contract .kv .k2 { color: var(--c-muted); }
+.contract .kv .v2 { color: var(--c-text); word-break: break-word; }
+.contract .mono2 { font-family: var(--mono); font-size: 11.5px; }
+.contract .hintline {
+  margin-top: 12px; padding: 10px 12px; border-left: 3px solid var(--c-med);
+  background: rgba(234, 179, 8, .08); color: var(--c-text); font-size: 12px; border-radius: 6px;
+}
+.contract .hintline.err { border-color: var(--c-crit); background: rgba(239, 68, 68, .08); }
+.contract .hintline.ok { border-color: var(--c-ok); background: rgba(16, 185, 129, .08); }
+.contract .btn2 {
+  border: 1px solid var(--c-accent); background: rgba(59, 130, 246, .14); color: #DBEAFE;
+  padding: 7px 13px; border-radius: 8px; font-size: 12px; cursor: pointer;
+}
+.contract .btn2:disabled { opacity: .45; cursor: not-allowed; }
+.contract .sev-bars { display: grid; gap: 6px; }
+.contract .sev-bars .r { display: grid; grid-template-columns: 74px 1fr 40px; gap: 10px; align-items: center; }
+.contract .sev-bars .b { height: 8px; border-radius: 4px; }
