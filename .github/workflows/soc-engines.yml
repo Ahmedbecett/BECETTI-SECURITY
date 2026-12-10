@@ -145,6 +145,19 @@ jobs:
             curl -sf http://127.0.0.1:8787/api/health > /dev/null && break || sleep 2
           done
           curl -sf http://127.0.0.1:8787/api/health | head -c 400; echo
+          # This server starts with an empty store, so take one real sweep before
+          # asserting anything that needs telemetry (events, findings, endpoints).
+          curl -sf -X POST http://127.0.0.1:8787/api/sweep -H 'Content-Type: application/json' -d '{"full":true,"auto":true}' > /dev/null
+          # Wait for both halves of a sweep: events are ingested before findings
+          # are produced, so waiting on events alone can observe an empty finding
+          # store mid-sweep.
+          for i in $(seq 1 150); do
+            read -r n f <<<"$(curl -sf http://127.0.0.1:8787/api/overview | python3 -c "import json,sys; k=json.load(sys.stdin)['kpis']; print(k['events'], k['open_findings'])" 2>/dev/null || echo '0 0')"
+            [ "${n:-0}" -gt 0 ] && [ "${f:-0}" -gt 0 ] && break || sleep 2
+          done
+          echo "telemetry events in the store: $n, open findings: $f"
+          test "${n:-0}" -gt 0
+          test "${f:-0}" -gt 0
           curl -sf http://127.0.0.1:8787/ | grep -q "BECETTI SECURITY — SOC Console"
           curl -sf http://127.0.0.1:8787/api/findings?limit=3 | head -c 400; echo
           curl -sf "http://127.0.0.1:8787/api/report?format=csv" | head -2
