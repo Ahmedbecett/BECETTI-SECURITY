@@ -125,6 +125,7 @@ public interface IThreatGossipService
     Task<OperationResult> BroadcastThreatAsync(string sha256, string ruleId, string severity, CancellationToken ct = default);
 }
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class ThreatGossipService : IThreatGossipService, IDisposable
 {
     public const int Port = 47820;

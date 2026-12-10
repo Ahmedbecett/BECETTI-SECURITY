@@ -25,6 +25,8 @@ public sealed class BreachWatchServiceTests
             return Task.CompletedTask;
         }
 
+        public void Save() => SaveCount++;
+
         public string DataDirectory => Path.GetTempPath();
     }
 

@@ -59,6 +59,7 @@ public sealed class ControlPlaneAgentTests
             Saves++;
             return Task.CompletedTask;
         }
+        public void Save() => Saves++;
     }
 
     private sealed class RecordingActions : IAgentCommandActions
@@ -857,6 +858,7 @@ public sealed class ControlPlaneAgentTests
         public string DataDirectory { get; }
         public Task LoadAsync(CancellationToken ct = default) => Task.CompletedTask;
         public Task SaveAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public void Save() { }
     }
 
     private static AgentPlugin SignedPlugin(Guid pluginId, int version, string content)

@@ -5,6 +5,11 @@
     <RootNamespace>Becetti.Security.Api</RootNamespace>
     <AssemblyName>Becetti.Security.Api</AssemblyName>
     <Description>BECETTI SECURITY cloud API: authenticated HTTPS REST service with PostgreSQL storage, rate limiting and server-side validation.</Description>
+    <!-- The floating OpenTelemetry 1.* references resolve to releases whose
+         Microsoft.Extensions.* dependencies have moved on to newer TFMs; the
+         packages still work on net8.0, and the package itself documents this
+         switch as the way to accept that configuration. -->
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
   </PropertyGroup>
 
   <ItemGroup>

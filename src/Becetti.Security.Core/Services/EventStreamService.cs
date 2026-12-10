@@ -81,6 +81,7 @@ public interface IEventStreamService
 ///     A non-elevated agent cannot read Security, and is told so rather than
 ///     silently watching nothing.
 /// </summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class EventStreamService : IEventStreamService, IDisposable
 {
     /// <summary>The channels worth watching on a Windows endpoint.</summary>

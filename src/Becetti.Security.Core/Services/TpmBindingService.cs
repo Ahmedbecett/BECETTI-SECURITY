@@ -52,6 +52,7 @@ public interface ITpmBindingService
     Task<OperationResult<byte[]>> UnsealAsync(byte[] sealedBlob, CancellationToken ct = default);
 }
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class TpmBindingService : ITpmBindingService
 {
     private const string ProviderName = "Microsoft Platform Crypto Provider";
