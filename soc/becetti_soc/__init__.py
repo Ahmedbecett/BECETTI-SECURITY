@@ -10,4 +10,4 @@ together with the exact command needed to install it — it never pretends.
 """
 
 __all__ = ["__version__"]
-__version__ = "1.0.0"
+__version__ = "1.3.0"

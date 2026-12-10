@@ -67,7 +67,7 @@ public sealed class UpdateCheckResponse
 public sealed class HealthResponse
 {
     public string Status { get; set; } = "ok";
-    public string Version { get; set; } = "1.0.0";
+    public string Version { get; set; } = "1.3.0";
     public DateTimeOffset ServerTime { get; set; }
 }
 

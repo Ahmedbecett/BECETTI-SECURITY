@@ -6,6 +6,9 @@
 
 **100% Real Windows APIs · Zero Simulation · Open-Source · 6 Global Languages**
 
+**Current release: `1.3.0.0`** — see [CHANGELOG.md](CHANGELOG.md) for the SOC host,
+the 150-engine contract and the authored specification of items 36-75.
+
 [![Official Website](https://img.shields.io/badge/Official_Website-becetti--ai--backend.vercel.app-2563EB?style=for-the-badge&logo=vercel)](https://becetti-ai-backend.vercel.app)
 [![GitHub Releases](https://img.shields.io/github/v/release/Ahmedbecett/BECETTI-SECURITY?include_prereleases&style=for-the-badge&color=10B981&label=Windows%20x64%20MSIX)](https://github.com/Ahmedbecett/BECETTI-SECURITY/releases)
 [![Build & Test](https://img.shields.io/github/actions/workflow/status/Ahmedbecett/BECETTI-SECURITY/ci.yml?style=for-the-badge&label=CI%20Build%20%26%20MSIX)](https://github.com/Ahmedbecett/BECETTI-SECURITY/actions)
@@ -125,7 +128,8 @@ engine that produced findings, a mismatch between the 150 rows and the registry)
 - `tests/Becetti.Security.Core.Tests/` — Comprehensive xUnit test suite covering Core engines, EDR, Hardening, Forensics, Localization parity, and Global Wave services
 - `backend/becetti-ai/` — Vercel-hosted BECETTI AI backend proxy + Official 6-language Global Website (`https://becetti-ai-backend.vercel.app`)
 - `packaging/winget/` — Official Winget package manifest
-- `soc/` — Real-engine SOC host (Python, stdlib control plane) + live console, 45 catalogue host engines, the 150-engine status matrix, real SigmaHQ/YARA/CVE feeds, captured telemetry corpus and 53 verification tests
+- `soc/` — Real-engine SOC host (Python, stdlib control plane) + live console, 47 catalogue host engines, the 150-engine status matrix ([`soc/CATALOG.md`](soc/CATALOG.md)), the authored specification for items 36-75 ([`soc/ENGINE-SPEC.md`](soc/ENGINE-SPEC.md)), real SigmaHQ/YARA/CVE feeds, captured telemetry corpus and 71 verification tests
+- `CHANGELOG.md` — release history; `scripts/check-version.py` — fails the build if the published version drifts
 
 ---
 

@@ -10,7 +10,7 @@ namespace Becetti.Security.App.ViewModels;
 /// </summary>
 public sealed class UpdatesViewModel : ViewModelBase
 {
-    private const string CurrentAppVersion = "1.0.0";
+    private const string CurrentAppVersion = "1.3.0";
 
     private readonly ICloudService _cloud;
     private readonly IDefenderService _defender;

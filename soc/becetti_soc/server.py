@@ -167,7 +167,7 @@ class SocHandler(BaseHTTPRequestHandler):
     def _api_get(self, route: str, q: dict) -> None:
         if route == "/api/health":
             self._json({
-                "ok": True, "service": "becetti-soc", "version": "1.0.0",
+                "ok": True, "service": "becetti-soc", "version": "1.3.0",
                 "uptime_s": int((utcnow() - STORE.started_at).total_seconds()),
                 "sweeps": STORE.sweep_count, "busy": ORCHESTRATOR.busy,
                 "engines": engine_health(STORE.engine_list()),

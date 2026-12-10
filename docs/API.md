@@ -26,7 +26,7 @@ stored hashed server-side.
   server honestly returns `unknown / no-provider-configured`.
 
 ## Updates (`/api/v1/updates`, Bearer)
-`GET /check?currentVersion=1.0.0&channel=stable` →
+`GET /check?currentVersion=1.3.0&channel=stable` →
 `{ currentVersion, latestVersion, updateAvailable, channel, releaseNotes, storeUrl }`.
 
 ## Admin (`/api/v1/admin`, Bearer + Admin role)

@@ -61,7 +61,7 @@
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel>
                     <TextBlock Text="Developed by BECETTI" Style="{StaticResource ValueStyle}" />
-                    <TextBlock Text="BECETTI SECURITY v1.0.0 — Windows 10 and Windows 11 (x64). English, العربية, Français." Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    <TextBlock Text="BECETTI SECURITY v1.3.0 — Windows 10 and Windows 11 (x64). English, العربية, Français." Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
                 </StackPanel>
             </Border>
             <Button x:Uid="RefreshButton" helpers:Loc.Uid="RefreshButton" Content="Refresh" Command="{x:Bind ViewModel.LoadCommand}" Style="{StaticResource PrimaryButtonStyle}" />
