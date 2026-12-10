@@ -625,6 +625,21 @@ jobs:
         run: |
           set -euo pipefail
           tag="msix-test-${GITHUB_SHA::7}"
+          # The Store-package workflow can publish a release for the same commit
+          # (it is a separate workflow on the same push), and both write under the
+          # same tag scheme when that job runs first. `gh release create` then exits
+          # 1 - after a successful build, signing and verification - on nothing but
+          # a name collision. Uploading to the existing release instead keeps every
+          # artifact, and the notes/fingerprint of this build still get written.
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::warning::Release $tag already exists; uploading this build's assets to it."
+            gh release upload "$tag" \
+              "packaging/output/${MSIX_FILENAME}" \
+              packaging/output/BecettiTestCert.cer \
+              packaging/output/INSTALL.txt \
+              --repo "$GITHUB_REPOSITORY" --clobber
+            exit 0
+          fi
           gh release create "$tag" \
             "packaging/output/${MSIX_FILENAME}" \
             packaging/output/BecettiTestCert.cer \
