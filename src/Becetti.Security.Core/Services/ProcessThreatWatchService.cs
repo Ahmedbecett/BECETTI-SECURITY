@@ -132,7 +132,7 @@ public sealed class ProcessThreatWatchService : IProcessThreatWatchService, IDis
         }
     }
 
-    private static ProcessThreatAlert? Evaluate(string processName, uint pid, uint parentPid, string parentName, string commandLine)
+    private static ProcessThreatAlert? Evaluate(string processName, uint pid, uint parentPid, string? parentName, string commandLine)
     {
         var name = (processName ?? string.Empty).Trim();
         var lowerName = name.ToLowerInvariant();
@@ -221,7 +221,7 @@ public sealed class ProcessThreatWatchService : IProcessThreatWatchService, IDis
         return null;
     }
 
-    private static ProcessThreatAlert MakeAlert(uint pid, uint parentPid, string name, string cmd, string parent, string severity, string technique, string reason)
+    private static ProcessThreatAlert MakeAlert(uint pid, uint parentPid, string name, string cmd, string? parent, string severity, string technique, string reason)
     {
         return new ProcessThreatAlert
         {
@@ -230,7 +230,7 @@ public sealed class ProcessThreatWatchService : IProcessThreatWatchService, IDis
             ParentProcessId = parentPid,
             ProcessName = name,
             CommandLine = cmd,
-            ParentName = parent,
+            ParentName = parent ?? string.Empty,
             Severity = severity,
             Technique = technique,
             Reason = reason
