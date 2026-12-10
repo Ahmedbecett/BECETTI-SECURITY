@@ -15,6 +15,7 @@ public sealed class EnterpriseLabViewModel : ViewModelBase
     private readonly IUnbackedMemoryHunterService _memoryHunter;
     private readonly ISyslogExportService _syslog;
     private readonly IProcessThreatWatchService _processWatch;
+    private readonly ISocAnalyticsService _analytics;
 
     private string _sandboxPath = string.Empty;
     private bool _sandboxNetworking;
@@ -41,13 +42,15 @@ public sealed class EnterpriseLabViewModel : ViewModelBase
         IAmsiScanService amsi,
         IUnbackedMemoryHunterService memoryHunter,
         ISyslogExportService syslog,
-        IProcessThreatWatchService processWatch)
+        IProcessThreatWatchService processWatch,
+        ISocAnalyticsService analytics)
     {
         _sandbox = sandbox;
         _amsi = amsi;
         _memoryHunter = memoryHunter;
         _syslog = syslog;
         _processWatch = processWatch;
+        _analytics = analytics;
 
         CheckSandboxCommand = new RelayCommand(CheckSandboxAsync);
         LaunchSandboxCommand = new RelayCommand(LaunchSandboxAsync, () => !IsBusy);
@@ -145,6 +148,7 @@ public sealed class EnterpriseLabViewModel : ViewModelBase
         {
             var res = await _sandbox.IsSandboxAvailableAsync();
             SandboxStatus = res.Message;
+            _analytics.RecordSandboxCheck(res.Success && res.Value, res.Message);
             if (res.Success && res.Value) StatusMessage = res.Message;
             else ErrorMessage = res.Message;
         }
@@ -185,7 +189,10 @@ public sealed class EnterpriseLabViewModel : ViewModelBase
         ClearMessages();
         try
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             var res = await _amsi.ScanFileAsync(AmsiPath.Trim());
+            sw.Stop();
+            if (res.Success && res.Value is not null) _analytics.RecordAmsiScan(res.Value, sw.Elapsed.TotalMilliseconds);
             ApplyAmsiResult(res);
         }
         finally { IsBusy = false; RaiseAllCanExecute(); }
@@ -198,7 +205,10 @@ public sealed class EnterpriseLabViewModel : ViewModelBase
         ClearMessages();
         try
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             var res = await _amsi.ScanTextAsync(AmsiText, "pasted-script");
+            sw.Stop();
+            if (res.Success && res.Value is not null) _analytics.RecordAmsiScan(res.Value, sw.Elapsed.TotalMilliseconds);
             ApplyAmsiResult(res);
         }
         finally { IsBusy = false; RaiseAllCanExecute(); }
@@ -247,6 +257,8 @@ public sealed class EnterpriseLabViewModel : ViewModelBase
                 return;
             }
 
+            _analytics.RecordUnbackedScan(res.Value);
+
             foreach (var f in res.Value.Findings.Take(200))
             {
                 MemoryFindings.Add(new UnbackedMemoryFindingRow
@@ -272,7 +284,10 @@ public sealed class EnterpriseLabViewModel : ViewModelBase
         ClearMessages();
         try
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             var res = await _syslog.ExportRecentEventsAsync(BuildSyslogConfig(), 200);
+            sw.Stop();
+            if (res.Success && res.Value is not null) _analytics.RecordSiemExport(res.Value, sw.Elapsed.TotalSeconds);
             SyslogStatus = res.Message;
             if (res.Success) StatusMessage = res.Message; else ErrorMessage = res.Message;
         }
@@ -285,7 +300,10 @@ public sealed class EnterpriseLabViewModel : ViewModelBase
         ClearMessages();
         try
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             var res = await _syslog.SendTestMessageAsync(BuildSyslogConfig());
+            sw.Stop();
+            if (res.Success && res.Value is not null) _analytics.RecordSiemExport(res.Value, sw.Elapsed.TotalSeconds);
             SyslogStatus = res.Message;
             if (res.Success) StatusMessage = res.Message; else ErrorMessage = res.Message;
         }

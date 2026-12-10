@@ -89,6 +89,7 @@ public sealed partial class MainWindow : Window
         ["Emergency"] = typeof(EmergencyCenterPage),
         ["Terminal"] = typeof(PowerShellConsolePage),
         ["EnterpriseLab"] = typeof(EnterpriseLabPage),
+        ["SocAnalytics"] = typeof(SocAnalyticsPage),
         ["Privacy"] = typeof(PrivacyPage),
         ["History"] = typeof(HistoryPage),
         ["Updates"] = typeof(UpdatesPage),
@@ -276,6 +277,13 @@ public sealed partial class MainWindow : Window
             Subtitle = "Windows Sandbox detonator, AMSI script scan, unbacked memory hunter, Syslog/CEF export, live process watcher",
             Category = "Enterprise",
             TargetTag = "EnterpriseLab"
+        });
+        _allPaletteItems.Add(new CommandPaletteItem
+        {
+            Title = "SOC Analytics & Telemetry Dashboards",
+            Subtitle = "Live SOC counters, risk gauges, and charts for memory, AMSI, YARA, network, EDR/MITRE, and SIEM",
+            Category = "Enterprise",
+            TargetTag = "SocAnalytics"
         });
         _allPaletteItems.Add(new CommandPaletteItem
         {

@@ -21,6 +21,7 @@ public sealed class YaraScannerViewModel : ViewModelBase
     private readonly ISettingsService _settings;
     private readonly SoundService _sound;
     private readonly NotificationService _notifications;
+    private readonly ISocAnalyticsService _analytics;
 
     private CancellationTokenSource? _scanCts;
     private YaraEngineInfo? _engineInfo;
@@ -54,7 +55,8 @@ public sealed class YaraScannerViewModel : ViewModelBase
         IEventLogService events,
         ISettingsService settings,
         SoundService sound,
-        NotificationService notifications)
+        NotificationService notifications,
+        ISocAnalyticsService analytics)
     {
         _yara = yara;
         _quarantine = quarantine;
@@ -65,6 +67,7 @@ public sealed class YaraScannerViewModel : ViewModelBase
         _settings = settings;
         _sound = sound;
         _notifications = notifications;
+        _analytics = analytics;
 
         foreach (var repo in _yara.TrustedRepositories)
             TrustedRepositories.Add(repo);
@@ -395,6 +398,7 @@ public sealed class YaraScannerViewModel : ViewModelBase
 
             var report = result.Value;
             _lastReport = report;
+            _analytics.RecordYaraScan(report);
             OnPropertyChanged(nameof(HasReport));
 
             foreach (var match in report.Matches)

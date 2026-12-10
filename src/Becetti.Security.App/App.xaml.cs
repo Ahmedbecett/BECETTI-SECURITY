@@ -125,6 +125,7 @@ public partial class App : Application
         services.AddSingleton<IUnbackedMemoryHunterService, UnbackedMemoryHunterService>();
         services.AddSingleton<ISyslogExportService, SyslogExportService>();
         services.AddSingleton<IProcessThreatWatchService, ProcessThreatWatchService>();
+        services.AddSingleton<ISocAnalyticsService, SocAnalyticsService>();
         services.AddSingleton<Services.IAiTriageNavigator, Services.AiTriageNavigator>();
         services.AddSingleton<LocalizationService>();
         services.AddSingleton<Services.SystemTrayService>();
@@ -204,6 +205,7 @@ public partial class App : Application
         services.AddTransient<GamePerformanceModeViewModel>();
         services.AddTransient<PowerShellConsoleViewModel>();
         services.AddTransient<EnterpriseLabViewModel>();
+        services.AddTransient<SocAnalyticsViewModel>();
 
         Services = services.BuildServiceProvider();
 

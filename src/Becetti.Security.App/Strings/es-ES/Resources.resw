@@ -1297,4 +1297,7 @@ BECETTI SECURITY never simulates or fabricates detections.</value>
   <data name="NavEnterpriseLab.Content" xml:space="preserve">
     <value>Laboratorio de Amenazas Empresarial</value>
   </data>
+  <data name="NavSocAnalytics.Content" xml:space="preserve">
+    <value>SOC Analytics</value>
+  </data>
 </root>
