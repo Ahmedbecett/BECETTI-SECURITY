@@ -382,14 +382,14 @@ public sealed class EnterpriseLabViewModel : ViewModelBase
         StartWatchCommand.RaiseCanExecuteChanged();
         StopWatchCommand.RaiseCanExecuteChanged();
     }
+}
 
-    public sealed class UnbackedMemoryFindingRow
-    {
-        public string Risk { get; init; } = string.Empty;
-        public string Process { get; init; } = string.Empty;
-        public string ThreadId { get; init; } = string.Empty;
-        public string StartAddress { get; init; } = string.Empty;
-        public string Protection { get; init; } = string.Empty;
-        public string Reason { get; init; } = string.Empty;
-    }
+public sealed class UnbackedMemoryFindingRow
+{
+    public string Risk { get; init; } = string.Empty;
+    public string Process { get; init; } = string.Empty;
+    public string ThreadId { get; init; } = string.Empty;
+    public string StartAddress { get; init; } = string.Empty;
+    public string Protection { get; init; } = string.Empty;
+    public string Reason { get; init; } = string.Empty;
 }

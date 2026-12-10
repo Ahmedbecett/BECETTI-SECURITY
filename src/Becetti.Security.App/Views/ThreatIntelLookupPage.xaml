@@ -107,7 +107,7 @@
                         <TextBlock Text="History (this session)" FontWeight="SemiBold" Margin="0,8,0,0" />
                         <ListView ItemsSource="{x:Bind ViewModel.History, Mode=OneWay}" MaxHeight="260">
                             <ListView.ItemTemplate>
-                                <DataTemplate x:DataType="vm:ThreatIntelLookupViewModel+LookupHistoryRow">
+                                <DataTemplate x:DataType="vm:LookupHistoryRow">
                                     <StackPanel Spacing="2" Padding="0,4">
                                         <TextBlock TextWrapping="Wrap">
                                             <Run Text="{x:Bind Time}" />

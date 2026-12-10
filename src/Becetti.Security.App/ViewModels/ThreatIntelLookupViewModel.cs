@@ -190,12 +190,12 @@ public sealed class ThreatIntelLookupViewModel : ViewModelBase
         SaveApiKeyCommand.RaiseCanExecuteChanged();
         ClearCommand.RaiseCanExecuteChanged();
     }
+}
 
-    public sealed class LookupHistoryRow
-    {
-        public string Time { get; init; } = string.Empty;
-        public string Query { get; init; } = string.Empty;
-        public string Verdict { get; init; } = string.Empty;
-        public string Summary { get; init; } = string.Empty;
-    }
+public sealed class LookupHistoryRow
+{
+    public string Time { get; init; } = string.Empty;
+    public string Query { get; init; } = string.Empty;
+    public string Verdict { get; init; } = string.Empty;
+    public string Summary { get; init; } = string.Empty;
 }

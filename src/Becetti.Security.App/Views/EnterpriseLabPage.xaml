@@ -75,7 +75,7 @@
                     <TextBlock Text="{x:Bind ViewModel.MemoryStatus, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
                     <ListView ItemsSource="{x:Bind ViewModel.MemoryFindings}" SelectionMode="None" MaxHeight="320">
                         <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="vm:EnterpriseLabViewModel+UnbackedMemoryFindingRow">
+                            <DataTemplate x:DataType="vm:UnbackedMemoryFindingRow">
                                 <StackPanel Spacing="2" Padding="0,6">
                                     <TextBlock Text="{x:Bind Process}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                                     <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}">
