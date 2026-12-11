@@ -1,0 +1,89 @@
+name: Enable GitHub Pages
+
+# One-time bootstrap for the privacy-policy URL required by Microsoft Store
+# Policy 10.5.1:
+#
+#   https://ahmedbecett.github.io/BECETTI-SECURITY/privacy-policy.html
+#
+# GitHub Pages must be enabled on the repository before any Pages deployment
+# can be served. The repository's normal `GITHUB_TOKEN` cannot do it (the Pages
+# API answers 403 "Resource not accessible by integration"), and the workflow
+# cannot grant itself more scope. So this workflow runs only when a token with
+# repository Administration permission is supplied, and it does nothing -
+# quietly succeeding - when that token is absent. That keeps it safe to run:
+#
+#   1. Create a fine-grained personal access token (or classic token with
+#      `repo` scope) for this repository with Administration: Read and write.
+#      If the token is fine-grained it must also be allowed to manage Pages.
+#   2. Actions -> "Enable GitHub Pages" -> Run workflow -> paste it into
+#      `admin_token`.
+#   3. Confirm it printed "Pages is enabled" and reports the public URL.
+#
+# The token is used only for the single API call below and is never written to
+# the log, the workspace, or an artifact.
+
+on:
+  workflow_dispatch:
+    inputs:
+      admin_token:
+        description: "Token with repository Administration: Read and write (not stored)"
+        required: true
+        type: string
+      build_type:
+        description: "Pages publishing source"
+        required: true
+        default: "workflow"
+        type: choice
+        options:
+          - workflow
+          - legacy
+
+permissions:
+  contents: read
+
+jobs:
+  enable:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable Pages via the REST API
+        shell: bash
+        env:
+          ADMIN_TOKEN: ${{ inputs.admin_token }}
+          BUILD_TYPE: ${{ inputs.build_type }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ADMIN_TOKEN:-}" ]; then
+            echo "::error::No admin token supplied; nothing was changed."
+            exit 1
+          fi
+
+          api() { curl -sS -o /tmp/resp.json -w '%{http_code}' -H "Authorization: Bearer $ADMIN_TOKEN" \
+                    -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' "$@"; }
+
+          echo "Current Pages state:"
+          code=$(api "https://api.github.com/repos/$REPO/pages" || true)
+          echo "GET /pages -> HTTP $code"
+          if [ "$code" = "200" ]; then
+            echo "Pages is already enabled:"
+            cat /tmp/resp.json | tr ',' '\n' | grep -Ei '"html_url"|"build_type"|"status"' || true
+          else
+            echo "Creating Pages site (build_type=$BUILD_TYPE)..."
+            body='{"build_type":"'"$BUILD_TYPE"'"}'
+            if [ "$BUILD_TYPE" = "legacy" ]; then
+              body='{"source":{"branch":"main","path":"/"}}'
+            fi
+            code=$(api -X POST -d "$body" "https://api.github.com/repos/$REPO/pages" || true)
+            echo "POST /pages -> HTTP $code"
+            cat /tmp/resp.json
+            if [ "$code" != "201" ] && [ "$code" != "409" ]; then
+              echo "::error::Pages could not be enabled (HTTP $code). The token needs Administration: Read and write on $REPO."
+              exit 1
+            fi
+          fi
+
+          echo
+          echo "Pages is enabled. Public policy URL:"
+          echo "  https://${REPO%%/*}.github.io/${REPO##*/}/privacy-policy.html"
+          echo
+          echo "Next: run the 'Privacy policy page' workflow so the first deployment is published."

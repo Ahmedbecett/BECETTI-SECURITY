@@ -221,6 +221,23 @@ def main():
     for p in cs_files:
         check_braces(p)
 
+    # The Store-mandated privacy policy is a shipped artifact: it must exist at
+    # the repository root (the Pages URL is repository-relative) and pass its
+    # own standalone/no-placeholder checks.
+    privacy = ROOT / "privacy-policy.html"
+    if not privacy.exists():
+        errors.append("privacy-policy.html missing at the repository root - the "
+                      "Microsoft Store privacy URL would 404")
+    else:
+        import subprocess
+        verify = ROOT / "docs" / "privacy" / "verify.py"
+        if verify.exists():
+            proc = subprocess.run([sys.executable, str(verify)], capture_output=True, text=True)
+            if proc.returncode != 0:
+                errors.append("privacy policy verification failed:\n" + proc.stderr.strip())
+            else:
+                print(proc.stdout.strip())
+
     # Placeholder / secret scan (heuristic) across committed source
     secret_patterns = [
         (r"sk_live_[0-9a-zA-Z]{20,}", "Stripe-like live key"),

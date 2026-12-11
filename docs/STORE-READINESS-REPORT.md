@@ -127,11 +127,13 @@ from training-data memory, since Store policy details change over time):
   **HTTP 404 today** because the file is not on `main` yet - merging this
   branch is what makes
   `https://github.com/Ahmedbecett/BECETTI-SECURITY/blob/main/store/privacy-policy.md`
-  live. GitHub Pages is **not enabled** (the Pages API returns 404); a ready
-  workflow (`.github/workflows/privacy-page.yml`) publishes
-  `docs/privacy/index.html` as soon as a repository admin sets
-  Settings -> Pages -> Source = **GitHub Actions**, giving
-  `https://ahmedbecett.github.io/BECETTI-SECURITY/`.
+  live. GitHub Pages is **not enabled** (`has_pages=false`; the Pages API
+  returns 404) - this is why the site URL previously submitted to Partner
+  Center never resolved. A ready workflow
+  (`.github/workflows/privacy-page.yml`) publishes the canonical page to
+  `https://ahmedbecett.github.io/BECETTI-SECURITY/privacy-policy.html` as soon
+  as a repository admin sets Settings -> Pages -> Source = **GitHub Actions**
+  (or Deploy from a branch -> `main` -> `/`).
 - A styled static HTML version was also prepared at `store/site/index.html`
   (bilingual EN/AR, matches the app's dark theme) in case you later want a
   nicer-looking page - e.g. by deploying it yourself through the Vercel

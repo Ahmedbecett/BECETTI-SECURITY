@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy — BECETTI SECURITY</title>
+<meta name="description" content="Privacy Policy for BECETTI SECURITY, a Windows security center by publisher Ahmedbecetti (Microsoft Store product 9P5MJPPS8K3J). Describes exactly what the application reads, what it sends over the network, and what it never collects.">
+<meta name="author" content="Ahmedbecetti">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#0b1220">
+<link rel="canonical" href="https://ahmedbecett.github.io/BECETTI-SECURITY/privacy-policy.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BECETTI SECURITY">
+<meta property="og:title" content="Privacy Policy — BECETTI SECURITY">
+<meta property="og:description" content="What BECETTI SECURITY reads on your device, what it sends over the network, and what it never collects.">
+<meta property="og:url" content="https://ahmedbecett.github.io/BECETTI-SECURITY/privacy-policy.html">
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#f6f8fb; --panel:#ffffff; --text:#1b2130; --muted:#5b6475;
+    --border:#dde3ec; --accent:#0b5fd0; --accent-2:#0a8f6a;
+    --nav-bg:rgba(255,255,255,.92); --chip:#eef3fb; --warn:#8a5a00; --warn-bg:#fff6e0; --warn-border:#e9c46a;
+    --code-bg:#eef1f6;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b1220; --panel:#111a2b; --text:#e8edf5; --muted:#9aa7ba;
+      --border:#22304a; --accent:#6fb4ff; --accent-2:#4fd6a8;
+      --nav-bg:rgba(11,18,32,.92); --chip:#172341; --warn:#ffd479; --warn-bg:#241d0b; --warn-border:#5c4a17;
+      --code-bg:#1a2438;
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth; scroll-padding-top:5.5rem}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.68 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-text-size-adjust:100%;
+  }
+  a{color:var(--accent); text-decoration:underline; text-underline-offset:2px}
+  a:hover{text-decoration-thickness:2px}
+  a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radius:3px}
+
+  .topbar{
+    position:sticky; top:0; z-index:20; background:var(--nav-bg);
+    backdrop-filter:blur(10px); border-bottom:1px solid var(--border);
+  }
+  .topbar-inner{
+    max-width:66rem; margin:0 auto; padding:.65rem 1.25rem;
+    display:flex; align-items:center; gap:.9rem; flex-wrap:wrap;
+  }
+  .brand{display:flex; align-items:center; gap:.55rem; font-weight:700; letter-spacing:.02em; color:var(--text); text-decoration:none}
+  .brand-mark{
+    width:1.65rem; height:1.65rem; border-radius:.45rem; flex:none;
+    background:linear-gradient(135deg,#0b5fd0,#0a8f6a);
+    display:grid; place-items:center; color:#fff; font-size:.85rem; font-weight:800;
+  }
+  .topbar nav{margin-left:auto; display:flex; gap:.35rem; flex-wrap:wrap; align-items:center}
+  .topbar nav a{
+    font-size:.82rem; padding:.3rem .55rem; border-radius:.45rem;
+    text-decoration:none; color:var(--muted); border:1px solid transparent;
+  }
+  .topbar nav a:hover{color:var(--text); border-color:var(--border); background:var(--chip)}
+
+  .hero{
+    background:
+      radial-gradient(60rem 24rem at 15% -30%, rgba(11,95,208,.20), transparent 60%),
+      radial-gradient(50rem 22rem at 95% -20%, rgba(10,143,106,.16), transparent 60%);
+    border-bottom:1px solid var(--border);
+  }
+  .hero-inner{max-width:66rem; margin:0 auto; padding:2.6rem 1.25rem 2.1rem}
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:.45rem; font-size:.76rem; font-weight:700;
+    letter-spacing:.09em; text-transform:uppercase; color:var(--accent-2);
+    border:1px solid var(--border); background:var(--chip); border-radius:999px; padding:.28rem .7rem;
+  }
+  h1{margin:.85rem 0 .4rem; font-size:clamp(1.55rem,3.4vw,2.3rem); line-height:1.22; letter-spacing:-.015em}
+  .hero p.lede{margin:.4rem 0 0; color:var(--muted); max-width:52rem}
+  .facts{display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1.15rem}
+  .fact{
+    background:var(--panel); border:1px solid var(--border); border-radius:.6rem;
+    padding:.5rem .75rem; font-size:.82rem; min-width:11rem;
+  }
+  .fact b{display:block; font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); font-weight:700}
+
+  .layout{max-width:66rem; margin:0 auto; padding:2rem 1.25rem 1rem; display:grid; gap:2rem; grid-template-columns:16.5rem minmax(0,1fr)}
+  @media (max-width:900px){ .layout{grid-template-columns:1fr; gap:1.25rem} .toc{position:static !important; max-height:none !important} }
+
+  .toc{
+    position:sticky; top:5.2rem; align-self:start; max-height:calc(100vh - 6.5rem); overflow:auto;
+    background:var(--panel); border:1px solid var(--border); border-radius:.75rem; padding:1rem 1.05rem;
+  }
+  .toc h2{font-size:.78rem; text-transform:uppercase; letter-spacing:.09em; color:var(--muted); margin:0 0 .55rem}
+  .toc ol{margin:0; padding-left:1.15rem; font-size:.86rem}
+  .toc li{margin:.24rem 0}
+  .toc a{text-decoration:none; color:var(--text)}
+  .toc a:hover{color:var(--accent); text-decoration:underline}
+
+  main{min-width:0}
+  .card{
+    background:var(--panel); border:1px solid var(--border); border-radius:.75rem;
+    padding:1.35rem 1.4rem; margin:0 0 1.1rem;
+  }
+  @media (max-width:520px){ .card{padding:1.05rem 1rem; border-radius:.6rem} .hero-inner{padding:2rem 1rem 1.6rem} .layout{padding:1.25rem .9rem 1rem} }
+  .card h2{
+    font-size:1.13rem; line-height:1.3; margin:0 0 .7rem; letter-spacing:-.005em;
+    display:flex; gap:.55rem; align-items:baseline; scroll-margin-top:5.2rem;
+  }
+  .card h2 .num{
+    flex:none; font-size:.78rem; font-weight:800; color:#fff; background:linear-gradient(135deg,#0b5fd0,#0a8f6a);
+    border-radius:.4rem; padding:.12rem .42rem; transform:translateY(-1px);
+  }
+  .card h3{font-size:.98rem; margin:1.15rem 0 .4rem}
+  .card p{margin:.55rem 0}
+  .card ul,.card ol{margin:.5rem 0 .6rem; padding-left:1.35rem}
+  .card li{margin:.28rem 0}
+  code{
+    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:.86em;
+    background:var(--code-bg); border:1px solid var(--border); border-radius:.3rem; padding:.05em .35em;
+    overflow-wrap:anywhere;
+  }
+  .muted{color:var(--muted)}
+  .small{font-size:.85rem}
+
+  .note{
+    border-left:4px solid var(--accent); background:var(--chip);
+    padding:.85rem 1rem; border-radius:.35rem; margin:1rem 0;
+  }
+  .warn{
+    border-left:4px solid var(--warn-border); background:var(--warn-bg); color:var(--text);
+    padding:.85rem 1rem; border-radius:.35rem; margin:1rem 0;
+  }
+  .warn strong{color:var(--warn)}
+
+  table{width:100%; border-collapse:collapse; margin:.8rem 0; font-size:.9rem}
+  .table-wrap{overflow-x:auto; -webkit-overflow-scrolling:touch}
+  th,td{border:1px solid var(--border); padding:.55rem .65rem; text-align:left; vertical-align:top}
+  th{background:var(--chip); font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted)}
+  tbody tr:nth-child(even){background:rgba(127,127,127,.04)}
+
+  .dev{font-weight:700; color:var(--accent-2)}
+  .net{font-weight:700; color:#b45309}
+  @media (prefers-color-scheme: dark){ .net{color:#ffb46b} }
+
+  footer{border-top:1px solid var(--border); margin-top:2rem; background:var(--panel)}
+  .footer-inner{max-width:66rem; margin:0 auto; padding:1.6rem 1.25rem 2.4rem; font-size:.87rem; color:var(--muted)}
+  .footer-inner nav{display:flex; flex-wrap:wrap; gap:.35rem .9rem; margin-top:.55rem}
+  .footer-inner a{color:var(--accent)}
+
+  .footer-note{margin-top:.8rem}
+  @media print{
+    .topbar,.toc{display:none !important}
+    body{background:#fff; color:#000}
+    .layout{display:block; padding:0}
+    .card{border:none; padding:0 0 1rem; page-break-inside:avoid}
+    a{color:#000; text-decoration:none}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">B</span> BECETTI SECURITY</a>
+    <nav aria-label="Page sections">
+      <a href="#identity">Identity</a>
+      <a href="#local-data">Local data</a>
+      <a href="#network">Network</a>
+      <a href="#defender">Defender</a>
+      <a href="#yara">YARA</a>
+      <a href="#rights">Your rights</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero" id="top">
+  <div class="hero-inner">
+    <span class="eyebrow">Privacy Policy · Policy 10.5.1</span>
+    <h1>BECETTI SECURITY — Privacy Policy</h1>
+    <p class="lede">
+      This policy explains, in concrete terms, what the <strong>BECETTI SECURITY</strong>
+      Windows application reads from your device, what it sends over the network,
+      when it sends it, and what it never collects. It reflects the actual
+      implementation of the product, not a general template.
+    </p>
+    <div class="facts">
+      <div class="fact"><b>Application</b>BECETTI SECURITY</div>
+      <div class="fact"><b>Publisher</b>Ahmedbecetti</div>
+      <div class="fact"><b>Store product ID</b>9P5MJPPS8K3J</div>
+      <div class="fact"><b>Version scope</b>1.2.0.0 and later</div>
+      <div class="fact"><b>Effective date</b>11 December 2026</div>
+      <div class="fact"><b>Last updated</b>11 December 2026</div>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+
+  <aside class="toc" aria-labelledby="toc-title">
+    <h2 id="toc-title">Contents</h2>
+    <ol>
+      <li><a href="#identity">Who we are</a></li>
+      <li><a href="#scope">Scope and definitions</a></li>
+      <li><a href="#local-data">Information processed on your device</a></li>
+      <li><a href="#network">Information transmitted off your device</a></li>
+      <li><a href="#local-vs-remote">Local versus remote processing, at a glance</a></li>
+      <li><a href="#defender">Microsoft Defender integration</a></li>
+      <li><a href="#yara">YARA engine and rule processing</a></li>
+      <li><a href="#third-parties">Third-party services and external connections</a></li>
+      <li><a href="#storage">Storage, retention, and security</a></li>
+      <li><a href="#sharing">Data sharing and disclosure</a></li>
+      <li><a href="#rights">Your privacy rights and deletion</a></li>
+      <li><a href="#children">Children</a></li>
+      <li><a href="#changes">Changes to this policy</a></li>
+      <li><a href="#contact">Contact and privacy requests</a></li>
+    </ol>
+  </aside>
+
+  <main>
+
+    <section class="card" aria-labelledby="identity">
+      <h2 id="identity"><span class="num">1</span> Who we are</h2>
+      <p>
+        <strong>BECETTI SECURITY</strong> is a Windows desktop security application.
+        It is published by <strong>Ahmedbecetti</strong> (referred to in this policy
+        as “we”, “us”, or “the publisher”), the same publisher name shown on the
+        Microsoft Store listing.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <tbody>
+            <tr><th scope="row">Application name</th><td>BECETTI SECURITY</td></tr>
+            <tr><th scope="row">Publisher</th><td>Ahmedbecetti</td></tr>
+            <tr><th scope="row">Microsoft Store product ID</th><td><code>9P5MJPPS8K3J</code></td></tr>
+            <tr><th scope="row">Package identity name</th><td><code>Ahmedbecetti.BECETTISECURITY</code></td></tr>
+            <tr><th scope="row">Version scope</th><td>Microsoft Store edition <strong>1.2.0.0 and later</strong> (x64)</td></tr>
+            <tr><th scope="row">Supported platforms</th><td>Windows 10 (version 1809 / build 17763 and later) and Windows 11, x64</td></tr>
+            <tr><th scope="row">Privacy contact</th><td><a href="mailto:ahmedbecetti41@gmail.com">ahmedbecetti41@gmail.com</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted">
+        This policy applies to the Microsoft Store build and to the signed x64
+        package distributed from the official GitHub repository. It does not describe
+        Microsoft Store services, Windows Defender, or any other Microsoft product,
+        which are governed by Microsoft’s own privacy statements.
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="scope">
+      <h2 id="scope"><span class="num">2</span> Scope and definitions</h2>
+      <ul>
+        <li>
+          <strong>Local</strong> means processed on your own computer and stored in that
+          computer’s file system or registry. Local data is not visible to us.
+        </li>
+        <li>
+          <strong>Transmitted</strong> means sent over the internet to a service
+          identified in this policy. Every transmission the app can make is listed in
+          <a href="#network">Section 4</a> and <a href="#third-parties">Section 8</a>.
+        </li>
+        <li>
+          <strong>Optional feature</strong> means a feature that does nothing unless you
+          open it, enter data into it, or explicitly enable it. The app does not
+          perform these actions in the background on your behalf.
+        </li>
+      </ul>
+      <p>
+        BECETTI SECURITY works without an account. Core security functions
+        (Defender status, scanning, YARA scanning, local hardening, local reporting)
+        operate entirely offline. Network features are additional and are described
+        individually below.
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="local-data">
+      <h2 id="local-data"><span class="num">3</span> Information processed on your device</h2>
+      <p>
+        The following categories are read or generated <strong>locally</strong>. They
+        are stored under <code>%LocalAppData%\BecettiSecurity</code> (or read from
+        Windows sources listed below) and are <strong>not transmitted</strong> unless a
+        specific feature you invoke sends that item, as documented in
+        <a href="#network">Section 4</a>.
+      </p>
+
+      <h3>3.1 Device and system information</h3>
+      <ul>
+        <li>Windows version and build, processor architecture, .NET runtime version.</li>
+        <li>Computer name (machine name) — displayed locally and used only where described in Section 4.</li>
+        <li>CPU, memory, disk free space, Windows service states, firewall profile states, network adapters.</li>
+        <li>Windows security settings the app audits: User Account Control, Secure Boot, HVCI, SMBv1, RDP/NLA, Controlled Folder Access, Defender settings, TPM/BitLocker state.</li>
+        <li>Installed application inventory (read locally for the software inventory and update audit pages).</li>
+      </ul>
+
+      <h3>3.2 Security findings and events</h3>
+      <ul>
+        <li>Microsoft Defender status, detections, and scan results, read from Defender’s own interfaces (see <a href="#defender">Section 6</a>).</li>
+        <li>YARA scan results: matched rule names, severities, matched indicator snippets, and file paths (see <a href="#yara">Section 7</a>).</li>
+        <li>An append-only local security event log (<code>history.jsonl</code>) recording actions the app actually performed and their real outcomes.</li>
+        <li>Local histories you generate by using specific pages: data-breach check history (which stores the email address you checked), IP reputation history (the IP addresses you checked), and threat-intelligence lookup history.</li>
+        <li>Forensic and compliance reports you choose to generate; these are written to a folder you pick and are not uploaded by the app.</li>
+      </ul>
+
+      <h3>3.3 Files the app can read</h3>
+      <p>
+        The app reads file content only in the situations below. It does not crawl,
+        index, or upload your documents.
+      </p>
+      <ul>
+        <li><strong>Files and folders you select</strong> for a scan, a hash calculation, forensic analysis, shredding, or encryption in the vault.</li>
+        <li><strong>Real-Time YARA Folder Guard</strong>, if you enable it: watches <code>Downloads</code>, <code>Desktop</code>, <code>Startup</code>, and <code>%TEMP%</code> (or folders you add) and scans newly created or changed files as they appear.</li>
+        <li><strong>USB Auto-Scan</strong>, if you enable it: scans files on a removable drive when it is inserted.</li>
+        <li><strong>Browser extension manifests</strong> (<code>manifest.json</code>) in Chrome, Edge, Brave, and Firefox profiles, read to audit extension permissions.</li>
+        <li><strong>Windows event logs</strong> (System, Security, PowerShell Operational, Defender Operational) read through the standard Windows event-log API for the local SIEM page.</li>
+        <li><strong>Hosts file and running processes</strong>, read for the hosts guard, persistence hunter, process inspection, and related local checks.</li>
+      </ul>
+
+      <h3>3.4 Settings, credentials, and encryption keys held locally</h3>
+      <ul>
+        <li>Application settings (language, theme, feature toggles, server addresses you configure) in <code>settings.json</code>.</li>
+        <li>Cloud session tokens, encrypted with Windows DPAPI in the current-user scope (<code>tokens.dat</code>).</li>
+        <li>Quarantine and Secure Vault encryption keys: AES-256-GCM data keys, themselves wrapped with Windows DPAPI in the current-user scope.</li>
+        <li>An optional local app-lock PIN, stored only as a PBKDF2-SHA256 hash with a random salt — never as plaintext.</li>
+      </ul>
+
+      <h3>3.5 Clipboard content (optional, off by default)</h3>
+      <p>
+        If you enable <strong>Clipboard Hijack Guard</strong>, the app observes clipboard
+        text while it is running, to detect a copied cryptocurrency wallet address or IBAN
+        being silently replaced by malware. Detection compares each new clipboard value
+        with the previous address; a detected swap raises a local alert that includes the
+        before/after addresses in masked form. Clipboard content is processed in memory and
+        is <strong>not written to disk or transmitted</strong>, and the guard is disabled
+        by default.
+      </p>
+
+      <h3>3.6 Speech</h3>
+      <p>
+        The optional “read aloud” feature uses the Windows text-to-speech engine installed
+        on your device. Speech synthesis happens locally in Windows; the app does not send
+        audio or text to a speech service.
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="network">
+      <h2 id="network"><span class="num">4</span> Information transmitted off your device</h2>
+      <p>
+        BECETTI SECURITY is not a telemetry product. It has no analytics SDK, no crash
+        reporting service, and no advertising identifier. Off-device transmission happens
+        only in the situations below, each of which is either triggered by you or
+        explicitly enabled by you. All connections to the publisher’s own services
+        (the BECETTI AI relay and any cloud API you configure) use HTTPS with normal
+        certificate validation, and the application never disables certificate
+        checking. One audit probe is deliberately plain HTTP: the domain auditor also
+        requests <code>http://&lt;domain&gt;/</code> to record whether the site still
+        serves unencrypted HTTP (described in Section 4.9).
+      </p>
+
+      <h3>4.1 BECETTI cloud API (only if you configure a server address)</h3>
+      <p>
+        The app ships with <strong>no</strong> cloud API address configured. If you (or
+        your organization) enter a BECETTI-compatible API base URL in Settings, the
+        Cloud pages can use it. In that case the following may be sent to
+        <strong>the server address you configured</strong>:
+      </p>
+      <ul>
+        <li><strong>Account registration/sign-in:</strong> your email address and password. The password is sent over HTTPS and stored by the server only as a BCrypt hash.</li>
+        <li><strong>File reputation check:</strong> a SHA-256 hash you explicitly look up. File content is not sent by this endpoint.</li>
+        <li><strong>Device check-in (“heartbeat”):</strong> a randomly generated installation identifier (a GUID, not derived from hardware), the Windows computer name, the platform label “Windows”, and the app version. This makes the device appear in your account’s device list on that server.</li>
+        <li><strong>Device management:</strong> listing and removing devices from your account.</li>
+      </ul>
+
+      <h3>4.2 BECETTI AI assistant (fixed default endpoint, used only when you interact with it)</h3>
+      <p>
+        The AI assistant sends your conversation text to the BECETTI AI relay at
+        <code>https://becetti-ai-backend-ahmed-d33b.vercel.app</code> — a server-side relay
+        operated by the publisher and hosted on Vercel — which forwards the request to a
+        Google Gemini model and returns the reply. This happens only when you type a message
+        or press an action that asks the assistant something. The relay application does not
+        store your conversations; the hosting provider may keep standard request metadata
+        (such as IP address and timestamp) under its own policies. You can point the app at a
+        different compatible server in Settings.
+      </p>
+      <ul>
+        <li>The messages you type, and the assistant’s replies, are sent as conversation history so the assistant can follow the thread.</li>
+        <li><strong>Dashboard “Generate AI Briefing”</strong> sends the live values shown on the dashboard (security score, Defender and firewall states, YARA engine state, shield toggles, threat-feed indicator count, last-scan text).</li>
+        <li><strong>“Ask AI” actions on security pages</strong> send the specific finding you chose to discuss — for example a YARA match with its file path and matched indicators, a domain audit summary, an outbound connection’s process name, executable path and remote IP, or a persistence entry’s details.</li>
+        <li><strong>Optional device context:</strong> if you turn on “share device state”, the assistant additionally receives Defender status details and YARA engine counters with your first message. This option is off by default.</li>
+        <li><strong>Chat history on disk:</strong> off by default. If you turn it on, the conversation is saved locally in <code>%LocalAppData%\BecettiSecurity\becetti-ai-history.json</code> and is never uploaded as a file.</li>
+      </ul>
+
+      <h3>4.3 VirusTotal second-opinion lookups (via the BECETTI AI relay)</h3>
+      <p>
+        When you run a VirusTotal lookup, the app sends the lookup value to the same
+        BECETTI AI relay, which forwards it to VirusTotal using a server-side API key.
+      </p>
+      <ul>
+        <li><strong>Hash lookup:</strong> the SHA-256 (or other) hash you are checking. This is the default and never uploads file content.</li>
+        <li><strong>URL lookup:</strong> the URL you submit.</li>
+        <li><strong>File upload (explicit consent required):</strong> if no report exists and you explicitly confirm upload, the file content (up to 3 MB) is sent for scanning. Uploading a file shares it with VirusTotal and its partners under VirusTotal’s terms. The app asks for this confirmation before uploading and reports the outcome honestly.</li>
+      </ul>
+
+      <h3>4.4 Have I Been Pwned “Pwned Passwords” (k-anonymity)</h3>
+      <p>
+        Password exposure checks hash the password <strong>on your device</strong> with SHA-1
+        and transmit only the <strong>first five hexadecimal characters</strong> of that hash.
+        The full hash and the password never leave your computer. The response is matched
+        against your hash locally. You can also run a local-only strength estimate without
+        any network request.
+      </p>
+
+      <h3>4.5 Data-breach email checks (via the BECETTI AI relay)</h3>
+      <p>
+        If you use the breach monitor to check an email address, that address is sent to
+        the BECETTI AI relay and forwarded to XposedOrNot for a breach lookup. The address
+        you checked is also recorded in your <strong>local</strong> breach history.
+      </p>
+
+      <h3>4.6 IP reputation lookups (via the BECETTI AI relay)</h3>
+      <p>
+        If you check an IP address, that address is sent to the BECETTI AI relay and
+        forwarded to AbuseIPDB. The address and result are also stored in your
+        <strong>local</strong> IP reputation history.
+      </p>
+
+      <h3>4.7 Threat intelligence feeds</h3>
+      <p>
+        When you press “Sync” on the threat-feed page, the app downloads public indicator
+        lists from abuse.ch (Feodo Tracker, URLhaus, and MalwareBazaar). These are plain
+        downloads; no information about you or your device is submitted.
+      </p>
+
+      <h3>4.8 YARA rule updates</h3>
+      <p>
+        If you update rules from a trusted repository (or enable scheduled rule updates,
+        which are off by default), the app downloads rule files from the rule
+        repositories listed in <a href="#third-parties">Section 8</a>. Only the download
+        is performed; no scan results or device data are sent.
+      </p>
+
+      <h3>4.9 Domain, hosting, DNS, and IP audit pages</h3>
+      <p>
+        These pages accept a domain, URL, or IP that <strong>you type</strong>. To produce
+        the audit, the app performs standard network queries that necessarily reveal the
+        target and your network address to the queried services: DNS-over-HTTPS resolvers
+        (Cloudflare, Google, Quad9, DNS.SB), <code>rdap.org</code> for registration data,
+        <code>crt.sh</code> for certificate transparency records, <code>ipwho.is</code> for
+        IP geolocation/ASN, public DNS blocklists (Spamhaus, SpamCop, Barracuda, SORBS,
+        CBL), and a direct connection to the target host to read TLS and HTTP headers.
+        That direct probe deliberately includes one unencrypted
+        <code>http://&lt;domain&gt;/</code> request, because detecting a site that still
+        accepts plain HTTP is part of the audit; the same request exposes only the
+        domain you asked about.
+        The app does not send your identity to any of them.
+      </p>
+
+      <h3>4.10 Application update check</h3>
+      <p>
+        The update page queries the official GitHub releases API for the BECETTI SECURITY
+        repository and compares the published version with your installed version. The
+        request contains no personal information beyond what any HTTPS request carries.
+        In Microsoft Store builds, the app does not offer direct package download links —
+        updates are delivered by the Store.
+      </p>
+
+      <h3>4.11 Alerts webhook (optional)</h3>
+      <p>
+        If you enter a webhook URL in Settings, alert notifications are POSTed to that URL
+        when critical events occur — the alert title and message (which can name the file,
+        rule, or connection that triggered it), the app name, a timestamp, and a severity
+        level. Alerts may be grouped into one notification when several fire together.
+        This is disabled unless you configure the URL, and the destination is therefore
+        chosen entirely by you.
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="local-vs-remote">
+      <h2 id="local-vs-remote"><span class="num">5</span> Local versus remote processing, at a glance</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Data</th><th scope="col">Where it is processed</th><th scope="col">Leaves the device?</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Defender status, detections, scan outcomes</td><td><span class="dev">Local</span> (Defender APIs on your PC)</td><td>No, unless you use an AI page action that includes it</td></tr>
+            <tr><td>YARA scan results, matched files</td><td><span class="dev">Local</span> (yara64.exe on your PC)</td><td>No, unless you use an “Ask AI” action on a match</td></tr>
+            <tr><td>Settings, event log, histories, quarantine, vault</td><td><span class="dev">Local</span> (<code>%LocalAppData%\BecettiSecurity</code>)</td><td>No</td></tr>
+            <tr><td>Clipboard text (guard enabled)</td><td><span class="dev">Local, in memory</span></td><td>No</td></tr>
+            <tr><td>Speech output</td><td><span class="dev">Local</span> (Windows TTS)</td><td>No</td></tr>
+            <tr><td>AI chat messages and attached findings</td><td><span class="dev">Local</span> then <span class="net">relay</span> to Gemini</td><td><strong>Yes</strong>, when you use the AI features</td></tr>
+            <tr><td>VirusTotal hash/URL/file lookups</td><td><span class="net">Relay</span> to VirusTotal</td><td><strong>Yes</strong> — the lookup value (and file content only with your explicit confirmation)</td></tr>
+            <tr><td>Password breach prefix (5 hex characters)</td><td><span class="dev">Local hash</span> then <span class="net">HIBP</span></td><td>Only the 5-character prefix</td></tr>
+            <tr><td>Breach email / IP reputation lookups</td><td><span class="net">Relay</span> to XposedOrNot / AbuseIPDB</td><td><strong>Yes</strong> — the value you submit</td></tr>
+            <tr><td>Domain/DNS/IP audits</td><td><span class="net">Public resolvers and public data sources</span></td><td>The target you typed is queried publicly</td></tr>
+            <tr><td>Cloud account data (only if a server is configured)</td><td><span class="net">The server you configured</span></td><td><strong>Yes</strong> — email, password (hashed server-side), hash lookups, device check-in</td></tr>
+            <tr><td>Threat feeds, rule updates, update check</td><td><span class="net">Public download endpoints</span></td><td>Request only; no personal data submitted</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">
+        <strong>We do not operate hidden telemetry.</strong> Settings includes a
+        “Telemetry” toggle that is <strong>off</strong> by default. In version 1.3.0.0,
+        enabling it does <strong>not</strong> cause any telemetry to be collected or
+        transmitted — the application contains no telemetry upload path. The toggle
+        records a local preference only.
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="defender">
+      <h2 id="defender"><span class="num">6</span> Microsoft Defender integration</h2>
+      <p>
+        BECETTI SECURITY uses <strong>Microsoft Defender</strong> — the antivirus already
+        built into Windows — as the system’s antivirus engine. It does not replace,
+        bypass, or disable Defender, and it does not ship its own independent antivirus
+        signature database.
+      </p>
+      <ul>
+        <li>The app reads Defender status and detection records through Microsoft-supported interfaces: the Defender PowerShell cmdlets and <code>MpCmdRun.exe</code>. Commands are issued locally; Defender performs the work.</li>
+        <li>Scans are requested from Defender (quick, full, or custom path). The app interprets Defender’s own exit codes and detection records and reports what Defender returned — it does not generate an independent verdict.</li>
+        <li>Threat removal is requested from Defender (<code>Remove-MpThreat</code>) and then verified by re-reading Defender’s detection list. Some Defender operations require administrator elevation; when it is required and not present, the app reports that accurately and does not attempt a workaround.</li>
+        <li>Signature updates ask Defender to fetch updates from Microsoft’s own update service. The app never downloads Defender definitions itself and never contacts an unofficial source.</li>
+        <li>Real-time protection, cloud protection, and Controlled Folder Access can be toggled from the app on your instruction. Tamper Protection may prevent such changes, in which case the app reports the failure instead of claiming success.</li>
+        <li>Defender data is <strong>not</strong> sent to the publisher by this integration. It leaves the device only if you use an AI feature that includes it (Section 4.2).</li>
+        <li>Microsoft’s handling of Defender data is governed by Microsoft’s privacy statement, not this policy.</li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="yara">
+      <h2 id="yara"><span class="num">7</span> YARA engine and rule processing</h2>
+      <p>
+        BECETTI SECURITY includes the official open-source
+        <strong>YARA</strong> engine (YARA, by the YARA authors, BSD-3-Clause) as a local
+        detection engine that runs alongside Defender.
+      </p>
+      <ul>
+        <li><strong>Scanning is local.</strong> Files, folders, and process memory you choose are scanned by the local <code>yara64.exe</code> engine on your computer. Scan contents are not uploaded.</li>
+        <li><strong>Rules are compiled and validated locally.</strong> Every <code>.yar</code>/<code>.yara</code> file is checked with the <code>yarac64.exe</code> compiler before it can be used; invalid rules are rejected and do not affect existing rules.</li>
+        <li><strong>Bundled rules</strong> ship inside the package and cover common malware families including ransomware, infostealers, remote-access trojans, cryptominers, webshells, suspicious scripts, and the EICAR test pattern.</li>
+        <li><strong>Rule updates are user-initiated.</strong> When you press the update action, or enable scheduled updates (off by default), rule files are downloaded over HTTPS from the trusted repositories listed in Section 8, validated with <code>yarac64.exe</code>, and only then activated. Downloaded rules are stored locally under <code>%LocalAppData%\BecettiSecurity\yara</code>.</li>
+        <li><strong>User-supplied rules</strong> (<code>.yar</code>/<code>.yara</code> files you import) and AI-generated rules stay on your device. AI-generated rule text is validated by <code>yarac64.exe</code> before you can save it.</li>
+        <li><strong>Matches are stored locally</strong> and reported in scans, history, and reports. A match is sent off-device only if you choose an “Ask AI” action for that match.</li>
+        <li>In a Microsoft Store build, the app does not download third-party engine executables (e.g. additional command-line antivirus tools) at runtime; it uses the engines already present and the bundled YARA engine.</li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="third-parties">
+      <h2 id="third-parties"><span class="num">8</span> Third-party services and external connections</h2>
+      <p>
+        The table below lists every external service the application is built to contact,
+        the data involved, and when the contact happens. Services marked
+        <em>user-initiated</em> are never contacted unless you use the related feature.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Service</th><th scope="col">Purpose</th><th scope="col">Data involved</th><th scope="col">Trigger</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Microsoft Defender</td><td>Antivirus scanning and threat removal</td><td>Local only</td><td>On-device integration</td></tr>
+            <tr><td>Microsoft Store</td><td>Distribution and updates</td><td>Handled by Microsoft</td><td>Store installs/updates</td></tr>
+            <tr><td>Google Gemini (via <code>becetti-ai-backend-ahmed-d33b.vercel.app</code>)</td><td>AI assistant replies</td><td>Your messages and the findings you attach</td><td>User-initiated</td></tr>
+            <tr><td>VirusTotal (via the same relay)</td><td>Malware reputation lookups</td><td>Hash/URL; file content only with explicit confirmation (≤ 3 MB)</td><td>User-initiated</td></tr>
+            <tr><td>Have I Been Pwned — Pwned Passwords API (<code>api.pwnedpasswords.com</code>)</td><td>Password exposure check</td><td>First 5 characters of a SHA-1 hash — never the password or full hash</td><td>User-initiated</td></tr>
+            <tr><td>XposedOrNot (via the relay)</td><td>Email breach lookup</td><td>The email address you submit</td><td>User-initiated</td></tr>
+            <tr><td>AbuseIPDB (via the relay)</td><td>IP reputation lookup</td><td>The IP address you submit</td><td>User-initiated</td></tr>
+            <tr><td>abuse.ch — Feodo Tracker, URLhaus, MalwareBazaar</td><td>Public threat indicator lists</td><td>No personal data submitted</td><td>User-initiated sync</td></tr>
+            <tr><td>Cloudflare, Google, Quad9, DNS.SB DNS-over-HTTPS resolvers</td><td>Public DNS record checks</td><td>The domain you type</td><td>User-initiated audit</td></tr>
+            <tr><td>rdap.org / IANA RDAP</td><td>Domain and IP registration data</td><td>The domain or IP you type</td><td>User-initiated audit</td></tr>
+            <tr><td>crt.sh</td><td>Certificate transparency subdomain discovery</td><td>The domain you type</td><td>User-initiated audit</td></tr>
+            <tr><td>ipwho.is</td><td>IP geolocation and ASN</td><td>Public IP addresses being inspected</td><td>User-initiated audit</td></tr>
+            <tr><td>Public DNS blocklists (Spamhaus, SpamCop, Barracuda, SORBS, CBL)</td><td>DNSBL reputation checks</td><td>The IP address being checked</td><td>User-initiated audit</td></tr>
+            <tr><td>github.com / api.github.com</td><td>Update check; trusted YARA rule downloads</td><td>Request only, no personal data</td><td>User-initiated</td></tr>
+            <tr><td>raw.githubusercontent.com (<code>Neo23x0/signature-base</code>, <code>Yara-Rules/rules</code>)</td><td>Open-source YARA rule updates</td><td>Request only</td><td>User-initiated</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted">
+        Third-party services process data under their own privacy policies. We do not
+        control those services, and we do not sell or share your data with them for
+        advertising.
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="storage">
+      <h2 id="storage"><span class="num">9</span> Storage, retention, and security</h2>
+      <h3>9.1 Where local data lives</h3>
+      <ul>
+        <li><code>%LocalAppData%\BecettiSecurity\</code> — settings, event log, histories, YARA rules and compiled rules, quarantine, vault, AI chat history (if enabled), and WebView cache.</li>
+        <li>Registry (current-user scope) — preferences such as the Explorer right-click menu registration and privacy-hardener settings you apply.</li>
+        <li>Folders you choose — exported reports, forensic evidence bundles, and vault exports.</li>
+      </ul>
+
+      <h3>9.2 Retention</h3>
+      <ul>
+        <li>Settings and logs persist until you delete them; the app does not upload or archive local files to a server.</li>
+        <li>The local security event log is an append-only file that you can remove.</li>
+        <li>Quarantined items remain until you restore or permanently delete them; permanent deletion overwrites the file before removing it.</li>
+        <li>Vault contents remain encrypted on your device until you remove them.</li>
+        <li>AI chat history is kept only if you enable that option, and can be cleared from the assistant page or by deleting the file.</li>
+        <li>Account data on a BECETTI-compatible server you configured is retained by that server for as long as the account exists, subject to that operator’s policy.</li>
+      </ul>
+
+      <h3>9.3 Security measures</h3>
+      <ul>
+        <li>HTTPS for every network request; TLS certificate validation is never disabled.</li>
+        <li>Cloud session tokens and the quarantine data key encrypted with Windows DPAPI in the current-user scope. The vault uses DPAPI to protect its key when the API is available, and tells you when it is not.</li>
+        <li>Quarantined files and vault files encrypted with AES-256-GCM (AES-256).</li>
+        <li>The optional app-lock PIN stored only as a PBKDF2-SHA256 hash with a random salt; optional Windows Hello verification for sensitive pages.</li>
+        <li>No embedded third-party API keys in the app: lookups that need keys go through the publisher’s relay, which holds those keys server-side.</li>
+      </ul>
+      <p class="small muted">
+        No method of storage or transmission is perfectly secure. The measures above
+        describe how the current version protects data; they are not a guarantee against
+        all attacks.
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="sharing">
+      <h2 id="sharing"><span class="num">10</span> Data sharing and disclosure</h2>
+      <p>
+        We do not sell personal information. We do not use advertising, advertising
+        identifiers, or tracking networks. Data is disclosed only:
+      </p>
+      <ul>
+        <li><strong>To services you invoke</strong>, as listed in Section 8, when you invoke them.</li>
+        <li><strong>To a server you or your organization configured</strong>, for the cloud features described in Section 4.1.</li>
+        <li><strong>When required by law</strong>, if we are legally compelled to disclose information we hold. As a practical matter, the publisher does not receive your local data and holds only what a configured cloud server stores.</li>
+        <li><strong>To protect rights and safety</strong>, where necessary to address fraud, abuse, or security incidents affecting the service.</li>
+      </ul>
+      <div class="note">
+        <strong>No advertising.</strong> BECETTI SECURITY displays no advertisements and does
+        not initialize an advertising SDK at runtime. The ad host component that an
+        advertising integration would require is neither built by the packaging scripts nor
+        included in the application package, so no advertising data can be collected or sent.
+        An unused advertising integration is present in the public source repository for
+        development reference only; it is not wired to any page, is never started by the
+        application, and is not part of the submitted package.
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="rights">
+      <h2 id="rights"><span class="num">11</span> Your privacy rights and deletion</h2>
+      <p>
+        Because most data never leaves your device, you can exercise most rights
+        directly in the app or in Windows. You may contact us at any time to ask what
+        data (if any) we hold about you.
+      </p>
+
+      <h3>11.1 Access and portability</h3>
+      <ul>
+        <li>Local data can be viewed directly in the app’s history, report, and settings pages, and in <code>%LocalAppData%\BecettiSecurity</code>.</li>
+        <li>For account data on a configured cloud server, contact the operator of that server (or us, if we operate it) to request a copy.</li>
+      </ul>
+
+      <h3>11.2 Correction</h3>
+      <ul>
+        <li>Settings, histories, and account details can be corrected in the app or by contacting us.</li>
+      </ul>
+
+      <h3>11.3 Deletion</h3>
+      <ul>
+        <li><strong>Local data:</strong> delete <code>%LocalAppData%\BecettiSecurity</code> to remove settings, logs, histories, rules, quarantine, vault contents, and any saved AI history. Alternatively, uninstall the app — Windows removes its package data.</li>
+        <li><strong>Session and cloud sign-in:</strong> sign out from the Cloud page, which deletes the locally stored tokens.</li>
+        <li><strong>Account data on a configured server:</strong> request deletion from the server operator. Where the publisher operates the server, email <a href="mailto:ahmedbecetti41@gmail.com">ahmedbecetti41@gmail.com</a> with the account email and the request; we will delete the account and associated records, except records we are legally required to keep.</li>
+        <li><strong>Third-party lookups:</strong> values you submitted to VirusTotal, XposedOrNot, AbuseIPDB, or Have I Been Pwned are subject to those services’ deletion processes.</li>
+      </ul>
+
+      <h3>11.4 Objection, restriction, and withdrawal of consent</h3>
+      <ul>
+        <li>Disable any optional feature (AI, breach checks, reputation lookups, feeds, clipboard guard, folder guard) at any time; disabling stops the associated processing.</li>
+        <li>Leave the cloud server address blank to use the app fully offline.</li>
+        <li>Withdraw any consent by turning the feature off or by contacting us.</li>
+      </ul>
+
+      <h3>11.5 Regional rights</h3>
+      <p>
+        If you are in the European Economic Area, the United Kingdom, Switzerland, or a
+        jurisdiction with similar laws (including Algeria’s Law 18-07 on personal data
+        protection), you may have additional rights, including the right to lodge a
+        complaint with your local data-protection authority. You can exercise these
+        rights by contacting us using the details in Section 14.
+      </p>
+
+      <h3>11.6 Security incidents</h3>
+      <p>
+        If we become aware of a breach affecting data we hold, we will notify affected
+        users and, where required, supervisory authorities, without undue delay.
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="children">
+      <h2 id="children"><span class="num">12</span> Children</h2>
+      <p>
+        BECETTI SECURITY is a general-purpose security tool intended for adults and
+        organizations. It is not directed at children and does not knowingly collect
+        personal information from children. If you believe a child has provided personal
+        information to a service we operate, contact us and we will delete it.
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="changes">
+      <h2 id="changes"><span class="num">13</span> Changes to this policy</h2>
+      <p>
+        We may update this policy when the application’s data practices change. Material
+        changes will be reflected on this page with a new “Last updated” date. Where a
+        change affects an optional feature, the app itself will continue to require your
+        action before that feature is used.
+      </p>
+      <p class="small muted">
+        This page is the authoritative version of the policy. It is published at
+        <a href="https://ahmedbecett.github.io/BECETTI-SECURITY/privacy-policy.html"><code>https://ahmedbecett.github.io/BECETTI-SECURITY/privacy-policy.html</code></a>
+        and is mirrored in the source repository.
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="contact">
+      <h2 id="contact"><span class="num">14</span> Contact and privacy requests</h2>
+      <p>
+        Questions, access requests, correction requests, and deletion requests can be
+        sent to:
+      </p>
+      <ul>
+        <li><strong>Publisher:</strong> Ahmedbecetti</li>
+        <li><strong>Email:</strong> <a href="mailto:ahmedbecetti41@gmail.com">ahmedbecetti41@gmail.com</a></li>
+        <li><strong>Support page in the app:</strong> About → Privacy Policy, and Contact BECETTI</li>
+        <li><strong>Source repository:</strong> <a href="https://github.com/Ahmedbecett/BECETTI-SECURITY">https://github.com/Ahmedbecett/BECETTI-SECURITY</a></li>
+      </ul>
+      <p>
+        We aim to respond to privacy requests within 30 days. Please include enough
+        information to identify the request (for account data, the account email
+        address).
+      </p>
+    </section>
+
+  </main>
+</div>
+
+<footer>
+  <div class="footer-inner">
+    <strong>BECETTI SECURITY</strong> — Privacy Policy · Publisher: Ahmedbecetti ·
+    Effective 11 December 2026 · Last updated 11 December 2026
+    <nav aria-label="Footer links">
+      <a href="https://ahmedbecett.github.io/BECETTI-SECURITY/privacy-policy.html">This page</a>
+      <a href="https://github.com/Ahmedbecett/BECETTI-SECURITY">Source repository</a>
+      <a href="https://github.com/Ahmedbecett/BECETTI-SECURITY/blob/main/privacy-policy.html">Mirrored source</a>
+      <a href="mailto:ahmedbecetti41@gmail.com">Privacy contact</a>
+    </nav>
+    <p class="small footer-note">
+      Microsoft Defender and Windows are products of Microsoft Corporation, governed by
+      Microsoft’s privacy statement. VirusTotal, Have I Been Pwned, XposedOrNot, AbuseIPDB,
+      abuse.ch, and other services named above are third parties governed by their own policies.
+    </p>
+  </div>
+</footer>
+
+</body>
+</html>
