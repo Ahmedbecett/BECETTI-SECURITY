@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
+using ShapePath = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace Becetti.Security.App.Views;
 
@@ -60,7 +61,7 @@ public sealed partial class WorldMapControl : UserControl
     }
 
     private readonly List<Snapshot> _history = new();
-    private readonly Dictionary<string, Path> _countryPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ShapePath> _countryPaths = new(StringComparer.OrdinalIgnoreCase);
     private string _selectedCountry = string.Empty;
     private bool _mapBuilt;
     private bool _loadedOnce;
@@ -185,7 +186,7 @@ public sealed partial class WorldMapControl : UserControl
                 geometry.Figures.Add(figure);
             }
 
-            var path = new Path
+            var path = new ShapePath
             {
                 Data = geometry,
                 Fill = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 20, 30, 46)),
@@ -208,7 +209,7 @@ public sealed partial class WorldMapControl : UserControl
         // Remove previous overlay children (keep the base country paths).
         for (int i = MapCanvas.Children.Count - 1; i >= 0; i--)
         {
-            if (MapCanvas.Children[i] is Path p && p.Tag is not string)
+            if (MapCanvas.Children[i] is ShapePath p && p.Tag is not string)
                 MapCanvas.Children.RemoveAt(i);
             else if (MapCanvas.Children[i] is not Path)
                 MapCanvas.Children.RemoveAt(i);
@@ -234,7 +235,7 @@ public sealed partial class WorldMapControl : UserControl
                 var mid = new Point((local.X + remote.X) / 2, Math.Min(local.Y, remote.Y) - Math.Abs(local.X - remote.X) / 6 - 20);
                 var figure = new PathFigure { StartPoint = local };
                 figure.Segments.Add(new QuadraticBezierSegment { Point1 = mid, Point2 = remote });
-                var arc = new Path
+                var arc = new ShapePath
                 {
                     Data = new PathGeometry { Figures = { figure } },
                     Stroke = new SolidColorBrush(Windows.UI.Color.FromArgb(110, 6, 182, 212)),
@@ -371,8 +372,8 @@ public sealed partial class WorldMapControl : UserControl
                 }
                 if (agg.LastSeen > m.LastSeen) m.LastSeen = agg.LastSeen;
                 if (m.Iso2.Length == 0) m.Iso2 = agg.Iso2;
-                foreach (var s in agg.Samples.Where(s => m.Samples.Count < 6))
-                    m.Samples.Add(s);
+                foreach (var sample in agg.Samples.Where(_ => m.Samples.Count < 6))
+                    m.Samples.Add(sample);
             }
         }
 
@@ -435,6 +436,17 @@ public sealed partial class WorldMapControl : UserControl
             $"Data source: ipwho.is GeoIP · confidence: country-approximate\n" +
             (agg.Samples.Count == 0 ? string.Empty : "Recent: " + string.Join("\n", agg.Samples.Take(4)
                 .Select(s => $"  • {s.Process} → {s.Ip}:{s.Port}{(s.Threat ? " [FEED MATCH]" : "")} ({s.Org})")));
+    }
+
+    /// <summary>Select (or clear) a country from outside — e.g. the Top Countries card.</summary>
+    public void SelectCountry(string? name)
+    {
+        _selectedCountry = name ?? string.Empty;
+        if (_mapBuilt)
+        {
+            RedrawOverlays();
+            UpdateDetails();
+        }
     }
 
     // --------------------------------------------------------- interaction --

@@ -25,7 +25,11 @@ public sealed partial class DashboardViewModel
         set
         {
             if (SetProperty(ref _chartRangeIndex, value))
+            {
                 _ = RebuildScanBucketsAsync();
+                RebuildTrafficBuckets();
+                BentoLoaded?.Invoke(this, EventArgs.Empty);
+            }
         }
     }
 
@@ -134,6 +138,12 @@ public sealed partial class DashboardViewModel
         }
         catch { _radarReport = null; }
 
+        if (_radarReport is { } snapReport)
+        {
+            _connectionSnapshots.Add((snapReport.AuditedAt, snapReport.TotalExternalConnections, snapReport.ThreatFeedMatches));
+            if (_connectionSnapshots.Count > 4096) _connectionSnapshots.RemoveAt(0);
+        }
+
         await RebuildScanBucketsAsync(raise: false);
         RebuildSeveritySlices();
         RebuildEngineRings();
@@ -141,6 +151,12 @@ public sealed partial class DashboardViewModel
         RebuildTopOrigins();
         RebuildLiveDetections();
         ApplyDetectionsFilter();
+
+        // SOC grid (reference cards A/B/C/E/F) — every value from real streams.
+        RebuildTrafficBuckets();
+        RebuildFocusedView();
+        RebuildTopCountries();
+        await RebuildActiveDevicesAsync();
 
         BentoLoaded?.Invoke(this, EventArgs.Empty);
     }
@@ -211,35 +227,47 @@ public sealed partial class DashboardViewModel
 
     private void RebuildSeveritySlices()
     {
-        int critical = 0, major = 0, minor = 0, iocHits = 0, quarantined = 0;
+        // Five severity levels, counted straight from the real streams.
+        // Definitions (also shown in the card): Critical = malicious intel
+        // verdicts + abuse.ch C2 feed matches; High = suspicious verdicts;
+        // Medium = real-time YARA guard blocks; Low = PUA-risk lookups (none
+        // recorded yet unless a lookup raised one); Informational = clean
+        // verified events. Levels with zero count are omitted from the donut.
+        int critical = 0, high = 0, medium = 0, low = 0, informational = 0, quarantined = 0;
+
         foreach (var e in _recentGuardEvents)
         {
-            if (e.ThreatDetected) critical++;
-            else minor++;
+            if (e.ThreatDetected) medium++;
+            else informational++;
             if (e.AutoQuarantined) quarantined++;
         }
         foreach (var r in _recentLookups)
         {
             switch (r.Verdict)
             {
-                case ThreatIntelVerdict.Malicious: critical++; iocHits++; break;
-                case ThreatIntelVerdict.Suspicious: major++; break;
-                case ThreatIntelVerdict.Clean: minor++; break;
+                case ThreatIntelVerdict.Malicious: critical++; break;
+                case ThreatIntelVerdict.Suspicious: high++; break;
+                case ThreatIntelVerdict.Clean: informational++; break;
+                default: low++; break;
             }
         }
         if (_radarReport is { } rep)
         {
-            iocHits += rep.ThreatFeedMatches;
             critical += rep.ThreatFeedMatches;
         }
 
         SeveritySlices.Clear();
-        if (critical > 0) SeveritySlices.Add(new SeveritySlice { Label = "Critical", Count = critical, BrushKey = "CriticalBrush" });
-        if (major > 0) SeveritySlices.Add(new SeveritySlice { Label = "Major", Count = major, BrushKey = "MajorBrush" });
-        if (minor > 0) SeveritySlices.Add(new SeveritySlice { Label = "Minor", Count = minor, BrushKey = "MinorBrush" });
+        int sliceTotal = Math.Max(1, critical + high + medium + low + informational);
+        string Pct(int n) => $"{Math.Round(100.0 * n / sliceTotal, 1)}%";
+        if (critical > 0) SeveritySlices.Add(new SeveritySlice { Label = "Critical", Count = critical, BrushKey = "CriticalBrush", PercentText = Pct(critical) });
+        if (high > 0) SeveritySlices.Add(new SeveritySlice { Label = "High", Count = high, BrushKey = "MajorBrush", PercentText = Pct(high) });
+        if (medium > 0) SeveritySlices.Add(new SeveritySlice { Label = "Medium", Count = medium, BrushKey = "WarningBrush", PercentText = Pct(medium) });
+        if (low > 0) SeveritySlices.Add(new SeveritySlice { Label = "Low", Count = low, BrushKey = "MinorBrush", PercentText = Pct(low) });
+        if (informational > 0) SeveritySlices.Add(new SeveritySlice { Label = "Informational", Count = informational, BrushKey = "InfoBrush", PercentText = Pct(informational) });
+        QuarantinedCount = quarantined;
 
         KpiTotalScannedText = (_recentGuardEvents.Count + _recentLookups.Count).ToString("N0");
-        KpiActiveThreatsText = (critical + major).ToString("N0");
+        KpiActiveThreatsText = (critical + high + medium).ToString("N0");
     }
 
     private void RebuildEngineRings()
@@ -472,6 +500,8 @@ public sealed class SeveritySlice
     public string Label { get; init; } = string.Empty;
     public int Count { get; init; }
     public string BrushKey { get; init; } = "CriticalBrush";
+    public string PercentText { get; init; } = "0%";
+    public string DisplayLabel => $"{Label}   {PercentText}";
 }
 
 public sealed class EngineRing

@@ -57,14 +57,45 @@
             </TextBlock>
         </Border>
 
-        <!-- map + details -->
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="65" />
-                <ColumnDefinition Width="35" />
-            </Grid.ColumnDefinitions>
+        <!-- filters + map + details + legend (vertical strips) -->
+        <Grid Grid.Row="2" RowSpacing="8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="6">
+            <!-- filter strip -->
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+                <ComboBox x:Name="TimeFilterCombo" MinWidth="150" FontSize="11"
+                          SelectionChanged="Filter_Changed" ToolTipService.ToolTip="Time window">
+                    <ComboBoxItem Content="Time: all available (live snapshots)" IsSelected="True" />
+                    <ComboBoxItem Content="Time: last hour" />
+                    <ComboBoxItem Content="Time: last 24 hours" />
+                    <ComboBoxItem Content="Time: last 7 days" />
+                </ComboBox>
+                <ComboBox x:Name="ThreatFilterCombo" MinWidth="130" FontSize="11"
+                          SelectionChanged="Filter_Changed" ToolTipService.ToolTip="Threat type">
+                    <ComboBoxItem Content="Threats: all connections" IsSelected="True" />
+                    <ComboBoxItem Content="Threats: feed matches only" />
+                    <ComboBoxItem Content="Threats: normal only" />
+                </ComboBox>
+                <ComboBox x:Name="SeverityFilterCombo" MinWidth="120" FontSize="11"
+                          SelectionChanged="Filter_Changed" ToolTipService.ToolTip="Severity">
+                    <ComboBoxItem Content="Severity: all" IsSelected="True" />
+                    <ComboBoxItem Content="Severity: Critical" />
+                    <ComboBoxItem Content="Severity: High" />
+                    <ComboBoxItem Content="Severity: Medium" />
+                    <ComboBoxItem Content="Severity: Low" />
+                    <ComboBoxItem Content="Severity: Informational" />
+                </ComboBox>
+                <TextBlock x:Name="MapCountsText" Text="0 points" FontSize="10.5"
+                           Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <!-- the map -->
+            <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="4" MinHeight="260">
                 <ScrollViewer x:Name="MapScroll" ZoomMode="Enabled" MinZoomFactor="0.6" MaxZoomFactor="4"
                               HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                               HorizontalScrollMode="Enabled" VerticalScrollMode="Enabled">
@@ -74,85 +105,37 @@
                 </ScrollViewer>
             </Border>
 
-            <Grid Grid.Column="1" RowSpacing="8">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
-                <!-- filters -->
-                <Border Grid.Row="0" Style="{StaticResource CardStyle}" Padding="10">
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="Filters" FontSize="12" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimaryBrush}" />
-                        <ComboBox x:Name="TimeFilterCombo" MinWidth="160" HorizontalAlignment="Stretch"
-                                  SelectionChanged="Filter_Changed" Header="Time window">
-                            <ComboBoxItem Content="All available (live snapshot)" IsSelected="True" />
-                            <ComboBoxItem Content="Last hour" />
-                            <ComboBoxItem Content="Last 24 hours" />
-                            <ComboBoxItem Content="Last 7 days" />
-                        </ComboBox>
-                        <ComboBox x:Name="ThreatFilterCombo" MinWidth="160" HorizontalAlignment="Stretch"
-                                  SelectionChanged="Filter_Changed" Header="Threat type">
-                            <ComboBoxItem Content="All connections" IsSelected="True" />
-                            <ComboBoxItem Content="Threat-feed matches only" />
-                            <ComboBoxItem Content="Normal connections only" />
-                        </ComboBox>
-                        <ComboBox x:Name="SeverityFilterCombo" MinWidth="160" HorizontalAlignment="Stretch"
-                                  SelectionChanged="Filter_Changed" Header="Severity">
-                            <ComboBoxItem Content="All severities" IsSelected="True" />
-                            <ComboBoxItem Content="Critical" />
-                            <ComboBoxItem Content="High" />
-                            <ComboBoxItem Content="Medium" />
-                            <ComboBoxItem Content="Low" />
-                            <ComboBoxItem Content="Informational" />
-                        </ComboBox>
+            <!-- selected country details strip -->
+            <Border Grid.Row="2" Style="{StaticResource GlassHeroCardStyle}" Padding="10">
+                <StackPanel Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock x:Name="CountryFlagText" Text="" FontSize="20" />
+                        <TextBlock x:Name="CountryNameText" Text="No country selected"
+                                   FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                     </StackPanel>
-                </Border>
+                    <TextBlock x:Name="CountryHintText" Text="Click a country or a point to see its real activity."
+                               FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="CountryStatsText" Text=""
+                               Style="{StaticResource TabularTextStyle}" FontSize="10.5"
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
 
-                <!-- selected country / region details -->
-                <Border Grid.Row="1" Style="{StaticResource GlassHeroCardStyle}" Padding="12">
-                    <StackPanel Spacing="4">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock x:Name="CountryFlagText" Text="" FontSize="22" />
-                            <TextBlock x:Name="CountryNameText" Text="No country selected"
-                                       FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                        </StackPanel>
-                        <TextBlock x:Name="CountryHintText" Text="Click a country or a point on the map to see its real activity."
-                                   FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" />
-                        <TextBlock x:Name="CountryStatsText" Text=""
-                                   Style="{StaticResource TabularTextStyle}" FontSize="11"
-                                   Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
-
-                <!-- legend -->
-                <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="10">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Legend" FontSize="12" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimaryBrush}" />
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse Width="10" Height="10" Fill="{StaticResource CriticalBrush}" />
-                            <TextBlock Text="Threat-feed match (C2)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse Width="10" Height="10" Fill="{StaticResource ElectricBlueBrush}" />
-                            <TextBlock Text="Live connections (count-scaled)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse Width="10" Height="10" Fill="{StaticResource AccentGreenBrush}" />
-                            <TextBlock Text="This device (approximate)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse Width="10" Height="10" Stroke="{StaticResource MajorBrush}" StrokeThickness="2" />
-                            <TextBlock Text="Selected country" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                        </StackPanel>
-                        <TextBlock x:Name="MapCountsText" Text="0 points · 0 countries"
-                                   FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,0" />
-                    </StackPanel>
-                </Border>
-            </Grid>
+            <!-- legend strip -->
+            <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="12">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                    <Ellipse Width="9" Height="9" Fill="{StaticResource CriticalBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="Threat-feed match (C2)" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                    <Ellipse Width="9" Height="9" Fill="{StaticResource ElectricBlueBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="Live connections (count-scaled)" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                    <Ellipse Width="9" Height="9" Fill="{StaticResource AccentGreenBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="This device (approximate)" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                </StackPanel>
+            </StackPanel>
         </Grid>
 
         <!-- data-source / honesty footer -->

@@ -24,7 +24,6 @@ public sealed partial class DashboardPage : Page
         ViewModel = App.Services.GetRequiredService<DashboardViewModel>();
         ViewModel.BentoLoaded += (_, _) => DispatcherQueue.TryEnqueue(PaintBento);
         ScanBarsCanvas.SizeChanged += (_, _) => PaintScanBars();
-        GeoRadarCanvas.SizeChanged += (_, _) => PaintGeoRadar();
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -65,14 +64,9 @@ public sealed partial class DashboardPage : Page
         PaintScanBars();
         PaintSeverityDonut();
         PaintEngineRings();
-        PaintGeoRadar();
-        RadarConnectionsText.Text = string.Format(
-            Localization.Get("DashRadarConnections.Text", "{0} connections"), ViewModel.RadarConnectionCount);
-        RadarFeedMatchesLabel.Text = string.Format(
-            Localization.Get("DashRadarFeedMatches.Text", "{0} feed matches"), ViewModel.RadarFeedMatchesText);
-        RadarEmptyText.Visibility = ViewModel.RadarNodes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        OriginsEmptyText.Visibility = ViewModel.TopOrigins.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         DetectionsEmptyText.Visibility = ViewModel.FilteredDetections.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        DeviceEmptyText.Visibility = ViewModel.FilteredActiveDevices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        DevicePageLabel.Text = ViewModel.DevicePageLabel;
     }
 
     private static LocalizationService Localization =>
@@ -84,12 +78,12 @@ public sealed partial class DashboardPage : Page
         canvas.Children.Clear();
         double w = canvas.ActualWidth > 0 ? canvas.ActualWidth : 640;
         double h = canvas.Height;
-        var buckets = ViewModel.ScanBuckets;
+        var buckets = ViewModel.TrafficBuckets;
         if (buckets.Count == 0) return;
 
         int max = 1;
         foreach (var b in buckets)
-            max = Math.Max(max, b.Scanned);
+            max = Math.Max(max, Math.Max(b.Scanned, Math.Max(b.Blocked, Math.Max(b.Detections, Math.Max(b.Suspicious, b.Connections)))));
 
         double slot = w / buckets.Count;
         double barW = Math.Max(3, slot * 0.62);
@@ -98,49 +92,162 @@ public sealed partial class DashboardPage : Page
         {
             var b = buckets[i];
             double x = i * slot + (slot - barW) / 2;
-            double scannedH = b.Scanned * (h - 18) / max;
-            double blockedH = b.Blocked * (h - 18) / max;
+            double scale = (h - 18) / max;
 
-            var clean = new Microsoft.UI.Xaml.Shapes.Rectangle
+            // Five real series stacked as segments of one column.
+            var segments = new (double Value, string BrushKey)[]
+            {
+                (b.Scanned, "PrimaryBlueBrush"),
+                (b.Blocked, "InfoBrush"),
+                (b.Detections, "CriticalBrush"),
+                (b.Suspicious, "MajorBrush"),
+                (b.Connections, "ElectricBlueBrush"),
+            };
+            double yCursor = h - 18;
+            var column = new StackPanel
             {
                 Width = barW,
-                Height = Math.Max(1, scannedH - blockedH),
-                Fill = Brush("PrimaryBlueBrush"),
-                RadiusX = 2,
-                RadiusY = 2,
+                Orientation = Orientation.Vertical,
+                Spacing = 0.6,
             };
-            Canvas.SetLeft(clean, x);
-            Canvas.SetTop(clean, h - 18 - scannedH);
-            canvas.Children.Add(clean);
-
-            if (blockedH > 0)
+            foreach (var (value, brushKey) in segments)
             {
-                var blocked = new Microsoft.UI.Xaml.Shapes.Rectangle
+                if (value <= 0) continue;
+                double segH = Math.Max(1.2, value * scale);
+                column.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
                 {
                     Width = barW,
-                    Height = Math.Max(2, blockedH),
-                    Fill = Brush("InfoBrush"),
-                    RadiusX = 2,
-                    RadiusY = 2,
-                };
-                Canvas.SetLeft(blocked, x);
-                Canvas.SetTop(blocked, h - 18 - blockedH);
-                canvas.Children.Add(blocked);
+                    Height = segH,
+                    Fill = Brush(brushKey),
+                    RadiusX = 1.5,
+                    RadiusY = 1.5,
+                });
             }
+            Canvas.SetLeft(column, x);
+            Canvas.SetBottom(column, 18);
+            // Click a column → period details in TrafficDetailText.
+            var captured = b;
+            var hit = new Microsoft.UI.Xaml.Shapes.Rectangle
+            {
+                Width = barW,
+                Height = h - 18,
+                Fill = new SolidColorBrush(Windows.UI.Color.FromArgb(1, 255, 255, 255)),
+            };
+            hit.Tapped += (_, _) =>
+            {
+                TrafficDetailText.Text =
+                    $"{captured.Label} — scanned/verified: {captured.Scanned}, blocked: {captured.Blocked}, " +
+                    $"detections: {captured.Detections}, suspicious: {captured.Suspicious}, connections: {captured.Connections} " +
+                    "(sources: YARA guard events, threat-intel lookups, live connection snapshots). " +
+                    "Bandwidth bytes: N/A — no historical byte-counter source.";
+            };
+            Canvas.SetLeft(hit, x);
+            Canvas.SetTop(hit, 0);
+            canvas.Children.Add(column);
+            canvas.Children.Add(hit);
 
-            // X-axis labels: every 4th bucket keeps the axis readable.
+            // X-axis labels: every Nth bucket keeps the axis readable.
             if (i % Math.Max(1, buckets.Count / 6) == 0)
             {
                 var label = new TextBlock
                 {
-                    Text = b.Label,
+                    Text = captured.Label,
                     FontSize = 9,
                     Foreground = Brush("TextMutedBrush"),
                 };
-                Canvas.SetLeft(label, Math.Max(0, x - 6));
+                Canvas.SetLeft(label, x - 4);
                 Canvas.SetTop(label, h - 16);
                 canvas.Children.Add(label);
             }
+        }
+    }
+
+    // ── SOC grid interactions (cards C/E/F) ──────────────────────────────
+
+    private void TopCountry_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: TopCountryRow row })
+            WorldMap.SelectCountry(row.Country);
+    }
+
+    private void DeviceStatusFilter_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (DeviceStatusFilter?.SelectedItem is ComboBoxItem item)
+            ViewModel.DeviceStatusFilter = item.Content?.ToString() ?? "All";
+    }
+
+    private void DevicePrevPage_Click(object sender, RoutedEventArgs e) => ViewModel.PrevDevicePage();
+
+    private void DeviceNextPage_Click(object sender, RoutedEventArgs e) => ViewModel.NextDevicePage();
+
+    private readonly HashSet<string> _selectedDevices = new(StringComparer.OrdinalIgnoreCase);
+
+    private void DeviceSelect_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox { Tag: string name })
+        {
+            if (sender is CheckBox cb && cb.IsChecked == true) _selectedDevices.Add(name);
+            else _selectedDevices.Remove(name);
+        }
+    }
+
+    private void DeviceDetails_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string name }) return;
+        var row = ViewModel.ActiveDevices.FirstOrDefault(d =>
+            string.Equals(d.AssetName, name, StringComparison.OrdinalIgnoreCase));
+        if (row is null) return;
+
+        var flyout = new Flyout();
+        flyout.Content = new StackPanel
+        {
+            Spacing = 6,
+            MaxWidth = 420,
+            Children =
+            {
+                new TextBlock { Text = row.AssetName, FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
+                new TextBlock { Text = $"Type: {row.DeviceType} · IP: {row.IpAddress}", FontSize = 12, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = $"Status: {row.SecurityStatus}", FontSize = 12, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = $"Severity: {row.SeverityText} · Alerts: {row.Alerts}", FontSize = 12, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = $"First detected: {row.FirstDetectedText} · Last active: {row.LastActiveText} · Detected (UTC): {row.TimeDetectedUtcText}", FontSize = 11, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = $"Associated: {row.AssociatedAssets}", FontSize = 11, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = "Source: this device (live) + LAN ICMP/ARP discovery. Geolocation of remote endpoints on the map is country-approximate.", FontSize = 10, Foreground = Brush("TextMutedBrush"), TextWrapping = TextWrapping.Wrap },
+            }
+        };
+        flyout.ShowAt(sender as Button);
+    }
+
+    private void DeviceExportSelected_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedDevices.Count == 0)
+        {
+            DeviceEmptyText.Text = "Select at least one device first (checkboxes).";
+            DeviceEmptyText.Visibility = Visibility.Visible;
+            return;
+        }
+        try
+        {
+            var rows = ViewModel.ActiveDevices
+                .Where(d => _selectedDevices.Contains(d.AssetName))
+                .ToList();
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("AssetName,DeviceType,IpAddress,Severity,SecurityStatus,LastActive,FirstDetected,TimeDetectedUtc,Alerts,AssociatedAssets");
+            foreach (var d in rows)
+                sb.AppendLine("\"" + d.AssetName + "\",\"" + d.DeviceType + "\",\"" + d.IpAddress + "\",\"" + d.SeverityText + "\",\"" + d.SecurityStatus + "\",\"" + d.LastActiveText + "\",\"" + d.FirstDetectedText + "\",\"" + d.TimeDetectedUtcText + "\"," + d.Alerts + ",\"" + d.AssociatedAssets + "\"");
+
+            // Same real export path as the forensic ZIP: the app data folder.
+            var settings = App.Services.GetRequiredService<ISettingsService>();
+            var folder = System.IO.Path.Combine(settings.DataDirectory, "devices");
+            System.IO.Directory.CreateDirectory(folder);
+            var path = System.IO.Path.Combine(folder, "becetti-devices-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + ".csv");
+            System.IO.File.WriteAllText(path, sb.ToString());
+            DeviceEmptyText.Text = "Exported " + rows.Count + " device(s) to " + path;
+            DeviceEmptyText.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            DeviceEmptyText.Text = "Export failed: " + ex.Message;
+            DeviceEmptyText.Visibility = Visibility.Visible;
         }
     }
 
@@ -196,107 +303,6 @@ public sealed partial class DashboardPage : Page
         }
     }
 
-    private void PaintGeoRadar()
-    {
-        var canvas = GeoRadarCanvas;
-        canvas.Children.Clear();
-        double w = canvas.ActualWidth > 0 ? canvas.ActualWidth : 560;
-        double h = canvas.Height;
-
-        // Subtle graticule (equirectangular reference grid).
-        for (int i = 1; i < 4; i++)
-        {
-            var line = new Line
-            {
-                X1 = 0, X2 = w, Y1 = h * i / 4, Y2 = h * i / 4,
-                Stroke = Brush("SubtleBorderColor"),
-                StrokeThickness = 0.6,
-                Opacity = 0.5,
-            };
-            canvas.Children.Add(line);
-        }
-        for (int i = 1; i < 6; i++)
-        {
-            var line = new Line
-            {
-                X1 = w * i / 6, X2 = w * i / 6, Y1 = 0, Y2 = h,
-                Stroke = Brush("SubtleBorderColor"),
-                StrokeThickness = 0.6,
-                Opacity = 0.5,
-            };
-            canvas.Children.Add(line);
-        }
-
-        // The local host sits at the bottom center of the radar.
-        var hostX = w / 2;
-        var hostY = h - 10;
-
-        foreach (var node in ViewModel.RadarNodes)
-        {
-            if (!CountryCodes.Centroids.TryGetValue(node.CountryCode, out var latLon))
-                continue;
-            double x = (latLon.Lon + 180) / 360.0 * w;
-            double y = (90 - latLon.Lat) / 180.0 * h;
-
-            // Connection arc: host -> node.
-            var arc = new ShapePath
-            {
-                Stroke = node.IsThreatMatch ? Brush("CriticalBrush") : Brush("PrimaryBlueBrush"),
-                StrokeThickness = node.IsThreatMatch ? 1.6 : 1.1,
-                Opacity = node.IsThreatMatch ? 0.85 : 0.45,
-            };
-            var geometry = new PathGeometry();
-            var figure = new PathFigure { StartPoint = new Point(hostX, hostY) };
-            var control = new Point((hostX + x) / 2, Math.Min(hostY, y) - h * 0.22);
-            figure.Segments.Add(new QuadraticBezierSegment { Point1 = control, Point2 = new Point(x, y) });
-            geometry.Figures.Add(figure);
-            arc.Data = geometry;
-            canvas.Children.Add(arc);
-
-            // Glowing node: outer halo + inner dot.
-            double size = node.IsThreatMatch ? 12 : 9;
-            var halo = new Ellipse
-            {
-                Width = size, Height = size,
-                Fill = node.IsThreatMatch ? Brush("CriticalBrush") : Brush("ElectricBlueBrush"),
-                Opacity = 0.28,
-            };
-            Canvas.SetLeft(halo, x - size / 2);
-            Canvas.SetTop(halo, y - size / 2);
-            canvas.Children.Add(halo);
-
-            var dot = new Ellipse
-            {
-                Width = size * 0.48, Height = size * 0.48,
-                Fill = node.IsThreatMatch ? Brush("CriticalBrush") : Brush("ElectricBlueBrush"),
-            };
-            Canvas.SetLeft(dot, x - size * 0.24);
-            Canvas.SetTop(dot, y - size * 0.24);
-            canvas.Children.Add(dot);
-
-            var label = new TextBlock
-            {
-                Text = node.CountryCode,
-                FontSize = 9,
-                Foreground = Brush("TextSecondaryBrush"),
-            };
-            Canvas.SetLeft(label, x + 7);
-            Canvas.SetTop(label, y - 7);
-            canvas.Children.Add(label);
-        }
-
-        // Host marker.
-        var host = new Ellipse
-        {
-            Width = 10, Height = 10,
-            Fill = Brush("MinorBrush"),
-        };
-        Canvas.SetLeft(host, hostX - 5);
-        Canvas.SetTop(host, hostY - 5);
-        canvas.Children.Add(host);
-    }
-
-    /// <summary>Builds one donut/ring segment as a closed path figure.</summary>
     private static ShapePath RingArc(double cx, double cy, double outer, double inner, double startDeg, double sweepDeg, Brush fill)
     {
         double a0 = startDeg * Math.PI / 180.0;
