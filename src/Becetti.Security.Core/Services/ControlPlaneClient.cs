@@ -29,6 +29,7 @@ public interface IControlPlaneClient
     Task<OperationResult> AcknowledgeCommandAsync(Guid commandId, CancellationToken ct = default);
     Task<OperationResult> CompleteCommandAsync(Guid commandId, bool success, object? result, string? errorMessage, CancellationToken ct = default);
     Task<OperationResult<IReadOnlyList<ThreatIndicator>>> LookupThreatIntelAsync(IReadOnlyList<string> sha256, CancellationToken ct = default);
+    Task<OperationResult<AgentHashReputation>> HashReputationAsync(string hash, CancellationToken ct = default);
     Task ClearSessionAsync(CancellationToken ct = default);
 }
 
@@ -172,6 +173,13 @@ public sealed class ControlPlaneClient : IControlPlaneClient
             ? OperationResult<IReadOnlyList<ThreatIndicator>>.Ok(result.Value ?? new List<ThreatIndicator>(), result.Message)
             : OperationResult<IReadOnlyList<ThreatIndicator>>.Fail(result.Message, result.ErrorCode);
     }
+
+    /// <summary>
+    /// Live hash reputation through the secure intermediary (MalwareBazaar +
+    /// optional VirusTotal). The API keys stay on the server by design.
+    /// </summary>
+    public Task<OperationResult<AgentHashReputation>> HashReputationAsync(string hash, CancellationToken ct = default) =>
+        SendAsync<AgentHashReputation>(HttpMethod.Post, "/api/v1/agent/threat-intel/hash", new { hash }, ct);
 
     public async Task ClearSessionAsync(CancellationToken ct = default)
     {

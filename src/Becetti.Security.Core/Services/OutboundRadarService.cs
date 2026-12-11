@@ -10,6 +10,7 @@ public interface IOutboundRadarService
 {
     Task<OperationResult<OutboundRadarReport>> ScanLiveOutboundAsync(bool resolveGeoIp = true, CancellationToken ct = default);
     Task<OperationResult> BlockProcessExecutableAsync(string executablePath, CancellationToken ct = default);
+    Task<LocalGeoEstimate> ResolveLocalGeoAsync(CancellationToken ct = default);
 }
 
 /// <summary>
@@ -25,7 +26,7 @@ public sealed class OutboundRadarService : IOutboundRadarService
     private readonly IThreatFeedService _feeds;
     private readonly IPerAppFirewallService _firewall;
     private readonly HttpClient _http;
-    private readonly ConcurrentDictionary<string, (string Country, string Org)> _geoCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (string Country, string Org, string Code, double? Lat, double? Lon)> _geoCache = new(StringComparer.OrdinalIgnoreCase);
 
     public OutboundRadarService(
         INetworkMonitorService network,
@@ -92,7 +93,7 @@ public sealed class OutboundRadarService : IOutboundRadarService
             var feedMatch = _feeds.CheckIp(remoteIp);
             var geo = _geoCache.TryGetValue(remoteIp, out var g)
                 ? g
-                : (Country: "Public IP", Org: "Lookup skipped/offline");
+                : (Country: "Public IP", Org: "Lookup skipped/offline", Code: "", Lat: (double?)null, Lon: (double?)null);
 
             items.Add(new OutboundConnectionIntel
             {
@@ -104,6 +105,11 @@ public sealed class OutboundRadarService : IOutboundRadarService
                 State = c.State,
                 Country = geo.Country,
                 Organization = geo.Org,
+                CountryCode = geo.Code,
+                Latitude = geo.Lat,
+                Longitude = geo.Lon,
+                GeoSource = "ipwho.is",
+                GeoAccuracy = geo.Lat is null ? "unknown" : "country-approximate",
                 IsThreatFeedMatch = feedMatch is not null,
                 ThreatFeedSource = feedMatch?.FeedSource ?? string.Empty,
                 MitreTag = feedMatch?.Mitre.TechniqueId ?? string.Empty
@@ -121,13 +127,23 @@ public sealed class OutboundRadarService : IOutboundRadarService
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Count();
 
+        LocalGeoEstimate? localGeo = null;
+        if (resolveGeoIp)
+        {
+            try { localGeo = await ResolveLocalGeoAsync(ct).ConfigureAwait(false); }
+            catch { localGeo = null; }
+        }
+
         var report = new OutboundRadarReport
         {
             AuditedAt = DateTimeOffset.UtcNow,
             TotalExternalConnections = ordered.Count,
             UniqueCountries = countries,
             ThreatFeedMatches = ordered.Count(i => i.IsThreatFeedMatch),
-            Connections = ordered
+            Connections = ordered,
+            LocalLatitude = localGeo?.Latitude,
+            LocalLongitude = localGeo?.Longitude,
+            LocalCountry = localGeo?.Country ?? string.Empty
         };
 
         var msg = report.ThreatFeedMatches > 0
@@ -139,6 +155,48 @@ public sealed class OutboundRadarService : IOutboundRadarService
 
     public Task<OperationResult> BlockProcessExecutableAsync(string executablePath, CancellationToken ct = default) =>
         _firewall.BlockApplicationAsync(executablePath, ct);
+
+    private LocalGeoEstimate? _localGeoCache;
+
+    /// <summary>
+    /// Approximate self-geolocation of this device's public IP via the same
+    /// GeoIP provider — country/IP-level accuracy only (an IP never proves a
+    /// physical location). Cached for the process lifetime.
+    /// </summary>
+    public async Task<LocalGeoEstimate> ResolveLocalGeoAsync(CancellationToken ct = default)
+    {
+        if (_localGeoCache is not null)
+            return _localGeoCache;
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, "https://ipwho.is/?fields=success,country,country_code,latitude,longitude");
+            req.Headers.TryAddWithoutValidation("User-Agent", "BECETTI-SECURITY/1.0");
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(4));
+            using var resp = await _http.SendAsync(req, cts.Token).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+                return new LocalGeoEstimate(null, null, string.Empty, string.Empty, "ipwho.is", "unavailable");
+
+            var json = await resp.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("success", out var okEl) && okEl.ValueKind == JsonValueKind.False)
+                return new LocalGeoEstimate(null, null, string.Empty, string.Empty, "ipwho.is", "unavailable");
+
+            double? lat = root.TryGetProperty("latitude", out var latEl) && latEl.ValueKind == JsonValueKind.Number ? latEl.GetDouble() : null;
+            double? lon = root.TryGetProperty("longitude", out var lonEl) && lonEl.ValueKind == JsonValueKind.Number ? lonEl.GetDouble() : null;
+            var country = root.TryGetProperty("country", out var cEl) ? cEl.GetString() ?? string.Empty : string.Empty;
+            var code = root.TryGetProperty("country_code", out var ccEl) ? ccEl.GetString() ?? string.Empty : string.Empty;
+            var estimate = new LocalGeoEstimate(lat, lon, country, code, "ipwho.is",
+                lat is null ? "unavailable" : "country-approximate");
+            _localGeoCache = estimate;
+            return estimate;
+        }
+        catch
+        {
+            return new LocalGeoEstimate(null, null, string.Empty, string.Empty, "ipwho.is", "unavailable");
+        }
+    }
 
     internal static bool IsPublicIp(string ipText)
     {
@@ -174,7 +232,7 @@ public sealed class OutboundRadarService : IOutboundRadarService
     {
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, $"https://ipwho.is/{Uri.EscapeDataString(ip)}?fields=success,country,country_code,connection");
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"https://ipwho.is/{Uri.EscapeDataString(ip)}?fields=success,country,country_code,latitude,longitude,connection");
             req.Headers.TryAddWithoutValidation("User-Agent", "BECETTI-SECURITY/1.0");
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeSpan.FromSeconds(4));
@@ -199,8 +257,10 @@ public sealed class OutboundRadarService : IOutboundRadarService
                     org = ispEl.GetString()!;
             }
 
+            double? lat = root.TryGetProperty("latitude", out var latEl) && latEl.ValueKind == JsonValueKind.Number ? latEl.GetDouble() : null;
+            double? lon = root.TryGetProperty("longitude", out var lonEl) && lonEl.ValueKind == JsonValueKind.Number ? lonEl.GetDouble() : null;
             var countryLabel = string.IsNullOrWhiteSpace(code) ? country : $"{country} ({code})";
-            _geoCache[ip] = (countryLabel, org);
+            _geoCache[ip] = (countryLabel, org, code ?? "", lat, lon);
         }
         catch
         {

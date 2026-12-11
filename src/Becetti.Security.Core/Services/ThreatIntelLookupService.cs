@@ -21,11 +21,13 @@ public sealed class ThreatIntelLookupService : IThreatIntelLookupService
 {
     private readonly HttpClient _http;
     private readonly ISettingsService _settings;
+    private readonly IControlPlaneClient _plane;
 
-    public ThreatIntelLookupService(HttpClient http, ISettingsService settings)
+    public ThreatIntelLookupService(HttpClient http, ISettingsService settings, IControlPlaneClient plane)
     {
         _http = http;
         _settings = settings;
+        _plane = plane;
     }
 
     public string? GetVirusTotalApiKey()
@@ -133,19 +135,52 @@ public sealed class ThreatIntelLookupService : IThreatIntelLookupService
         MalwareBazaarLookupResult? mb = null;
         var errors = new List<string>();
 
-        var key = GetVirusTotalApiKey();
-        if (key is null)
+        // Preferred path: the BECETTI secure intermediary. The MalwareBazaar
+        // Auth-Key and the VirusTotal key live on the server — never inside
+        // this Windows app (threat-intel key handling policy).
+        AgentHashReputation? proxy = null;
+        if (_plane.IsEnrolled)
         {
-            errors.Add("VirusTotal: API key not configured (set it in Settings).");
+            var proxied = await _plane.HashReputationAsync(hash, ct).ConfigureAwait(false);
+            if (proxied.Success && proxied.Value is not null)
+                proxy = proxied.Value;
+            else
+                errors.Add($"SOC intermediary: {proxied.Message}");
         }
-        else
+
+        // VirusTotal: local key keeps working (existing behaviour); otherwise
+        // the intermediary's key, otherwise the honest not-configured state.
+        var key = GetVirusTotalApiKey();
+        if (key is not null)
         {
             try { vt = await LookupVirusTotalAsync($"files/{Uri.EscapeDataString(hash)}", hash, "hash", key, ct).ConfigureAwait(false); }
             catch (Exception ex) { errors.Add($"VirusTotal: {ex.Message}"); }
         }
+        else if (proxy?.VirusTotal is { } pv)
+        {
+            vt = FromProxyProvider(pv, hash, "VirusTotal (via SOC intermediary)");
+        }
+        else if (!_plane.IsEnrolled)
+        {
+            errors.Add("VirusTotal: API key not configured (set it in Settings, or connect this device to the BECETTI SOC).");
+        }
 
-        try { mb = await LookupMalwareBazaarAsync(hash, ct).ConfigureAwait(false); }
-        catch (Exception ex) { errors.Add($"MalwareBazaar: {ex.Message}"); }
+        // MalwareBazaar: the Auth-Key is server-side only, so the intermediary
+        // is the working path; a direct keyless call now reports no_api_key.
+        if (proxy?.MalwareBazaar is { } pm)
+        {
+            mb = FromProxyMb(pm, hash);
+        }
+        else if (!_plane.IsEnrolled)
+        {
+            try
+            {
+                mb = await LookupMalwareBazaarAsync(hash, ct).ConfigureAwait(false);
+                if (mb is { Found: false } && mb.RawSummary.Contains("no_api_key", StringComparison.OrdinalIgnoreCase))
+                    errors.Add("MalwareBazaar now requires an Auth-Key: connect this device to the BECETTI SOC (Settings → SOC connection). The key stays on the server, never in this app.");
+            }
+            catch (Exception ex) { errors.Add($"MalwareBazaar: {ex.Message}"); }
+        }
 
         return new ThreatIntelLookupReport
         {
@@ -153,6 +188,49 @@ public sealed class ThreatIntelLookupService : IThreatIntelLookupService
             VirusTotal = vt,
             MalwareBazaar = mb,
             ErrorMessage = errors.Count == 0 ? null : string.Join(" | ", errors)
+        };
+    }
+
+    private static MalwareBazaarLookupResult FromProxyMb(AgentHashReputationProvider p, string hash)
+    {
+        if (string.Equals(p.State, "known", StringComparison.OrdinalIgnoreCase))
+        {
+            var summary = $"MalwareBazaar (via SOC intermediary): {p.Signature ?? "known sample"}" +
+                          (string.IsNullOrWhiteSpace(p.Tags) ? "" : $" · tags: {p.Tags}");
+            return new MalwareBazaarLookupResult
+            {
+                Sha256 = hash,
+                Found = true,
+                Signature = p.Signature,
+                FileType = p.FileType,
+                FileName = p.FileName,
+                FirstSeen = p.FirstSeen,
+                Tags = p.Tags,
+                RawSummary = summary
+            };
+        }
+        return new MalwareBazaarLookupResult
+        {
+            Sha256 = hash,
+            Found = false,
+            RawSummary = p.Detail ?? $"MalwareBazaar: {p.State}."
+        };
+    }
+
+    private static VirusTotalLookupResult FromProxyProvider(AgentHashReputationProvider p, string hash, string source)
+    {
+        var known = string.Equals(p.State, "known", StringComparison.OrdinalIgnoreCase) ||
+                    (!string.Equals(p.State, "error", StringComparison.OrdinalIgnoreCase) &&
+                     !string.Equals(p.State, "not-configured", StringComparison.OrdinalIgnoreCase) &&
+                     !string.Equals(p.State, "invalid-hash", StringComparison.OrdinalIgnoreCase));
+        return new VirusTotalLookupResult
+        {
+            Query = hash,
+            QueryType = "hash",
+            Found = known,
+            Verdict = p.State,
+            ThreatLabel = p.Signature,
+            RawSummary = p.Detail ?? $"{source}: {p.State}."
         };
     }
 

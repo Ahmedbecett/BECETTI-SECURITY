@@ -50,6 +50,10 @@ builder.Services.AddHttpClient<VirusTotalService>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(20);
 });
+builder.Services.AddHttpClient<MalwareBazaarService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(25);
+});
 
 // Control plane.
 builder.Services.AddSingleton<CommandSigner>();

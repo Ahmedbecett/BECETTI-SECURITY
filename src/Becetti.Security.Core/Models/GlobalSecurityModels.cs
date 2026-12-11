@@ -50,6 +50,15 @@ public sealed class OutboundConnectionIntel
     public string State { get; init; } = string.Empty;
     public string Country { get; init; } = "Unknown";
     public string Organization { get; init; } = "Unknown";
+    public string CountryCode { get; init; } = string.Empty;
+    /// <summary>Approximate latitude from the GeoIP source (country/IP level — never a proven physical location).</summary>
+    public double? Latitude { get; init; }
+    /// <summary>Approximate longitude from the GeoIP source (country/IP level — never a proven physical location).</summary>
+    public double? Longitude { get; init; }
+    /// <summary>Which service produced the geolocation (e.g. ipwho.is).</summary>
+    public string GeoSource { get; init; } = "ipwho.is";
+    /// <summary>Honest accuracy class of the coordinates: "country-approximate".</summary>
+    public string GeoAccuracy { get; init; } = "country-approximate";
     public bool IsThreatFeedMatch { get; init; }
     public string ThreatFeedSource { get; init; } = string.Empty;
     public string MitreTag { get; init; } = string.Empty;
@@ -73,7 +82,15 @@ public sealed class OutboundRadarReport
     public int UniqueCountries { get; init; }
     public int ThreatFeedMatches { get; init; }
     public IReadOnlyList<OutboundConnectionIntel> Connections { get; init; } = Array.Empty<OutboundConnectionIntel>();
+
+    /// <summary>Approximate location of THIS device's public IP (source: GeoIP provider; estimated).</summary>
+    public double? LocalLatitude { get; init; }
+    public double? LocalLongitude { get; init; }
+    public string LocalCountry { get; init; } = string.Empty;
 }
+
+/// <summary>Approximate self-geolocation of the device's public IP (estimated, source-labelled).</summary>
+public sealed record LocalGeoEstimate(double? Latitude, double? Longitude, string Country, string CountryCode, string Source, string Accuracy);
 
 // ── Feature #6: In-App GitHub Releases Auto-Updater ──────────────────────────────
 

@@ -73,3 +73,7 @@ platform/tmp/
 # The official SDK binaries live in src/Becetti.Security.MgAdsHost/SDK and
 # are committed; the built host + generated credentials are not.
 src/Becetti.Security.App/MgAdsHost/
+
+# Python virtual environments (created locally for soc tests)
+.venv/
+soc/.venv/

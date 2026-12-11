@@ -262,3 +262,32 @@ public sealed record AgentActionOutcome(bool Success, object? Result, string? Er
 
     public static AgentActionOutcome Fail(string error) => new(false, null, error);
 }
+
+/// <summary>One provider's verdict from the SOC hash-reputation intermediary.</summary>
+public sealed class AgentHashReputationProvider
+{
+    public string State { get; init; } = string.Empty;
+    public string? Signature { get; init; }
+    public string? FileName { get; init; }
+    public string? FileType { get; init; }
+    public string? FirstSeen { get; init; }
+    public string? LastSeen { get; init; }
+    public string? Tags { get; init; }
+    public string? DeliveryMethod { get; init; }
+    public string? Clamav { get; init; }
+    public string? Detail { get; init; }
+    public string? Source { get; init; }
+}
+
+/// <summary>
+/// Live hash reputation from the BECETTI secure intermediary (the API holds
+/// the MalwareBazaar / VirusTotal keys — they never ship inside this app).
+/// </summary>
+public sealed class AgentHashReputation
+{
+    public string Hash { get; init; } = string.Empty;
+    public string Source { get; init; } = string.Empty;
+    public DateTimeOffset FetchedAt { get; init; }
+    public AgentHashReputationProvider? MalwareBazaar { get; init; }
+    public AgentHashReputationProvider? VirusTotal { get; init; }
+}

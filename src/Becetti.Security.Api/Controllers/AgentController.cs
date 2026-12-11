@@ -29,6 +29,8 @@ public sealed class AgentController : ControllerBase
     private readonly CommandSigner _signer;
     private readonly PatchOrchestrationService _patches;
     private readonly MetricsRegistry _metrics;
+    private readonly MalwareBazaarService _malwareBazaar;
+    private readonly VirusTotalService _virusTotal;
 
     public AgentController(
         AppDbContext db,
@@ -37,7 +39,9 @@ public sealed class AgentController : ControllerBase
         RemoteCommandService commands,
         CommandSigner signer,
         PatchOrchestrationService patches,
-        MetricsRegistry metrics)
+        MetricsRegistry metrics,
+        MalwareBazaarService malwareBazaar,
+        VirusTotalService virusTotal)
     {
         _db = db;
         _telemetry = telemetry;
@@ -46,6 +50,8 @@ public sealed class AgentController : ControllerBase
         _signer = signer;
         _patches = patches;
         _metrics = metrics;
+        _malwareBazaar = malwareBazaar;
+        _virusTotal = virusTotal;
     }
 
     /// <summary>
@@ -431,6 +437,84 @@ public sealed class AgentController : ControllerBase
             .ToListAsync(ct);
         return indicators.Select(ThreatIntelController.ToResponse).ToList();
     }
+
+    /// <summary>
+    /// Live hash-reputation proxy status. The API keys stay on this server
+    /// (secure intermediary) — the Windows app never holds them.
+    /// </summary>
+    [HttpGet("threat-intel/status")]
+    [Authorize(AuthenticationSchemes = DeviceAuthenticationHandler.SchemeName)]
+    public async Task<IActionResult> ThreatIntelStatus(CancellationToken ct)
+    {
+        var device = await GetCurrentDeviceAsync(ct);
+        if (device is null)
+            return Unauthorized();
+        return Ok(new
+        {
+            malwareBazaar = new
+            {
+                state = _malwareBazaar.IsConfigured ? "configured" : "not-configured",
+                source = "MalwareBazaar (abuse.ch)",
+                fairUse = "Community API (free under abuse.ch fair-use). Commercial use may require the paid enhanced API — not enabled.",
+                sampleDownloads = "disabled by design"
+            },
+            virusTotal = new
+            {
+                state = _virusTotal.IsConfigured ? "configured" : "not-configured",
+                source = "VirusTotal"
+            }
+        });
+    }
+
+    /// <summary>
+    /// VirusTotal-style hash reputation through the secure intermediary:
+    /// MalwareBazaar (abuse.ch) primary, VirusTotal when the server has a key.
+    /// Honest states throughout — "unknown" is never reported as "clean".
+    /// </summary>
+    [HttpPost("threat-intel/hash")]
+    [Authorize(AuthenticationSchemes = DeviceAuthenticationHandler.SchemeName)]
+    public async Task<IActionResult> ThreatIntelHashLookup([FromBody] ThreatIntelHashRequest request, CancellationToken ct)
+    {
+        var device = await GetCurrentDeviceAsync(ct);
+        if (device is null)
+            return Unauthorized();
+
+        var hash = (request.Hash ?? string.Empty).Trim().ToLowerInvariant();
+        var mb = await _malwareBazaar.LookupAsync(hash, ct).ConfigureAwait(false);
+
+        object? vt = null;
+        if (_virusTotal.IsConfigured)
+        {
+            var verdict = await _virusTotal.CheckAsync(hash, ct).ConfigureAwait(false);
+            vt = verdict is null
+                ? new { state = "error", detail = "VirusTotal lookup failed." }
+                : new { state = verdict.Verdict, detail = verdict.Detail, source = verdict.Source };
+        }
+
+        return Ok(new
+        {
+            hash,
+            source = "MalwareBazaar (abuse.ch) via BECETTI secure intermediary",
+            fetchedAt = DateTimeOffset.UtcNow,
+            malwareBazaar = new
+            {
+                state = mb.State,
+                signature = mb.Signature,
+                fileName = mb.FileName,
+                fileType = mb.FileType,
+                firstSeen = mb.FirstSeen,
+                lastSeen = mb.LastSeen,
+                tags = mb.Tags,
+                deliveryMethod = mb.DeliveryMethod,
+                clamav = mb.ClamAv,
+                detail = mb.Detail
+            },
+            virusTotal = vt
+        });
+    }
+
+    /// <summary>Hash for the live reputation proxy.</summary>
+    public sealed record ThreatIntelHashRequest(string? Hash);
 
     /// <summary>
     /// The plugin versions this endpoint's organization has enabled. Each one carries the server's
