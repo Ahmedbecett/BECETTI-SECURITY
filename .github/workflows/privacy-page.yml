@@ -135,15 +135,16 @@ jobs:
           echo "Staged files:"
           ls -l .pages-out
 
-      # enablement: true creates the Pages site if it does not exist. The
-      # REST endpoint needs Pages: write, which this workflow's GITHUB_TOKEN
-      # already has (permissions.pages: write above) - unlike the default
-      # token, which cannot. This is what makes the Store URL resolvable
-      # without anyone opening repository settings.
+      # NOTE: enablement: true is deliberately NOT set. Creating a Pages site
+      # needs administration:write, which GITHUB_TOKEN can never carry
+      # (actions/configure-pages#40); setting it only moves the failure one
+      # call later, to "Create Pages site failed: Resource not accessible by
+      # integration". The site must exist first - once, by the repository
+      # owner (Settings -> Pages -> Source = GitHub Actions, or
+      # Deploy from a branch -> main -> /), or via enable-pages.yml with an
+      # admin token. After that this action succeeds on every run.
       - uses: actions/configure-pages@v5
         id: pages
-        with:
-          enablement: true
         continue-on-error: true
 
       - name: Report Pages state
