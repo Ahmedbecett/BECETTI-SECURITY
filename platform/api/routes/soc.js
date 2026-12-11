@@ -355,6 +355,53 @@ export default async function socRoutes(app) {
            order by created_at desc limit $3`, [p.tenantId, from, limit]);
         return { panel, window: { days, from }, rows: rows.rows };
       }
+      case 'connections': {
+        const rows = await q(
+          `select xe.id, xe.category, xe.severity, xe.source_ip, xe.hostname, xe.actor,
+                  xe.target, xe.detail, xe.occurred_at
+           from xdr_events xe where xe.tenant_id=$1 and xe.occurred_at >= $2
+           order by xe.occurred_at desc limit $3`, [p.tenantId, from, limit]);
+        return { panel, window: { days, from }, rows: rows.rows };
+      }
+      case 'events': {
+        const rows = await q(
+          `select te.id, te.event_type, te.occurred_at, te.data
+           from telemetry_events te where te.tenant_id=$1 and te.occurred_at >= $2
+           order by te.occurred_at desc limit $3`, [p.tenantId, from, limit]);
+        return { panel, window: { days, from }, rows: rows.rows };
+      }
+      case 'audit': {
+        const rows = await q(
+          `select al.id, al.action, al.actor_type, al.actor_id, al.resource_type, al.resource_id,
+                  al.ip_address, al.user_agent, al.created_at
+           from audit_log al where al.tenant_id=$1 and al.created_at >= $2
+           order by al.created_at desc limit $3`, [p.tenantId, from, limit]);
+        return { panel, window: { days, from }, rows: rows.rows };
+      }
+      case 'hunts': {
+        const rows = await q(
+          `select sh.id, sh.name, sh.description, sh.query, sh.created_at
+           from saved_hunts sh where sh.tenant_id=$1 and sh.created_at >= $2
+           order by sh.created_at desc limit $3`, [p.tenantId, from, limit]);
+        return { panel, window: { days, from }, rows: rows.rows };
+      }
+      case 'patches': {
+        // patch_catalog is the shared CVE/EPxRT catalogue (no tenant column) —
+        // like /catalog/recent it is read-only reference data for every tenant.
+        const rows = await q(
+          `select pc.id, pc.identifier, pc.title, pc.severity, pc.platform, pc.cves, pc.released_at
+           from patch_catalog pc
+           order by pc.released_at desc nulls last limit $1`, [limit]);
+        return { panel, window: { days, from }, rows: rows.rows };
+      }
+      case 'access': {
+        const rows = await q(
+          `select zd.id, zd.decision, zd.reason, zd.posture, zd.source_ip, zd.decided_at,
+                  zd.user_id, zd.device_id
+           from ztna_decisions zd where zd.tenant_id=$1 and zd.decided_at >= $2
+           order by zd.decided_at desc limit $3`, [p.tenantId, from, limit]);
+        return { panel, window: { days, from }, rows: rows.rows };
+      }
       default:
         return { panel, window: { days, from }, rows: [] };
     }

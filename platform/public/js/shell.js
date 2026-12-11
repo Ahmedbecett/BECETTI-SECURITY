@@ -37,6 +37,52 @@ export const ROUTES = [
 
   { group: 'Workspace', id: 'team', label: 'Team & access', icon: 'team', load: () => import('./pages/team.js') },
   { group: 'Workspace', id: 'settings', label: 'Settings', icon: 'settings', load: () => import('./pages/settings.js') },
+
+  // ---- Enterprise SOC command centre (reference PARTS 1–15) ----
+  { group: 'Command Centre', id: 'soc', label: 'Command Centre', icon: 'activity', load: () => import('./pages/soc.js') },
+  { group: 'Command Centre', id: 'socnetwork', label: 'Network Security Center', icon: 'intel', load: () => import('./pages/socnetwork.js') },
+  // KPI detail pages (reachable from the cards; hidden from the sidebar).
+  { group: 'Command Centre', id: 'soc-kpi-detections', label: 'New Detections', icon: 'shieldAlert', hidden: true, load: () => import('./pages/socview.js') },
+  { group: 'Command Centre', id: 'soc-kpi-prevented', label: 'Prevented Attacks', icon: 'shield', hidden: true, load: () => import('./pages/socview.js') },
+  { group: 'Command Centre', id: 'soc-kpi-leads', label: 'Hunting Leads Generated', icon: 'hunt', hidden: true, load: () => import('./pages/socview.js') },
+  { group: 'Command Centre', id: 'soc-kpi-leads-progress', label: 'Hunting Leads Investigated', icon: 'reports', hidden: true, load: () => import('./pages/socview.js') },
+  { group: 'Command Centre', id: 'soc-kpi-remediated', label: 'Remediated Detections', icon: 'bolt', hidden: true, load: () => import('./pages/socview.js') },
+  { group: 'Command Centre', id: 'soc-kpi-score', label: 'CrowdScore', icon: 'activity', hidden: true, load: () => import('./pages/socview.js') },
+
+  { group: 'Visibility', id: 'vis-event', label: 'Security Event', icon: 'shieldAlert', load: () => import('./pages/socview.js') },
+  { group: 'Visibility', id: 'vis-endpoint', label: 'Endpoint', icon: 'devices', load: () => import('./pages/socview.js') },
+  { group: 'Visibility', id: 'vis-network', label: 'Network', icon: 'intel', load: () => import('./pages/socview.js') },
+  { group: 'Visibility', id: 'vis-identity', label: 'Identity', icon: 'unlock', load: () => import('./pages/socview.js') },
+  { group: 'Visibility', id: 'vis-cloud', label: 'Cloud', icon: 'lock', load: () => import('./pages/socview.js') },
+  { group: 'Visibility', id: 'vis-server', label: 'Server', icon: 'devices', load: () => import('./pages/socview.js') },
+  { group: 'Visibility', id: 'vis-threat', label: 'Threat', icon: 'bolt', load: () => import('./pages/socview.js') },
+  { group: 'Visibility', id: 'vis-asset', label: 'Asset', icon: 'dashboard', load: () => import('./pages/socview.js') },
+
+  { group: 'Network', id: 'net-traffic', label: 'Traffic Analytics', icon: 'activity', load: () => import('./pages/socview.js') },
+  { group: 'Network', id: 'net-incoming', label: 'Incoming Connections', icon: 'intel', load: () => import('./pages/socview.js') },
+  { group: 'Network', id: 'net-outgoing', label: 'Outgoing Connections', icon: 'intel', load: () => import('./pages/socview.js') },
+  { group: 'Network', id: 'net-dns', label: 'DNS Monitoring', icon: 'intel', load: () => import('./pages/socview.js') },
+  { group: 'Network', id: 'net-ipintel', label: 'IP Intelligence', icon: 'intel', load: () => import('./pages/socview.js') },
+  { group: 'Network', id: 'net-suspicious', label: 'Suspicious Connections', icon: 'alert', load: () => import('./pages/socview.js') },
+  { group: 'Network', id: 'net-anomalies', label: 'Anomalies', icon: 'bolt', load: () => import('./pages/socview.js') },
+  { group: 'Network', id: 'net-threats', label: 'Threat Detection', icon: 'shieldAlert', load: () => import('./pages/socview.js') },
+  { group: 'Network', id: 'net-bandwidth', label: 'Bandwidth', icon: 'activity', load: () => import('./pages/socview.js') },
+  { group: 'Network', id: 'net-events', label: 'Event History', icon: 'reports', load: () => import('./pages/socview.js') },
+
+  { group: 'Assets', id: 'assets-all', label: 'All Assets', icon: 'devices', load: () => import('./pages/socview.js') },
+  { group: 'Assets', id: 'assets-active', label: 'Active Assets', icon: 'devices', load: () => import('./pages/socview.js') },
+  { group: 'Assets', id: 'assets-protected', label: 'Protected Assets', icon: 'shield', load: () => import('./pages/socview.js') },
+  { group: 'Assets', id: 'assets-servers', label: 'Servers', icon: 'devices', load: () => import('./pages/socview.js') },
+  { group: 'Assets', id: 'assets-endpoints', label: 'Endpoints', icon: 'devices', load: () => import('./pages/socview.js') },
+  { group: 'Assets', id: 'assets-cloud', label: 'Cloud Assets', icon: 'lock', load: () => import('./pages/socview.js') },
+  { group: 'Assets', id: 'assets-vulnerable', label: 'Vulnerable Assets', icon: 'alert', load: () => import('./pages/socview.js') },
+  { group: 'Assets', id: 'assets-highrisk', label: 'High-Risk Assets', icon: 'bolt', load: () => import('./pages/socview.js') },
+  { group: 'Assets', id: 'assets-inventory', label: 'Asset Inventory', icon: 'dashboard', load: () => import('./pages/socview.js') },
+  { group: 'Assets', id: 'assets-history', label: 'Security History', icon: 'reports', load: () => import('./pages/socview.js') },
+
+  { group: 'Security Modules', id: 'malware-analysis', label: 'Malware Analysis', icon: 'shieldAlert', load: () => import('./pages/socview.js') },
+  { group: 'Security Modules', id: 'defender', label: 'Microsoft Defender', icon: 'shield', load: () => import('./pages/socview.js') },
+  { group: 'Security Modules', id: 'yara', label: 'YARA Engine', icon: 'hunt', load: () => import('./pages/socview.js') },
 ];
 
 const PAGE_TITLES = {
@@ -159,6 +205,7 @@ export function createShell({ container, onSignOut }) {
     const scroll = h('div.nav__scroll');
     let lastGroup = null;
     for (const route of ROUTES) {
+      if (route.hidden) continue; // routable detail pages, not sidebar entries
       if (route.group !== lastGroup) {
         scroll.appendChild(h('div.nav__group', null,
           h('div.nav__group-title', null, route.group)));
