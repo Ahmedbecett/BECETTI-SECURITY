@@ -466,7 +466,7 @@ public sealed class DefenderService : IDefenderService
 
     // ---------- Process helpers ----------
 
-    private sealed record ProcessRun(int ExitCode, string Output, string Error);
+    internal sealed record ProcessRun(int ExitCode, string Output, string Error);
 
     private static async Task<OperationResult<ProcessRun>> RunPowerShellAsync(string script, TimeSpan timeout, CancellationToken ct)
     {
