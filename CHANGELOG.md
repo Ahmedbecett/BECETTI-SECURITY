@@ -45,6 +45,14 @@ enrolled.
 (with a switch in Settings), Store listing materials, and 514 UI strings in six
 languages.
 
+**Data integrity.** A full audit removed every fabricated credential, demo
+account and simulated engine result from the product surface: demo seeding now
+requires explicit operator-supplied credentials (none are compiled in), and the
+simulated sandbox engine is off by default — the platform reports honestly when
+no analysis engine is connected instead of presenting generated behaviour as a
+real verdict. Deterministic test fixtures remain isolated to the test suite and
+can never appear in a production deployment.
+
 ## [1.1.0] — 2026-12-08
 
 ### The Windows app can now report to a SOC
