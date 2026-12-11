@@ -1,0 +1,10 @@
+From: "Microsoft Billing" <alerts@secure-microsft-support.net>
+To: user@example.test
+Subject: Invoice overdue - confirm your identity
+Authentication-Results: mx.example.test; spf=softfail; dkim=none; dmarc=fail
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Your invoice is overdue. Please update your payment: https://bit.ly/3x-invoic=
+e-verify

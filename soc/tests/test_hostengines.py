@@ -256,7 +256,8 @@ def test_walk_is_bounded_and_skips_vcs():
 def test_post_sweep_engines_are_declared():
     """Engines that read the sweep result must run after the finding upsert."""
     post = {e.engine_id for e in HOST_REGISTRY.all() if getattr(e, "post_sweep", False)}
-    assert post == {"score_engine", "detection_gap", "report_engine", "case_management"}, post
+    assert post == {"score_engine", "detection_gap", "report_engine", "case_management",
+                    "behavioral_ai"}, post
     assert all(REGISTRY.get(e) is not None for e in post)
 
 

@@ -1274,3 +1274,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .soc-map__svg { width: 100%; height: auto; display: block; }
 .soc-focused { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
+/* --------------------------------------------- engine analytics (15 domains) */
+.eng-head { display: flex; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; align-items: flex-start; }
+.eng-kpis {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--space-3);
+}
+.eng-kpi { position: relative; overflow: hidden; }
+.eng-kpi::before {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 3px;
+  background: linear-gradient(180deg, var(--cmd-purple), var(--electric-blue));
+}
+.eng-kpi .kpi__value { font-size: 26px; }

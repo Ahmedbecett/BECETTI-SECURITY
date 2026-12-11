@@ -1,0 +1,12 @@
+From: Notifications <no-reply@github.com>
+To: user@example.test
+Subject: Your GitHub repository summary
+Authentication-Results: mx.example.test; spf=pass smtp.mailfrom=github.com;
+ dkim=pass header.d=github.com; dmarc=pass action=none
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Your weekly repository summary is ready: https://github.com/settings/notifica=
+tions
+No action is required.

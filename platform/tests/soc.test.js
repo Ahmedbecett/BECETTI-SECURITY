@@ -64,6 +64,27 @@ test('SOC command centre data layer', async (t) => {
       assert.match(res.body.note, /estimated geolocation/);
     });
 
+    await t.test('analytics exposes all 15 security domains with real metrics', async () => {
+      const res = await c.get('/api/v1/soc/analytics');
+      assert.equal(res.status, 200);
+      const ids = res.body.features.map((f) => f.id);
+      for (const id of ['ai', 'malware', 'realtime', 'firewall', 'network', 'ransomware',
+        'vuln', 'privacy', 'web', 'intel', 'forensics', 'incident', 'email', 'system', 'enterprise']) {
+        assert.ok(ids.includes(id), `feature ${id} missing`);
+      }
+      for (const f of res.body.features) {
+        assert.ok(f.label && f.labelAr, `${f.id} needs both languages`);
+        assert.ok(Array.isArray(f.metrics) && f.metrics.length > 0, `${f.id} needs metrics`);
+        for (const m of f.metrics) {
+          // Real values or explicit null (engine-host-sourced), never fabricated.
+          assert.ok(m.value === null || typeof m.value === 'number', `${f.id}.${m.key}`);
+        }
+      }
+      // A clean tenant shows real zeros, not invented numbers.
+      const enterprise = res.body.features.find((f) => f.id === 'enterprise');
+      assert.equal(enterprise.metrics.find((m) => m.key === 'devices').value, 0);
+    });
+
     await t.test('SOC routes require authentication', async () => {
       const res = await app.inject({ method: 'GET', url: '/api/v1/soc/kpis' });
       assert.equal(res.statusCode, 401);

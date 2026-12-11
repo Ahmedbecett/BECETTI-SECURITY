@@ -83,6 +83,23 @@ export const ROUTES = [
   { group: 'Security Modules', id: 'malware-analysis', label: 'Malware Analysis', icon: 'shieldAlert', load: () => import('./pages/socview.js') },
   { group: 'Security Modules', id: 'defender', label: 'Microsoft Defender', icon: 'shield', load: () => import('./pages/socview.js') },
   { group: 'Security Modules', id: 'yara', label: 'YARA Engine', icon: 'hunt', load: () => import('./pages/socview.js') },
+
+  // ---- Engine analytics dashboards (the 15 security domains) ----
+  { group: 'Engine Analytics', id: 'eng-ai', label: 'AI Cybersecurity', icon: 'activity', load: () => import('./pages/engineview.js') },
+  { group: 'Engine Analytics', id: 'eng-malware', label: 'Malware Protection', icon: 'shieldAlert', load: () => import('./pages/engineview.js') },
+  { group: 'Engine Analytics', id: 'eng-realtime', label: 'Real-Time Protection', icon: 'bolt', load: () => import('./pages/engineview.js') },
+  { group: 'Engine Analytics', id: 'eng-firewall', label: 'Firewall Center', icon: 'shield', load: () => import('./pages/engineview.js') },
+  { group: 'Engine Analytics', id: 'eng-network', label: 'Network Security', icon: 'intel', load: () => import('./pages/engineview.js') },
+  { group: 'Engine Analytics', id: 'eng-ransomware', label: 'Anti-Ransomware', icon: 'lock', load: () => import('./pages/engineview.js') },
+  { group: 'Engine Analytics', id: 'eng-vuln', label: 'Vulnerabilities', icon: 'alert', load: () => import('./pages/engineview.js') },
+  { group: 'Engine Analytics', id: 'eng-privacy', label: 'Privacy & Identity', icon: 'unlock', load: () => import('./pages/engineview.js') },
+  { group: 'Engine Analytics', id: 'eng-web', label: 'Web Protection', icon: 'intel', load: () => import('./pages/engineview.js') },
+  { group: 'Engine Analytics', id: 'eng-intel', label: 'Threat Intelligence', icon: 'intel', load: () => import('./pages/engineview.js') },
+  { group: 'Engine Analytics', id: 'eng-forensics', label: 'Digital Forensics', icon: 'hunt', load: () => import('./pages/engineview.js') },
+  { group: 'Engine Analytics', id: 'eng-incident', label: 'Incident Response', icon: 'alert', load: () => import('./pages/engineview.js') },
+  { group: 'Engine Analytics', id: 'eng-email', label: 'Email Security', icon: 'reports', load: () => import('./pages/engineview.js') },
+  { group: 'Engine Analytics', id: 'eng-system', label: 'System Security', icon: 'settings', load: () => import('./pages/engineview.js') },
+  { group: 'Engine Analytics', id: 'eng-enterprise', label: 'Enterprise Security', icon: 'dashboard', load: () => import('./pages/engineview.js') },
 ];
 
 const PAGE_TITLES = {

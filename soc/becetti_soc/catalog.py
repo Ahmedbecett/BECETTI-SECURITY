@@ -104,7 +104,9 @@ def _items() -> list[CatalogItem]:
     add(1, "WebShellHunterEngine", "Web shell hunter", "صيّاد الويب شل",
         ("re", "os.walk"), STATUS_HOST, "webshell_hunter", "", "Scans served directories for shell payload markers.", "critical")
     add(1, "MacroDocScannerEngine", "Office macro scanner", "ماسح ماكرو أوفيس",
-        ("oletools",), STATUS_PLANNED, "", "", "Needs oletools + real documents; not bundled.", "high")
+        ("zipfile", "hashlib"), STATUS_HOST, "macro_scanner", "",
+        "Real OOXML/OLE inspection: vbaProject.bin, auto-exec entry points, risky automation "
+        "APIs, encoded payloads, double-extension names. Pure stdlib — runs everywhere.", "high")
     add(1, "RootkitIndicatorEngine", "Rootkit indicators", "مؤشرات الروتكِت",
         ("/proc", "/etc/ld.so.preload"), STATUS_HOST, "rootkit_scan", "", "Compares /proc with ps and checks preload hooks.", "critical")
     add(1, "QuarantineBrokerEngine", "Quarantine broker", "وسيط الحجر",

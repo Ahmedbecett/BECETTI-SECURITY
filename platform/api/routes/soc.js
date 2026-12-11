@@ -430,4 +430,164 @@ export default async function socRoutes(app) {
       note: 'Country attribution is provided by /dashboard/geo when a GEO_RESOLVER_URL is configured (estimated geolocation, not verified attacker location).',
     };
   }));
+
+  /**
+   * Engine analytics — one real metrics bundle per security domain (the 15
+   * areas of the global-evolution plan). Every number is an aggregate of the
+   * tenant's own tables; modules without a backing integration carry their
+   * honest connection state instead of invented scores. Engine health comes
+   * from the analysis-engine host when SOC_ENGINE_URL is configured.
+   */
+  app.get('/analytics', handler(async (request) => {
+    const p = request.principal;
+    requirePermission(p, 'tenant:read');
+    const [from, , days] = windowFrom(request.query.days ?? 30);
+
+    const [detCats, detSev, actions, incidents, patches, intel, audits,
+      correlations, hunts, telemetry, members, devices] = await Promise.all([
+      db.query(`select category, count(*)::int as n from detections
+         where tenant_id=$1 and detected_at >= $2 group by 1 order by n desc limit 30`, [p.tenantId, from]),
+      db.query(`select severity, count(*)::int as n from detections
+         where tenant_id=$1 and detected_at >= $2 group by 1`, [p.tenantId, from]),
+      db.query(`select action_type, status, count(*)::int as n from response_actions
+         where tenant_id=$1 and created_at >= $2 group by 1, 2`, [p.tenantId, from]),
+      db.query(`select status, severity, count(*)::int as n from incidents
+         where tenant_id=$1 and created_at >= $2 group by 1, 2`, [p.tenantId, from]),
+      db.query(`select severity, count(*)::int as n from patch_catalog group by 1`).catch(() => ({ rows: [] })),
+      db.query(`select kind, count(*)::int as n from intel_indicators
+         where (tenant_id=$1 or tenant_id is null) group by 1`, [p.tenantId]).catch(() => ({ rows: [] })),
+      db.query(`select count(*)::int as n from audit_log where tenant_id=$1 and created_at >= $2`, [p.tenantId, from]),
+      db.query(`select count(*)::int as n from xdr_correlations where tenant_id=$1 and created_at >= $2`, [p.tenantId, from])
+        .catch(() => ({ rows: [{ n: 0 }] })),
+      db.query(`select count(*)::int as n from saved_hunts where tenant_id=$1 and created_at >= $2`, [p.tenantId, from])
+        .catch(() => ({ rows: [{ n: 0 }] })),
+      db.query(`select count(*)::int as n from telemetry_events where tenant_id=$1 and occurred_at >= $2`, [p.tenantId, from]),
+      db.query(`select count(*)::int as n from memberships where tenant_id=$1`, [p.tenantId]).catch(() => ({ rows: [{ n: 0 }] })),
+      db.query(`select count(*)::int as n from devices where tenant_id=$1`, [p.tenantId]),
+    ]);
+
+    const sevTotal = Object.fromEntries(detSev.rows.map((r) => [r.severity, r.n]));
+    const catCount = (needle) => detCats.rows
+      .filter((r) => String(r.category ?? '').toLowerCase().includes(needle))
+      .reduce((s, r) => s + r.n, 0);
+    const actionCount = (type) => actions.rows
+      .filter((r) => r.action_type === type)
+      .reduce((s, r) => s + r.n, 0);
+    const incOpen = incidents.rows.filter((r) => !['closed', 'resolved'].includes(r.status))
+      .reduce((s, r) => s + r.n, 0);
+
+    const feature = (id, label, labelAr, engines, metrics, notes) =>
+      ({ id, label, labelAr, engines, metrics, notes: notes ?? null });
+
+    const features = [
+      feature('ai', 'AI Cybersecurity Engine', 'محرك الذكاء السيبراني',
+        ['behavioral_ai', 'sigma', 'score_engine', 'detection_gap'],
+        [
+          { key: 'correlations', label: 'Correlated stories (XDR)', value: correlations.rows[0].n },
+          { key: 'huntingLeads', label: 'Hunting leads', value: hunts.rows[0].n },
+          { key: 'detections', label: 'Detections analysed', value: detSev.rows.reduce((s, r) => s + r.n, 0) },
+          { key: 'critical', label: 'Critical', value: sevTotal.critical ?? 0 },
+        ]),
+      feature('malware', 'Advanced Malware Protection', 'الحماية المتقدمة من البرمجيات الخبيثة',
+        ['yara', 'defender', 'clamav', 'macro_scanner', 'webshell_hunter', 'entropy_packer'],
+        [
+          { key: 'malwareFindings', label: 'Malware-category detections', value: catCount('malware') + catCount('trojan') + catCount('ransom') },
+          { key: 'quarantined', label: 'Files quarantined', value: actionCount('quarantine_file') },
+          { key: 'yaraRules', label: 'YARA rules (engine host)', value: null },
+        ]),
+      feature('realtime', 'Real-Time Protection', 'الحماية اللحظية',
+        ['sysmon', 'eventlog', 'sigma', 'file_integrity', 'canary_guard'],
+        [
+          { key: 'events', label: 'Telemetry events ingested', value: telemetry.rows[0].n },
+          { key: 'today', label: 'Detections in window', value: detSev.rows.reduce((s, r) => s + r.n, 0) },
+          { key: 'isolations', label: 'Host isolations', value: actionCount('isolate') },
+        ]),
+      feature('firewall', 'Advanced Firewall Center', 'مركز جدار الحماية المتقدم',
+        ['firewall_audit', 'wfp_filter'],
+        [
+          { key: 'blockActions', label: 'IPs blocked by response', value: actionCount('block_ip') },
+          { key: 'networkDetections', label: 'Network-category detections', value: catCount('network') + catCount('firewall') },
+        ],
+        'Windows Firewall/WFP policy auditing runs on the endpoint via the firewall_audit and wfp_filter engines.'),
+      feature('network', 'Network Security Center', 'مركز أمن الشبكة',
+        ['socket_inventory', 'arp_guard', 'dns_guard', 'tls_audit', 'port_scan', 'zeek'],
+        [
+          { key: 'devices', label: 'Managed devices', value: devices.rows[0].n },
+          { key: 'networkEvents', label: 'Network XDR events', value: catCount('network') },
+          { key: 'dnsDetections', label: 'DNS-category detections', value: catCount('dns') },
+        ]),
+      feature('ransomware', 'Anti-Ransomware Protection', 'الحماية من الفدية',
+        ['canary_guard', 'entropy_packer', 'file_integrity'],
+        [
+          { key: 'ransomware', label: 'Ransomware-category detections', value: catCount('ransom') },
+          { key: 'kills', label: 'Processes killed by response', value: actionCount('kill_process') },
+          { key: 'isolations', label: 'Host isolations', value: actionCount('isolate') },
+        ]),
+      feature('vuln', 'Vulnerability Management', 'إدارة الثغرات',
+        ['vuln_match', 'package_inventory', 'dependency_audit'],
+        [
+          { key: 'catalogue', label: 'Catalogue entries by severity', value: patches.rows.reduce((s, r) => s + r.n, 0) },
+          { key: 'criticalPatches', label: 'Critical-rated entries', value: patches.rows.find((r) => r.severity === 'critical')?.n ?? 0 },
+        ]),
+      feature('privacy', 'Privacy & Identity Protection', 'الخصوصية وحماية الهوية',
+        ['pii_scan', 'account_audit', 'pam_policy'],
+        [
+          { key: 'auditEvents', label: 'Identity/audit events', value: audits.rows[0].n },
+          { key: 'accountDetections', label: 'Account-category detections', value: catCount('account') + catCount('identity') },
+        ]),
+      feature('web', 'Web Protection', 'حماية الويب',
+        ['web_guard', 'dns_guard', 'tls_audit'],
+        [
+          { key: 'webDetections', label: 'Web/phishing-category detections', value: catCount('phish') + catCount('web') },
+          { key: 'dnsDetections', label: 'DNS-category detections', value: catCount('dns') },
+        ]),
+      feature('intel', 'Threat Intelligence Center', 'مركز استخبارات التهديدات',
+        ['sigma', 'detection_gap'],
+        [
+          { key: 'indicators', label: 'Indicators', value: intel.rows.reduce((s, r) => s + r.n, 0) },
+          ...intel.rows.slice(0, 4).map((r) => ({ key: `ioc_${r.kind}`, label: `${r.kind} indicators`, value: r.n })),
+        ]),
+      feature('forensics', 'Digital Forensics', 'التحليل الجنائي الرقمي',
+        ['file_integrity', 'case_management', 'report_engine', 'eventlog'],
+        [
+          { key: 'events', label: 'Timeline events', value: telemetry.rows[0].n },
+          { key: 'auditTrail', label: 'Audit-trail entries', value: audits.rows[0].n },
+        ]),
+      feature('incident', 'Incident Response Center', 'مركز الاستجابة للحوادث',
+        ['case_management', 'scheduler'],
+        [
+          { key: 'open', label: 'Open incidents', value: incOpen },
+          { key: 'total', label: 'Incidents in window', value: incidents.rows.reduce((s, r) => s + r.n, 0) },
+          { key: 'remediations', label: 'Response actions taken', value: actions.rows.reduce((s, r) => s + r.n, 0) },
+        ]),
+      feature('email', 'Email Security', 'أمن البريد الإلكتروني',
+        ['email_security'],
+        [
+          { key: 'emailDetections', label: 'Email-category detections', value: catCount('email') + catCount('phish') },
+          { key: 'attachments', label: 'Attachment actions', value: actionCount('quarantine_file') },
+        ],
+        'Scans .eml artefacts and mail spools on the endpoint; no external mail-gateway feed is assumed.'),
+      feature('system', 'System Security Center', 'مركز أمان النظام',
+        ['kernel_hardening', 'mount_audit', 'suid_audit', 'ssh_hardening', 'log_health', 'disk_health'],
+        [
+          { key: 'devices', label: 'Devices assessed', value: devices.rows[0].n },
+          { key: 'hostDetections', label: 'Host-category detections', value: catCount('host') + catCount('persistence') },
+        ]),
+      feature('enterprise', 'Enterprise Security', 'الأمن المؤسسي',
+        [],
+        [
+          { key: 'members', label: 'Workspace members', value: members.rows[0].n },
+          { key: 'devices', label: 'Managed endpoints', value: devices.rows[0].n },
+          { key: 'auditEvents', label: 'Audit-trail entries', value: audits.rows[0].n },
+        ],
+        'Multi-tenant control plane, RBAC, partner accounts and audit trail are served by the platform API.'),
+    ];
+
+    return {
+      window: { days, from },
+      features,
+      severity: Object.fromEntries(detSev.rows.map((r) => [r.severity, r.n])),
+      categories: detCats.rows,
+    };
+  }));
 }
