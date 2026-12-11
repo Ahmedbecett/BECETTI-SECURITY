@@ -6,7 +6,7 @@ name: SOC engine host
 
 on:
   push:
-    branches: [main, "arena/**"]
+    branches: ["**"]
     paths:
       - "soc/**"
       - ".github/workflows/soc-engines.yml"

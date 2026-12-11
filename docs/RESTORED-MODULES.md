@@ -51,9 +51,9 @@ same change.
 
 ## Why not a merge
 
-Attempting a real merge was measured, not assumed: `main` ×
-`arena/1590a9fd-becetti-security` produced **82 conflicting files**, and
-`main` × `arena/014054dd-becetti-security` **6**. With unrelated histories every
+Attempting a real merge was measured, not assumed: `main` × the 2026-11-20
+work branch produced **82 conflicting files**, and `main` × the 2026-11-23
+work branch **6**. With unrelated histories every
 file appears as add/add, so a merge would have presented the old tree as if it
 were an update to the new one. Restoring by area keeps the shipping app intact
 and makes each recovered module's status explicit.

@@ -380,9 +380,9 @@ jobs:
     # package for sideloading, not a Store-ready submission.
     needs: build-and-test
     # Branch validation must not create public test releases or replace latest;
-    # arena/** work branches still publish per-SHA test packages (idempotent,
+    # work branches still publish per-SHA test packages (idempotent,
     # --latest=false) because they are the user's test-delivery channel.
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/arena/'))
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
     runs-on: windows-latest
     permissions:
       contents: write
@@ -890,7 +890,7 @@ jobs:
           retention-days: 30
 
       - name: Publish signed MSIX + certificate to a GitHub Release
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/arena/')
+        if: startsWith(github.ref, 'refs/heads/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
