@@ -478,7 +478,7 @@ public sealed class DefenderService : IDefenderService
             timeout, ct).ConfigureAwait(false);
     }
 
-    private static async Task<OperationResult<ProcessRun>> RunProcessAsync(string fileName, string arguments, TimeSpan? timeout, CancellationToken ct)
+    internal static async Task<OperationResult<ProcessRun>> RunProcessAsync(string fileName, string arguments, TimeSpan? timeout, CancellationToken ct)
     {
         try
         {
