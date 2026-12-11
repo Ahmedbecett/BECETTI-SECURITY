@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Becetti.Security.Core.Models;
 
 namespace Becetti.Security.Core.Services;
@@ -478,8 +479,15 @@ public sealed class DefenderService : IDefenderService
             timeout, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Runs a child process with a hard timeout and a cancellation path that actually
+    /// kills the child. Internal so the timeout/kill behaviour is unit-tested on any OS
+    /// (see DefenderProcessTests), since a leaked powershell.exe is invisible but keeps
+    /// hammering the Defender WMI provider on every poll.
+    /// </summary>
     internal static async Task<OperationResult<ProcessRun>> RunProcessAsync(string fileName, string arguments, TimeSpan? timeout, CancellationToken ct)
     {
+        Process? process = null;
         try
         {
             var startInfo = new ProcessStartInfo
@@ -492,7 +500,7 @@ public sealed class DefenderService : IDefenderService
                 CreateNoWindow = true
             };
 
-            using var process = new Process { StartInfo = startInfo };
+            process = new Process { StartInfo = startInfo };
             process.Start();
 
             using var timeoutCts = timeout.HasValue
@@ -511,11 +519,43 @@ public sealed class DefenderService : IDefenderService
         }
         catch (OperationCanceledException)
         {
+            // The child must not survive its caller: otherwise every timeout leaves a
+            // PowerShell process behind, and repeated status polls accumulate them.
+            KillProcessTree(process);
             return OperationResult<ProcessRun>.Fail("The operation timed out or was cancelled.", "TIMEOUT");
         }
         catch (Exception ex)
         {
+            KillProcessTree(process);
             return OperationResult<ProcessRun>.Fail($"Failed to run '{fileName}': {ex.Message}", "PROCESS_FAILED");
+        }
+        finally
+        {
+            process?.Dispose();
+        }
+    }
+
+    private static void KillProcessTree(Process? process)
+    {
+        if (process is null)
+            return;
+        try
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException)
+        {
+            // The process exited between the check and the kill; nothing to do.
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Access denied on a process that already detached: the OS will reap it.
+        }
+        catch (NotSupportedException)
+        {
+            // Kill(entireProcessTree) is unsupported on this platform; the child still
+            // receives the runner's exit, so recovery is unchanged.
         }
     }
 
@@ -526,35 +566,55 @@ public sealed class DefenderService : IDefenderService
         if (string.IsNullOrWhiteSpace(json))
             return new DefenderStatus { Available = false, RawError = "Empty response from Get-MpComputerStatus." };
 
-        using var doc = JsonDocument.Parse(json);
-        var root = doc.RootElement;
-        if (root.ValueKind != JsonValueKind.Object)
-            return new DefenderStatus { Available = false, RawError = "Unexpected response shape from Get-MpComputerStatus." };
-
-        // The script's catch branch emits an explicit {"Available": false, "Error": "..."}
-        // object when Get-MpComputerStatus itself throws. A normal successful read never
-        // includes an "Available" key, so checking for an *explicit* false value here cannot
-        // misclassify a real, successful status payload.
-        if (root.TryGetProperty("Available", out var availableElement) && availableElement.ValueKind == JsonValueKind.False)
-            return new DefenderStatus { Available = false, RawError = GetString(root, "Error") ?? "Get-MpComputerStatus did not return a value." };
-
-        return new DefenderStatus
+        // PowerShell intermittently returns a partial or non-JSON payload (busy WMI
+        // provider, network policy warning text on stdout). That must degrade to
+        // "unavailable, here is what came back", never throw out of the status read.
+        JsonDocument doc;
+        try
         {
-            Available = true,
-            AntivirusEnabled = GetBool(root, "AntivirusEnabled"),
-            RealTimeProtectionEnabled = GetBool(root, "RealTimeProtectionEnabled"),
-            BehaviorMonitorEnabled = GetBool(root, "BehaviorMonitorEnabled"),
-            IoavProtectionEnabled = GetBool(root, "IoavProtectionEnabled"),
-            NetworkProtectionEnabled = GetBool(root, "NISEnabled"),
-            TamperProtectionEnabled = GetBool(root, "IsTamperProtected"),
-            AntivirusSignatureVersion = GetString(root, "AntivirusSignatureVersion"),
-            AntivirusSignatureLastUpdated = GetDate(root, "AntivirusSignatureLastUpdated"),
-            QuickScanEndTime = GetDate(root, "QuickScanEndTime"),
-            FullScanEndTime = GetDate(root, "FullScanEndTime"),
-            RunningMode = GetString(root, "AMRunningMode"),
-            CloudProtectionLevel = CloudProtectionLabel(GetNullableInt(root, "MAPSReporting")),
-            SampleSubmissionMode = SampleSubmissionLabel(GetNullableInt(root, "SubmitSamplesConsent"))
-        };
+            doc = JsonDocument.Parse(json);
+        }
+        catch (JsonException ex)
+        {
+            return new DefenderStatus
+            {
+                Available = false,
+                RawError = $"Get-MpComputerStatus returned text that is not valid JSON ({ex.Message}). First 200 characters: " +
+                           (json.Length > 200 ? json[..200] : json)
+            };
+        }
+
+        using (doc)
+        {
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return new DefenderStatus { Available = false, RawError = "Unexpected response shape from Get-MpComputerStatus." };
+
+            // The script's catch branch emits an explicit {"Available": false, "Error": "..."}
+            // object when Get-MpComputerStatus itself throws. A normal successful read never
+            // includes an "Available" key, so checking for an *explicit* false value here cannot
+            // misclassify a real, successful status payload.
+            if (root.TryGetProperty("Available", out var availableElement) && availableElement.ValueKind == JsonValueKind.False)
+                return new DefenderStatus { Available = false, RawError = GetString(root, "Error") ?? "Get-MpComputerStatus did not return a value." };
+
+            return new DefenderStatus
+            {
+                Available = true,
+                AntivirusEnabled = GetBool(root, "AntivirusEnabled"),
+                RealTimeProtectionEnabled = GetBool(root, "RealTimeProtectionEnabled"),
+                BehaviorMonitorEnabled = GetBool(root, "BehaviorMonitorEnabled"),
+                IoavProtectionEnabled = GetBool(root, "IoavProtectionEnabled"),
+                NetworkProtectionEnabled = GetBool(root, "NISEnabled"),
+                TamperProtectionEnabled = GetBool(root, "IsTamperProtected"),
+                AntivirusSignatureVersion = GetString(root, "AntivirusSignatureVersion"),
+                AntivirusSignatureLastUpdated = GetDate(root, "AntivirusSignatureLastUpdated"),
+                QuickScanEndTime = GetDate(root, "QuickScanEndTime"),
+                FullScanEndTime = GetDate(root, "FullScanEndTime"),
+                RunningMode = GetString(root, "AMRunningMode"),
+                CloudProtectionLevel = CloudProtectionLabel(GetNullableInt(root, "MAPSReporting")),
+                SampleSubmissionMode = SampleSubmissionLabel(GetNullableInt(root, "SubmitSamplesConsent"))
+            };
+        }
     }
 
     internal static IReadOnlyList<FirewallProfileStatus> ParseFirewallJson(string json)
@@ -563,8 +623,19 @@ public sealed class DefenderService : IDefenderService
         if (string.IsNullOrWhiteSpace(json))
             return result;
 
-        using var doc = JsonDocument.Parse(json);
-        var root = doc.RootElement;
+        JsonDocument? doc = null;
+        try
+        {
+            doc = JsonDocument.Parse(json);
+        }
+        catch (JsonException ex)
+        {
+            Trace.TraceWarning("Get-NetFirewallProfile output was not valid JSON: " + ex.Message);
+            return result;
+        }
+
+        using var parsed = doc!;
+        var root = parsed.RootElement;
 
         IEnumerable<JsonElement> items = root.ValueKind switch
         {
@@ -590,58 +661,141 @@ public sealed class DefenderService : IDefenderService
         if (string.IsNullOrWhiteSpace(json))
             return new RansomwareProtectionStatus { Available = false, RawError = "Empty response from Get-MpPreference." };
 
-        using var doc = JsonDocument.Parse(json);
-        var root = doc.RootElement;
-        if (root.ValueKind != JsonValueKind.Object)
-            return new RansomwareProtectionStatus { Available = false, RawError = "Unexpected response shape from Get-MpPreference." };
-
-        var available = GetBool(root, "Available");
-        if (!available)
-            return new RansomwareProtectionStatus { Available = false, RawError = GetString(root, "Error") ?? "Get-MpPreference did not return a value." };
-
-        return new RansomwareProtectionStatus
+        JsonDocument doc;
+        try
         {
-            Available = true,
-            ControlledFolderAccessRaw = GetNullableInt(root, "EnableControlledFolderAccess") ?? -1,
-            ProtectedFolders = GetStringArray(root, "ProtectedFolders"),
-            AllowedApplications = GetStringArray(root, "AllowedApplications")
-        };
-    }
-
-    internal static IReadOnlyList<ThreatInfo> ParseThreatsJson(string json)
-    {
-        var result = new List<ThreatInfo>();
-        if (string.IsNullOrWhiteSpace(json))
-            return result;
-
-        using var doc = JsonDocument.Parse(json);
-        var root = doc.RootElement;
-
-        IEnumerable<JsonElement> items = root.ValueKind switch
+            doc = JsonDocument.Parse(json);
+        }
+        catch (JsonException ex)
         {
-            JsonValueKind.Array => root.EnumerateArray(),
-            JsonValueKind.Object => new[] { root },
-            _ => Array.Empty<JsonElement>()
-        };
-
-        foreach (var item in items)
-        {
-            var severityId = GetInt(item, "SeverityID");
-            var categoryId = GetInt(item, "CategoryID");
-            result.Add(new ThreatInfo
+            return new RansomwareProtectionStatus
             {
-                ThreatId = GetString(item, "ThreatID") ?? string.Empty,
-                ThreatName = GetString(item, "ThreatName") ?? "Unknown threat",
-                Severity = SeverityLabel(severityId),
-                Category = CategoryLabel(categoryId),
-                Resources = GetString(item, "Resources") ?? string.Empty,
-                DetectedAt = GetDate(item, "InitialDetectionTime"),
-                ActionSucceeded = GetBool(item, "ActionSuccess"),
-                ActionTaken = GetString(item, "Action")
-            });
+                Available = false,
+                RawError = $"Get-MpPreference returned text that is not valid JSON ({ex.Message})."
+            };
         }
 
-        return result;
+        using (doc)
+        {
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return new RansomwareProtectionStatus { Available = false, RawError = "Unexpected response shape from Get-MpPreference." };
+
+            var available = GetBool(root, "Available");
+            if (!available)
+                return new RansomwareProtectionStatus { Available = false, RawError = GetString(root, "Error") ?? "Get-MpPreference did not return a value." };
+
+            return new RansomwareProtectionStatus
+            {
+                Available = true,
+                ControlledFolderAccessRaw = GetNullableInt(root, "EnableControlledFolderAccess") ?? -1,
+                ProtectedFolders = GetStringArray(root, "ProtectedFolders"),
+                AllowedApplications = GetStringArray(root, "AllowedApplications")
+            };
+        }
+    }
+
+    private static readonly JsonSerializerOptions DefenderJsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        NumberHandling = JsonNumberHandling.AllowReadingFromString,
+        Converters = { new LenientStringConverter() }
+    };
+
+    /// <summary>
+    /// Parses Get-MpThreatDetection output. Deserialisation is used instead of manual
+    /// element walking because Defender's real payload types do not match the JSON schema
+    /// (`Resources` is an array, `SeverityID`/`CategoryID` can arrive as strings, a single
+    /// detection arrives as an object rather than an array). Anything that still cannot be
+    /// parsed yields an empty list with a trace warning rather than an exception, so a
+    /// format change degrades the threat list instead of breaking the status page.
+    /// </summary>
+    internal static IReadOnlyList<ThreatInfo> ParseThreatsJson(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return Array.Empty<ThreatInfo>();
+
+        try
+        {
+            var trimmed = json.TrimStart();
+            var detections = trimmed.StartsWith('[')
+                ? JsonSerializer.Deserialize<List<MpThreatDetectionDto>>(json, DefenderJsonOptions)
+                : JsonSerializer.Deserialize<MpThreatDetectionDto>(json, DefenderJsonOptions) is { } single
+                    ? new List<MpThreatDetectionDto> { single }
+                    : null;
+
+            if (detections is null)
+                return Array.Empty<ThreatInfo>();
+
+            return detections.Select(d => new ThreatInfo
+            {
+                ThreatId = d.ThreatID ?? string.Empty,
+                ThreatName = string.IsNullOrWhiteSpace(d.ThreatName) ? "Unknown threat" : d.ThreatName!,
+                Severity = SeverityLabel(d.SeverityID ?? 0),
+                Category = CategoryLabel(d.CategoryID ?? 0),
+                Resources = d.Resources ?? string.Empty,
+                DetectedAt = d.InitialDetectionTime,
+                ActionSucceeded = d.ActionSuccess ?? false,
+                ActionTaken = d.Action
+            }).ToList();
+        }
+        catch (JsonException ex)
+        {
+            Trace.TraceWarning("Get-MpThreatDetection output could not be parsed: " + ex.Message);
+            return Array.Empty<ThreatInfo>();
+        }
+    }
+
+    /// <summary>
+    /// Raw Get-MpThreatDetection shape. Kept separate from the public model because the
+    /// cmdlet emits numeric IDs and an array of resource paths, while the UI model carries
+    /// labels and a joined resource string.
+    /// </summary>
+    private sealed class MpThreatDetectionDto
+    {
+        public string? ThreatID { get; init; }
+        public string? ThreatName { get; init; }
+        public int? SeverityID { get; init; }
+        public int? CategoryID { get; init; }
+        public string? Resources { get; init; }
+        public DateTimeOffset? InitialDetectionTime { get; init; }
+        public bool? ActionSuccess { get; init; }
+        public string? Action { get; init; }
+    }
+
+    /// <summary>
+    /// Reads a JSON string property that may actually be a number or a bool, and never
+    /// throws on an unexpected shape.
+    /// </summary>
+    private sealed class LenientStringConverter : JsonConverter<string>
+    {
+        public override string? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            reader.TokenType switch
+            {
+                JsonTokenType.String => reader.GetString(),
+                JsonTokenType.Number => reader.TryGetInt64(out var l)
+                    ? l.ToString(CultureInfo.InvariantCulture)
+                    : reader.GetDouble().ToString(CultureInfo.InvariantCulture),
+                JsonTokenType.True => "True",
+                JsonTokenType.False => "False",
+                JsonTokenType.Null => null,
+                JsonTokenType.StartArray => ReadJoinedArray(ref reader),
+                _ => null
+            };
+
+        private static string ReadJoinedArray(ref Utf8JsonReader reader)
+        {
+            var parts = new List<string>();
+            while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+            {
+                if (reader.TokenType == JsonTokenType.String)
+                    parts.Add(reader.GetString() ?? string.Empty);
+            }
+            return string.Join("; ", parts);
+        }
+
+        public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) =>
+            writer.WriteStringValue(value);
     }
 
     /// <summary>
