@@ -24,6 +24,8 @@ public sealed class IncidentResponseTests
 
     private sealed class FakeQuarantine : IQuarantineService
     {
+        public bool IsKeyProtectionAvailable => true;
+
         public Task<OperationResult<IReadOnlyList<QuarantineEntry>>> GetEntriesAsync(CancellationToken ct = default)
             => Task.FromResult(OperationResult<IReadOnlyList<QuarantineEntry>>.Ok(Array.Empty<QuarantineEntry>()));
 

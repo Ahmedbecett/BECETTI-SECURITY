@@ -14,6 +14,13 @@ public sealed class QuarantineEntry
     public DateTimeOffset QuarantinedAt { get; init; } = DateTimeOffset.UtcNow;
     public string VaultFileName { get; init; } = string.Empty;
 
+    /// <summary>
+    /// Set on an entry whose original file was deleted but whose vault manifest could
+    /// not be written (disk full, permissions, crash). The encrypted payload is adopted
+    /// back into the index on the next operation so the bytes are never lost.
+    /// </summary>
+    public bool RecoveredFromOrphanedPayload { get; init; }
+
     public string SummaryLine =>
         $"{OriginalFileName} — {RuleOrThreatName} ({QuarantinedAt.LocalDateTime:g})";
 }
