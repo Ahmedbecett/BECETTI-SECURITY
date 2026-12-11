@@ -695,7 +695,7 @@ public sealed partial class MainWindow : Window
 
             int active = 0, total = 0;
             var res = await engines.GetEnginesStatusAsync();
-            if (res.Success && res.Data is { } engineList)
+            if (res.Success && res.Value is { } engineList)
             {
                 foreach (var engine in engineList)
                 {

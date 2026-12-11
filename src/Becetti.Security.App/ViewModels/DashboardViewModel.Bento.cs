@@ -130,7 +130,7 @@ public sealed partial class DashboardViewModel
         {
             var radar = App.Services.GetRequiredService<IOutboundRadarService>();
             var res = await radar.ScanLiveOutboundAsync(resolveGeoIp: true);
-            _radarReport = res.Success ? res.Data : null;
+            _radarReport = res.Success ? res.Value : null;
         }
         catch { _radarReport = null; }
 
@@ -249,7 +249,7 @@ public sealed partial class DashboardViewModel
         {
             var engines = App.Services.GetRequiredService<IMultiEngineAvService>();
             var res = engines.GetEnginesStatusAsync().GetAwaiter().GetResult();
-            if (res.Success && res.Data is { } list)
+            if (res.Success && res.Value is { } list)
             {
                 foreach (var e in list)
                     EngineRings.Add(new EngineRing
