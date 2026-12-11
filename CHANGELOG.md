@@ -53,6 +53,15 @@ no analysis engine is connected instead of presenting generated behaviour as a
 real verdict. Deterministic test fixtures remain isolated to the test suite and
 can never appear in a production deployment.
 
+**The Obsidian & Cyber Sapphire command center.** The dashboard is now a bento
+analytical matrix: real-time threat and scan trends, severity breakdown with
+live KPIs, engine coverage rings, a live outbound GeoIP radar with top threat
+origins, and a detections table with one-click quarantine, IP blocking and
+"BECETTI AI" analysis. A command header adds global quick-search (Ctrl+K),
+segmented navigation pills with live engine counts, engine-health status, a
+dark/light theme toggle and the six-language switcher. Every figure is bound
+to real telemetry streams — nothing on screen is simulated.
+
 ## [1.1.0] — 2026-12-08
 
 ### The Windows app can now report to a SOC
