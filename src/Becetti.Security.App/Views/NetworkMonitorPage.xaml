@@ -7,6 +7,7 @@
     xmlns:models="using:Becetti.Security.Core.Models"
     xmlns:converters="using:Becetti.Security.App.Converters"
     xmlns:helpers="using:Becetti.Security.App.Helpers"
+    xmlns:views="using:Becetti.Security.App.Views"
     mc:Ignorable="d">
 
     <Page.Resources>
@@ -104,6 +105,16 @@
             </Border>
 
             <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,12,0,0" TextWrapping="Wrap" />
+
+            <!-- Interactive World Threat Map (shared control: real outlines,
+                 real GeoIP points, honest country-approximate accuracy). -->
+            <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="World Threat Map — connection geography (approximate)" FontSize="15" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <views:WorldMapControl />
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </Page>

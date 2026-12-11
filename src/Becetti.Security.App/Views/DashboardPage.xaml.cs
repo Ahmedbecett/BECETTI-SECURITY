@@ -124,7 +124,8 @@ public sealed partial class DashboardPage : Page
                 });
             }
             Canvas.SetLeft(column, x);
-            Canvas.SetBottom(column, 18);
+            double columnHeight = column.Children.Sum(c => ((Microsoft.UI.Xaml.Shapes.Rectangle)c).Height) + Math.Max(0, column.Children.Count - 1) * column.Spacing;
+            Canvas.SetTop(column, h - 18 - columnHeight);
             // Click a column → period details in TrafficDetailText.
             var captured = b;
             var hit = new Microsoft.UI.Xaml.Shapes.Rectangle

@@ -211,7 +211,7 @@ public sealed partial class WorldMapControl : UserControl
         {
             if (MapCanvas.Children[i] is ShapePath p && p.Tag is not string)
                 MapCanvas.Children.RemoveAt(i);
-            else if (MapCanvas.Children[i] is not Path)
+            else if (MapCanvas.Children[i] is not ShapePath)
                 MapCanvas.Children.RemoveAt(i);
         }
 

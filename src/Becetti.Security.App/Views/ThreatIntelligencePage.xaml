@@ -8,6 +8,7 @@
     xmlns:converters="using:Becetti.Security.App.Converters"
     xmlns:vm="using:Becetti.Security.App.ViewModels"
     xmlns:helpers="using:Becetti.Security.App.Helpers"
+    xmlns:views="using:Becetti.Security.App.Views"
     mc:Ignorable="d">
 
     <Page.Resources>
@@ -156,6 +157,16 @@
                         </ListView.ItemTemplate>
                     </ListView>
                     <Button x:Uid="RefreshButton" helpers:Loc.Uid="RefreshButton" Content="Refresh" Command="{x:Bind ViewModel.RefreshHistoryCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,16,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- Interactive World Threat Map (shared control: real outlines,
+                 real GeoIP points, honest country-approximate accuracy). -->
+            <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="World Threat Map — threat geography (approximate)" FontSize="15" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <views:WorldMapControl />
                 </StackPanel>
             </Border>
         </StackPanel>

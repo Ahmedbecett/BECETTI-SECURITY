@@ -333,7 +333,8 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="Active Devices"
+                            <TextBlock x:Uid="DashActiveDevicesTitle" helpers:Loc.Uid="DashActiveDevicesTitle"
+                                       Text="Active Devices"
                                        FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                             <TextBlock Text="This device + real LAN discovery (ICMP/ARP). Click a row for details. Sample data is never shown."
                                        FontSize="10" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" />
