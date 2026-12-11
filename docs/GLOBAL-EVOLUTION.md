@@ -48,8 +48,26 @@ honestly and show their connection state in the UI instead of fabricating data.
 | Live Defender / ClamAV verdicts | `not_installed` when absent | engine installed on the endpoint |
 | Mail-gateway feeds (M365/Google) | not assumed | gateway API (operator choice, cost disclosed before enabling) |
 
+## MalwareBazaar hash reputation (added 2026-12-11 — real integration)
+
+A VirusTotal-style file-hash lookup against the **real MalwareBazaar Community API** (abuse.ch):
+enter an MD5/SHA-1/SHA-256 → family signature, tags, delivery method, first/last seen, ClamAV
+verdicts and vendor-intel partners — or an honest "unknown".
+
+- **Where**: hash-reputation card in the Threat-intelligence dashboard, `GET /api/v1/intel/malwarebazaar/:hash`,
+  `GET /api/v1/intel/malwarebazaar/status`, `POST /api/v1/intel/malwarebazaar/link` (intel:read / intel:write).
+- **Contract**: `POST https://mb-api.abuse.ch/api/v1/` form `query=get_info&hash=…` with the `Auth-Key`
+  header, exactly as published at https://bazaar.abuse.ch/api/.
+- **Honesty**: "unknown" is never reported as "clean"; the status chip reads `not-configured` until
+  `ABUSECH_API_KEY` is set (free key at https://auth.abuse.ch/); results are cached 24h in
+  `enrichment_cache` to respect abuse.ch fair-use; sample downloads are disabled by design; commercial
+  use may require the paid enhanced API — NOT enabled (no paid service without approval).
+- **Local linking**: a confirmed hash can be inserted into `intel_indicators` (source `malwarebazaar`)
+  so local detections can match it.
+- **Tests**: `platform/tests/abusech.test.js` (12 cases) against the published response shapes.
+
 ## Verification
 
 - `soc/`: **126/126 tests** (18 new for email/web/macro/behavioural engines).
-- `platform/`: **359/359 tests** (analytics contract included), 403 SQL statements planned / 0 failed, 55/55 permissions.
+- `platform/`: **371/371 tests** (analytics contract + 12 MalwareBazaar integration tests), 407 SQL statements planned / 0 failed, 55/55 permissions.
 - Catalogue contract preserved: 150 rows, 10 categories × 15; row 8 (`MacroDocScannerEngine`) upgraded from `planned` to a real registered engine.

@@ -148,6 +148,115 @@ function paint(body, analytics, status, rows, featureId, ctx) {
         message: 'This dashboard shows real tenant data only — empty means quiet, nothing is fabricated.',
         iconName: 'shield',
       }))));
+
+  // ------------------------- MalwareBazaar hash lookup (threat intel domain) --
+  if (feature.id === 'intel') {
+    body.appendChild(malwareBazaarPanel());
+  }
+}
+
+/**
+ * VirusTotal-style hash reputation backed by the real MalwareBazaar
+ * (abuse.ch) Community API. Shows the honest connection state before any
+ * query; unknown hashes say "unknown", never "clean".
+ */
+function malwareBazaarPanel() {
+  const verdictHost = h('div.stack.stack--xs');
+  const input = h('input.input', {
+    type: 'text',
+    placeholder: 'MD5 / SHA-1 / SHA-256 hash…',
+    'aria-label': 'Hash to look up in MalwareBazaar',
+    spellcheck: 'false',
+  });
+  const statusChip = h('span.chip', null, 'checking status…');
+
+  async function refreshStatus() {
+    try {
+      const st = await api.get('/intel/malwarebazaar/status');
+      statusChip.textContent = `MalwareBazaar: ${st.state}`;
+      statusChip.className = `chip ${st.state === 'configured' ? 'chip--ok' : 'chip--warn'}`;
+      statusChip.title = st.required ?? st.fairUse;
+    } catch {
+      statusChip.textContent = 'MalwareBazaar: unreachable';
+      statusChip.className = 'chip chip--warn';
+    }
+  }
+
+  async function lookup() {
+    const hash = input.value.trim();
+    clear(verdictHost);
+    if (!hash) return;
+    verdictHost.appendChild(h('p.dim', null, 'Querying MalwareBazaar (real API)…'));
+    try {
+      const v = await api.get(`/intel/malwarebazaar/${encodeURIComponent(hash)}`);
+      clear(verdictHost);
+      const label = {
+        known: 'KNOWN MALWARE SAMPLE', unknown: 'UNKNOWN — not in the database (this does NOT mean clean)',
+        'invalid-hash': 'INVALID HASH FORMAT', 'not-configured': 'NOT CONFIGURED',
+        'auth-error': 'AUTH REJECTED', error: 'LOOKUP FAILED',
+      }[v.state] ?? v.state;
+      const kind = v.state === 'known' ? 'banner--danger' : v.state === 'unknown' ? 'banner--info' : 'banner--info';
+      verdictHost.appendChild(h(`div.banner ${kind}`, { role: 'status' }, label,
+        v.detail ? ` — ${v.detail}` : ''));
+      if (v.sample) {
+        const s = v.sample;
+        verdictHost.appendChild(h('div.soc-panel__split', null,
+          h('div.stack.stack--xs', null,
+            row('Family / signature', s.signature ?? '—'),
+            row('File', `${s.fileName ?? '—'} (${s.fileType ?? '?'}, ${s.fileSize ?? '?'} bytes)`),
+            row('First seen', s.firstSeen ?? '—'),
+            row('Last seen', s.lastSeen ?? '—'),
+            row('Delivery', s.deliveryMethod ?? '—'),
+            row('ClamAV', (s.clamav ?? []).join(', ') || '—')),
+          h('div.stack.stack--xs', null,
+            row('SHA-256', s.sha256 ?? '—'),
+            row('Tags', (s.tags ?? []).join(', ') || '—'),
+            row('imphash', s.imphash ?? '—'),
+            row('Vendor intel', (s.vendorIntel ?? []).join(', ') || '—'),
+            row('Source', `${v.source}${v.cached ? ' (cached)' : ''}`))));
+        if (!v.indicatorLinked) {
+          verdictHost.appendChild(h('button.btn.btn--sm.btn--ghost', {
+            type: 'button',
+            onclick: async () => {
+              try {
+                await api.post('/intel/malwarebazaar/link', { hash });
+                clear(verdictHost).appendChild(h('div.banner.banner--info', null,
+                  'Hash linked into the tenant indicator table — local detections can now match it.'));
+              } catch (err) {
+                clear(verdictHost).appendChild(h('div.banner.banner--danger', null,
+                  `Could not link indicator: ${err.message}`));
+              }
+            },
+          }, 'Link as threat-indicator (requires intel:write)'));
+        } else {
+          verdictHost.appendChild(h('p.dim', null, '✓ Linked into the tenant indicator table.'));
+        }
+      }
+    } catch (err) {
+      clear(verdictHost).appendChild(h('div.banner.banner--danger', null,
+        `Lookup failed: ${err.message}`));
+    }
+  }
+
+  refreshStatus();
+  return h('section.soc-panel', null,
+    h('header.soc-panel__head', null,
+      h('h3', null, 'Hash reputation — MalwareBazaar (abuse.ch)'),
+      statusChip),
+    h('div.soc-panel__body', null,
+      h('p.dim.soc-note', null,
+        'VirusTotal-style lookup against the real MalwareBazaar Community API (fair-use, cached 24h). ',
+        'Metadata only — sample downloads are disabled by design. The key is read from the ABUSECH_API_KEY environment variable.'),
+      h('div.soc-filter-row', null,
+        input,
+        h('button.btn.btn--sm.btn--primary', { type: 'button', onclick: lookup }, 'Look up')),
+      verdictHost));
+}
+
+function row(label, value) {
+  return h('div.meter-row', null,
+    h('span.dim', null, label),
+    h('span.mono', { style: { gridColumn: '2 / 4' } }, String(value)));
 }
 
 function genericTable(rows) {

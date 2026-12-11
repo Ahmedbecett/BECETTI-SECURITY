@@ -19,6 +19,7 @@ import { audit, clientMeta } from '../lib/audit.js';
 import { pageParams, camelize } from '../lib/repository.js';
 import { normalizeEvent, parentDomain } from '../lib/normalize.js';
 import { matchObservables } from '../services/intel-service.js';
+import { getMbClient } from '../lib/abusech.js';
 
 const KIND = z.enum(['ip', 'domain', 'url', 'sha256', 'md5', 'email']);
 const SEV = z.enum(['info', 'low', 'medium', 'high', 'critical']);
@@ -45,7 +46,7 @@ export function normalizeIndicatorValue(kind, value) {
 }
 
 export default async function intelRoutes(app) {
-  const { db } = app.deps;
+  const { db, config } = app.deps;
 
   // --------------------------------------------------------- indicators ----
   app.get('/indicators', handler(async (request) => {
@@ -439,6 +440,87 @@ export default async function intelRoutes(app) {
     requirePermission(request.principal, 'intel:read');
     const body = z.object({ name: z.string().max(128), source: z.string().min(1).max(200_000) }).parse(request.body ?? {});
     return checkYaraSource(body.source, body.name);
+  }));
+
+  // ------------------------------------------------- MalwareBazaar (abuse.ch)
+  // VirusTotal-style hash reputation backed by the real MalwareBazaar
+  // Community API. Metadata only — this integration never downloads samples.
+  app.get('/malwarebazaar/status', handler(async (request) => {
+    const p = request.principal;
+    requirePermission(p, 'intel:read');
+    const configured = Boolean(config.abusech?.apiKey);
+    const cached = await db.query(
+      `select count(*)::int as n, max(fetched_at) as last_lookup
+       from enrichment_cache where kind='hash' and expires_at > now()`, []);
+    return {
+      state: configured ? 'configured' : 'not-configured',
+      source: 'MalwareBazaar (abuse.ch)',
+      fairUse: 'Community API (free under abuse.ch fair-use; results cached 24h). Commercial use may require the paid enhanced API — not enabled.',
+      sampleDownloads: 'disabled by design',
+      cachedLookups: cached.rows[0].n,
+      lastLookup: cached.rows[0].last_lookup,
+      required: configured ? null : 'ABUSECH_API_KEY environment variable (free Auth-Key at https://auth.abuse.ch/)',
+    };
+  }));
+
+  app.get('/malwarebazaar/:hash', handler(async (request) => {
+    const p = request.principal;
+    requirePermission(p, 'intel:read');
+    const { hash } = z.object({ hash: z.string().min(32).max(64) }).parse(request.params);
+    const value = hash.trim().toLowerCase();
+
+    // Fresh cache hit wins (fair-use: never re-query what we already know).
+    const cached = await db.query(
+      `select payload, fetched_at from enrichment_cache
+       where kind='hash' and value_norm=$1 and expires_at > now()`, [value]);
+    if (cached.rows.length) {
+      return { ...cached.rows[0].payload, cached: true, fetchedAt: cached.rows[0].fetched_at };
+    }
+
+    const verdict = await getMbClient(config).lookup(value);
+    if (verdict.state === 'known' || verdict.state === 'unknown') {
+      await db.query(
+        `insert into enrichment_cache (kind, value_norm, payload, source, fetched_at, expires_at)
+         values ('hash', $1, $2, 'malwarebazaar', now(), now() + interval '24 hours')
+         on conflict (kind, value_norm)
+         do update set payload = excluded.payload, source = excluded.source,
+           fetched_at = excluded.fetched_at, expires_at = excluded.expires_at`,
+        [value, JSON.stringify(verdict)]);
+    }
+    return { ...verdict, cached: false, indicatorLinked: false };
+  }));
+
+  // Link a confirmed-malicious hash into the tenant's real indicator table so
+  // local detections can match it (explicit write action).
+  app.post('/malwarebazaar/link', handler(async (request) => {
+    const p = request.principal;
+    requirePermission(p, 'intel:read');
+    requirePermission(p, 'intel:write');
+    const body = z.object({ hash: z.string().min(32).max(64) }).parse(request.body ?? {});
+    const value = body.hash.trim().toLowerCase();
+
+    // Prefer the cached verdict (fair-use); only query on a miss.
+    const cached = await db.query(
+      `select payload from enrichment_cache
+       where kind='hash' and value_norm=$1 and expires_at > now()`, [value]);
+    const verdict = cached.rows.length
+      ? cached.rows[0].payload
+      : await getMbClient(config).lookup(value);
+    if (verdict.state !== 'known') {
+      throw badRequest('Only a hash confirmed by MalwareBazaar can be linked.', { verdict: verdict.state });
+    }
+    const sev = verdict.sample?.signature ? 'high' : 'medium';
+    await db.query(
+      `insert into intel_indicators (tenant_id, kind, value, value_norm, confidence, severity, family, description, score, source)
+       values ($1, 'sha256', $2, $2, 85, $3, $4, $5, 80, 'malwarebazaar')
+       on conflict (coalesce(tenant_id, '00000000-0000-0000-0000-000000000000'::uuid), kind, value_norm)
+       do update set confidence = excluded.confidence, severity = excluded.severity, last_seen_at = now(),
+         family = coalesce(excluded.family, intel_indicators.family)`,
+      [p.tenantId, value, sev, verdict.sample?.signature ?? null,
+        `Linked from MalwareBazaar lookup (${verdict.sample?.fileName ?? 'sample'})`]);
+    await audit(db, { tenantId: p.tenantId, actorId: p.userId, action: 'intel.ingested',
+      detail: { source: 'malwarebazaar', hash: value }, ...clientMeta(request) });
+    return { linked: true, hash: value, family: verdict.sample?.signature ?? null };
   }));
 }
 

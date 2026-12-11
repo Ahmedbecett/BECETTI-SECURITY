@@ -58,6 +58,12 @@ export function loadConfig(env = process.env) {
     // Real analysis-engine host (soc/serve.py). Empty = engines show their
     // honest 'not-configured' status instead of pretending to run.
     socEngineUrl: env.SOC_ENGINE_URL ?? '',
+    // MalwareBazaar (abuse.ch) hash reputation — free Community API under
+    // fair-use. The Auth-Key comes from the environment ONLY (never committed).
+    abusech: {
+      apiKey: env.ABUSECH_API_KEY ?? '',
+      baseUrl: env.ABUSECH_MB_URL ?? 'https://mb-api.abuse.ch/api/v1/',
+    },
 
     jwt: {
       keys: env.JWT_SIGNING_KEYS ?? '',
