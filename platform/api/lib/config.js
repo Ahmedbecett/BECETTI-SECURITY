@@ -39,7 +39,7 @@ export function loadConfig(env = process.env) {
     throw new Error('DATABASE_URL is required in production (postgres://...).');
   }
 
-  return {
+  const cfg = {
     nodeEnv,
     production,
     port: int(env.PORT, 8080),
@@ -86,9 +86,32 @@ export function loadConfig(env = process.env) {
     demo: {
       tenantSlug: env.DEMO_TENANT_SLUG ?? 'becetti-demo',
       tenantName: env.DEMO_TENANT_NAME ?? 'BECETTI Demo SOC',
-      email: env.DEMO_EMAIL ?? 'admin@demo.becetti.security',
-      password: env.DEMO_PASSWORD ?? 'Becetti-Demo-2026!',
+      // Credentials are NEVER defaulted: a seeded demo account with a password
+      // shipped in the source is a fake account that could leak into a real
+      // environment. Whoever enables seeding must state the credentials
+      // explicitly, and the seed still refuses to run in production.
+      email: env.DEMO_EMAIL ?? null,
+      password: env.DEMO_PASSWORD ?? null,
+      analystEmail: env.DEMO_ANALYST_EMAIL ?? null,
+      analystPassword: env.DEMO_ANALYST_PASSWORD ?? null,
     },
+    // Malware-detonation engine. 'none' (default) means the platform will
+    // honestly report that no analysis engine is connected instead of
+    // presenting fabricated behaviour as an analysis result. 'simulated' is
+    // accepted outside production only, for CI and local development.
+    sandboxEngine: (env.SANDBOX_ENGINE ?? 'none').toLowerCase(),
     workersEnabled: bool(env.WORKERS_ENABLED, !production),
   };
+
+  if (cfg.seedDemo && (!cfg.demo.email || !cfg.demo.password)) {
+    throw new Error('SEED_DEMO_DATA requires DEMO_EMAIL and DEMO_PASSWORD to be set explicitly — demo credentials are never compiled into the product.');
+  }
+  if (cfg.sandboxEngine === 'simulated' && production) {
+    throw new Error('SANDBOX_ENGINE=simulated must never be enabled in production: simulated results are not real analysis.');
+  }
+  if (!['none', 'simulated'].includes(cfg.sandboxEngine)) {
+    throw new Error(`Unknown SANDBOX_ENGINE '${cfg.sandboxEngine}' — expected 'none' or 'simulated'.`);
+  }
+
+  return cfg;
 }

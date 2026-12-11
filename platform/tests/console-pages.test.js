@@ -106,6 +106,9 @@ describe('console page smoke', () => {
       LOG_LEVEL: 'silent',
       JWT_SECRET: 'test-secret-value-that-is-long-enough',
       SEED_DEMO_DATA: '1',
+      // Explicit test-only credentials — the product never ships defaults.
+      DEMO_EMAIL: 'console-tests@local.test',
+      DEMO_PASSWORD: 'Console-Tests-Local-Only-2026!',
     });
     db = await createDb({ url: ':memory:' });
     await migrate(db);

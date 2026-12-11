@@ -50,7 +50,7 @@
  *   POST   /xdr/correlations/:id/promote  turn a correlation into an incident
  */
 import { z } from 'zod';
-import { handler, badRequest, notFound, conflict, forbidden } from '../lib/errors.js';
+import { handler, badRequest, notFound, conflict, forbidden, serviceUnavailable } from '../lib/errors.js';
 import { requirePermission } from '../lib/auth.js';
 import { audit, clientMeta } from '../lib/audit.js';
 import { camelize, pageParams } from '../lib/repository.js';
@@ -72,7 +72,7 @@ const SEV = z.enum(['info', 'low', 'medium', 'high', 'critical']);
 const CATEGORY = z.enum(['credentials', 'personal_data', 'source_code', 'financial', 'trade_secret', 'patient_data', 'classified']);
 
 export default async function frontierRoutes(app) {
-  const { db, cryptoBox } = app.deps;
+  const { db, cryptoBox, config } = app.deps;
 
   // ============================================================ AI-DLP ======
 
@@ -331,14 +331,26 @@ export default async function frontierRoutes(app) {
 
   /**
    * Execute a queued job. In a real deployment this is driven by the sandbox
-   * worker against a Windows VM; here `engine` can be 'simulated' so the
-   * lifecycle is testable end to end. The engine is always recorded.
+   * worker against a Windows VM. The simulated engine exists for CI and local
+   * development only (SANDBOX_ENGINE=simulated, refused in production); with
+   * the default SANDBOX_ENGINE=none this endpoint reports honestly that no
+   * analysis engine is connected instead of storing fabricated behaviour as
+   * if it were a real detonation result.
    */
   app.post('/sandbox/jobs/:id/run', handler(async (request) => {
     const p = request.principal;
     requirePermission(p, 'detonate:submit');
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
-    const body = z.object({ engine: z.enum(['simulated']).default('simulated') }).parse(request.body ?? {});
+    const body = z.object({ engine: z.enum(['simulated']).optional() }).parse(request.body ?? {});
+
+    if (config.sandboxEngine === 'none') {
+      throw serviceUnavailable(
+        'No malware sandbox engine is connected to this deployment. Connect a detonation worker before submitting samples; local development may enable SANDBOX_ENGINE=simulated (never in production).',
+      );
+    }
+    if (body.engine && body.engine !== config.sandboxEngine) {
+      throw badRequest(`This deployment runs the '${config.sandboxEngine}' engine.`);
+    }
 
     const job = await db.query('select * from detonation_jobs where id = $1 and tenant_id = $2', [id, p.tenantId]);
     if (job.rows.length === 0) throw notFound('Job not found.');

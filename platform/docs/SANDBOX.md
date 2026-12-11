@@ -21,7 +21,11 @@ way to know what it does is to run it, somewhere disposable, and watch.
 The service records which engine produced each verdict in
 `detonation_jobs.engine`. The only engine that exists today is `simulated`,
 and it labels itself as such everywhere: in the API response, in the stored
-row, and in the console.
+row, and in the console. It is **off by default**: with `SANDBOX_ENGINE=none`
+(the default) the run endpoint reports that no analysis engine is connected
+instead of storing fabricated behaviour, and `SANDBOX_ENGINE=simulated` is
+refused outright in production. The simulated engine exists for CI and local
+development only.
 
 A simulated engine derives behaviour from the sample hash so that the
 lifecycle — queued, running, completed, verdict, rule — is testable end to end

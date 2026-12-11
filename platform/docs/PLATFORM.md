@@ -57,12 +57,11 @@ defect:
 | `audit-perms` | every permission a route enforces is held by some role, and no read-only role can mutate |
 | `audit-schema` | PostgreSQL plans all 203 static statements, so no query names a missing column |
 
-Demo credentials (only when `SEED_DEMO_DATA=1`):
-
-| Role | Email | Password |
-|------|-------|----------|
-| Owner | `admin@demo.becetti.security` | `Becetti-Demo-2026!` |
-| Analyst | `analyst@demo.becetti.security` | `Becetti-Analyst-2026!` |
+Demo credentials (only when `SEED_DEMO_DATA=1`, never in production): the seed
+requires `DEMO_EMAIL` and `DEMO_PASSWORD` to be set explicitly — no demo
+credentials are compiled into the product. An optional analyst account is
+created only when `DEMO_ANALYST_EMAIL` and `DEMO_ANALYST_PASSWORD` are also
+provided.
 
 ### Environment
 
@@ -72,7 +71,10 @@ Demo credentials (only when `SEED_DEMO_DATA=1`):
 | `DATABASE_URL` | `:memory:` | `postgres://…` for Postgres, otherwise a PGlite data directory |
 | `JWT_SIGNING_KEYS` | dev key | `kid:secret` pairs, comma separated; first is active. ≥32 chars each |
 | `ENCRYPTION_KEY` | dev key | AES-256-GCM key for webhook secrets and MFA seeds. Required in production |
-| `SEED_DEMO_DATA` | `false` | Insert the demo tenant |
+| `SEED_DEMO_DATA` | `false` | Insert the demo tenant (requires explicit `DEMO_EMAIL`/`DEMO_PASSWORD`; refused in production) |
+| `DEMO_EMAIL` / `DEMO_PASSWORD` | — | Credentials for the seeded demo owner; required when seeding |
+| `DEMO_ANALYST_EMAIL` / `DEMO_ANALYST_PASSWORD` | — | Optional seeded demo analyst |
+| `SANDBOX_ENGINE` | `none` | `simulated` runs the fixture detonation engine (CI/local dev only; refused in production). `none` makes the API report that no analysis engine is connected |
 | `WORKERS_ENABLED` | on unless production | Background webhook/rollup/retention/SLA/playbook workers |
 | `CORS_ORIGINS` | none | Comma-separated allow-list |
 | `TELEMETRY_RETENTION_DAYS` | `90` | Default retention when a tenant sets none (floor of 7) |

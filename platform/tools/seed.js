@@ -2,7 +2,7 @@
  * Demo seeding.
  *
  * Creates one realistic tenant with:
- *   - an owner + analyst + viewer account,
+ *   - an owner account (plus an analyst when DEMO_ANALYST_EMAIL/PASSWORD are set),
  *   - a fleet of enrolled devices (with agent keys printed to the console),
  *   - ~2 weeks of scenario-driven telemetry that flows through the REAL ingest
  *     pipeline (so detections are produced by the engine, not fabricated),
@@ -43,19 +43,30 @@ export async function seedDemo({ db, config, cryptoBox, app }) {
   const tenantId = tenant.rows[0].id;
 
   // ---------------------------------------------------------------- users ---
+  // Only the accounts the operator explicitly configures are created. No demo
+  // account exists with a password compiled into the product — a fake user
+  // with a known password must never be able to appear in a real environment.
   const adminPassword = config.demo.password;
   const owner = await db.query(
     `insert into users (email, password_hash, display_name, mfa_enabled, mfa_secret_enc)
      values ($1,$2,$3,false,null) returning id`,
     [config.demo.email, await hashPassword(adminPassword), 'SOC Administrator']
   );
-  const analyst = await db.query(
-    `insert into users (email, password_hash, display_name) values ($1,$2,$3) returning id`,
-    ['analyst@demo.becetti.security', await hashPassword('Becetti-Analyst-2026!'), 'Lina Analyst']
-  );
+  let analystId = owner.rows[0].id;
+  if (config.demo.analystEmail && config.demo.analystPassword) {
+    const analyst = await db.query(
+      `insert into users (email, password_hash, display_name) values ($1,$2,$3) returning id`,
+      [config.demo.analystEmail, await hashPassword(config.demo.analystPassword), config.demo.analystName ?? 'Demo Analyst']
+    );
+    analystId = analyst.rows[0].id;
+    await db.query(
+      `insert into memberships (tenant_id, user_id, role) values ($1,$2,'analyst')`,
+      [tenantId, analystId]
+    );
+  }
   await db.query(
-    `insert into memberships (tenant_id, user_id, role) values ($1,$2,'owner'), ($1,$3,'analyst')`,
-    [tenantId, owner.rows[0].id, analyst.rows[0].id]
+    `insert into memberships (tenant_id, user_id, role) values ($1,$2,'owner')`,
+    [tenantId, owner.rows[0].id]
   );
   await db.query(`insert into subscriptions (tenant_id, plan, status, seats, devices) values ($1,'enterprise','active',2,0)`, [tenantId]);
   await db.query(
@@ -189,7 +200,7 @@ export async function seedDemo({ db, config, cryptoBox, app }) {
       [tenantId, i + 1, `[${det.severity.toUpperCase()}] ${det.rule_name}`,
        'Detected by the BECETTI detection engine on live endpoint telemetry.', det.severity,
        i === 0 ? 'investigating' : 'open', [det.deviceId], det.techniques, det.severity === 'critical' ? 1 : 2,
-       analyst.rows[0].id]
+       analystId]
     );
     await db.query('update detections set incident_id = $2, status = $3 where id = $1', [det.id, inc.rows[0].id, 'in_progress']);
     await db.query(

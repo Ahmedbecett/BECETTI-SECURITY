@@ -30,6 +30,7 @@ export const conflict = (message, details) => new ApiError(409, 'conflict', mess
 export const payloadTooLarge = (message) => new ApiError(413, 'payload_too_large', message);
 export const tooManyRequests = (message = 'Rate limit exceeded.', details) =>
   new ApiError(429, 'rate_limited', message, details);
+export const serviceUnavailable = (message) => new ApiError(503, 'service_unavailable', message);
 export const internal = (message = 'Internal server error.') => new ApiError(500, 'internal_error', message);
 
 /** Convert a zod error into a 400 ApiError with per-field details. */

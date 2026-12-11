@@ -11,6 +11,9 @@ export const TEST_ENV = {
   ENCRYPTION_KEY: 'test-encryption-key-at-least-32-characters!!',
   CORS_ORIGINS: 'http://localhost:3000',
   SEED_DEMO_DATA: 'false',
+  // The simulated detonation engine is a test/dev fixture; production leaves
+  // SANDBOX_ENGINE unset ('none') and the API reports no engine is connected.
+  SANDBOX_ENGINE: 'simulated',
 };
 
 export async function freshDb() {
