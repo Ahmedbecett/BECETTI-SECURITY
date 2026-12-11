@@ -523,6 +523,9 @@ public sealed class ControlPlaneAgentTests
             Session = null;
             return Task.CompletedTask;
         }
+
+        public Task<OperationResult<AgentHashReputation>> HashReputationAsync(string hash, CancellationToken ct = default) =>
+            Task.FromResult(OperationResult<AgentHashReputation>.Fail("Not exercised in these tests.", "NOT_IMPLEMENTED"));
     }
 
     private sealed class FakePosture : IAgentPostureCollector
