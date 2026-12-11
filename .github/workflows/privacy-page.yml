@@ -135,9 +135,29 @@ jobs:
           echo "Staged files:"
           ls -l .pages-out
 
+      # enablement: true creates the Pages site if it does not exist. The
+      # REST endpoint needs Pages: write, which this workflow's GITHUB_TOKEN
+      # already has (permissions.pages: write above) - unlike the default
+      # token, which cannot. This is what makes the Store URL resolvable
+      # without anyone opening repository settings.
       - uses: actions/configure-pages@v5
         id: pages
+        with:
+          enablement: true
         continue-on-error: true
+
+      - name: Report Pages state
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          code=$(curl -s -o /tmp/pages.json -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$REPO/pages" || true)
+          echo "GET /pages -> HTTP $code"
+          cat /tmp/pages.json || true
 
       - uses: actions/upload-pages-artifact@v3
         with:
