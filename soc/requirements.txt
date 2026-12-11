@@ -1,0 +1,6 @@
+# BECETTI SOC engine host — Python dependencies (the control plane itself is
+# stdlib-only; these are the libraries the engines need to actually execute).
+yara-python>=4.5        # real libyara bindings for the YARA engine
+python-evtx>=0.7        # binary .evtx parser for the Windows Event Log engine
+PyYAML>=6.0             # Sigma rule parsing
+pytest>=8.0             # test suite (soc/tests)

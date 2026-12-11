@@ -1,0 +1,386 @@
+/**
+ * SOC command-centre aggregates — the data layer for the enterprise SOC
+ * dashboards (main KPI row, hosts, activity, identity, cloud, vulnerabilities,
+ * severity analytics, servers, detection catalogue and the network centre).
+ *
+ * Ground rules (the product's integrity contract):
+ *  - Every number is a real SQL aggregate over recorded rows. An empty tenant
+ *    shows zeros, never invented activity.
+ *  - Modules whose backing integration is not connected (cloud posture, CVE
+ *    scanning beyond the patch catalogue, security-awareness campaigns) report
+ *    their connection status honestly instead of fabricating findings.
+ *  - Labels taken from the reference dashboards ("CrowdScore", "EPxRT", "EIC")
+ *    are preserved verbatim; their computation is documented in `definitions`.
+ */
+import { handler } from '../lib/errors.js';
+import { requirePermission } from '../lib/auth.js';
+
+const DAY = 24 * 3600 * 1000;
+
+export default async function socRoutes(app) {
+  const { db, config } = app.deps;
+
+  /** Window bounds helper: returns [from, previousFrom] as Dates. */
+  const windowFrom = (days) => {
+    const d = Math.min(Math.max(Number(days) || 30, 1), 365);
+    return [new Date(Date.now() - d * DAY), new Date(Date.now() - 2 * d * DAY), d];
+  };
+
+  /**
+   * Engine-host connection status (the real analysis engines: Defender, YARA,
+   * ClamAV, Event Log, Sysmon, Sigma, OSQuery, Zeek). Honest states:
+   * connected / disconnected / not-configured.
+   */
+  app.get('/status', handler(async (request) => {
+    requirePermission(request.principal, 'tenant:read');
+    const base = (config.socEngineUrl ?? '').replace(/\/$/, '');
+    if (!base) {
+      return {
+        engineHost: { state: 'not-configured', detail: 'SOC_ENGINE_URL is not set for this deployment.' },
+        rules: { builtin: (await import('../detection/builtin-rules.js')).BUILTIN_RULES.length, custom: 0 },
+      };
+    }
+    try {
+      const res = await fetch(`${base}/api/engines`, { signal: AbortSignal.timeout(4000) });
+      const engines = res.ok ? await res.json() : null;
+      return {
+        engineHost: { state: res.ok ? 'connected' : 'error', url: base, engines: engines?.engines ?? engines ?? [] },
+        rules: { builtin: (await import('../detection/builtin-rules.js')).BUILTIN_RULES.length, custom: 0 },
+      };
+    } catch (err) {
+      return {
+        engineHost: { state: 'disconnected', url: base, detail: String(err?.message ?? err) },
+        rules: { builtin: (await import('../detection/builtin-rules.js')).BUILTIN_RULES.length, custom: 0 },
+      };
+    }
+  }));
+
+  /**
+   * The six KPI cards of the main SOC dashboard (PART 1). Each carries its
+   * current value, today's count, the previous-window comparison and the
+   * windowed history series used for the sparkline.
+   */
+  app.get('/kpis', handler(async (request) => {
+    const p = request.principal;
+    requirePermission(p, 'tenant:read');
+    const [from, prevFrom, days] = windowFrom(request.query.days);
+
+    const q = (sql, params) => db.query(sql, params);
+
+    const [
+      detNow, detPrev, detToday, detDaily,
+      prevActions, prevActionsPrev, prevDaily,
+      huntsNow, huntsPrev, leadsNow, leadsPrev,
+      incNow, incPrev, incOpen, incClosed,
+      remNow, remPrev, remDaily,
+      posture, sevWeights,
+    ] = await Promise.all([
+      q(`select count(*)::int as n from detections where tenant_id=$1 and detected_at >= $2`, [p.tenantId, from]),
+      q(`select count(*)::int as n from detections where tenant_id=$1 and detected_at >= $2 and detected_at < $3`, [p.tenantId, prevFrom, from]),
+      q(`select count(*)::int as n from detections where tenant_id=$1 and detected_at >= now() - interval '1 day'`, [p.tenantId]),
+      q(`select date_trunc('day', detected_at) as b, count(*)::int as n from detections where tenant_id=$1 and detected_at >= $2 group by 1 order by 1`, [p.tenantId, from]),
+      q(`select count(*)::int as n from response_actions where tenant_id=$1 and created_at >= $2 and action_type in ('isolate','kill_process','quarantine_file','block_ip')`, [p.tenantId, from]),
+      q(`select count(*)::int as n from response_actions where tenant_id=$1 and created_at >= $2 and created_at < $3 and action_type in ('isolate','kill_process','quarantine_file','block_ip')`, [p.tenantId, prevFrom, from]),
+      q(`select date_trunc('day', created_at) as b, count(*)::int as n from response_actions where tenant_id=$1 and created_at >= $2 and action_type in ('isolate','kill_process','quarantine_file','block_ip') group by 1 order by 1`, [p.tenantId, from]),
+      q(`select count(*)::int as n from saved_hunts where tenant_id=$1 and created_at >= $2`, [p.tenantId, from]),
+      q(`select count(*)::int as n from saved_hunts where tenant_id=$1 and created_at >= $2 and created_at < $3`, [p.tenantId, prevFrom, from]),
+      q(`select count(*)::int as n from xdr_correlations where tenant_id=$1 and created_at >= $2`, [p.tenantId, from]).catch(() => ({ rows: [{ n: 0 }] })),
+      q(`select count(*)::int as n from xdr_correlations where tenant_id=$1 and created_at >= $2 and created_at < $3`, [p.tenantId, prevFrom, from]).catch(() => ({ rows: [{ n: 0 }] })),
+      q(`select count(*)::int as n from incidents where tenant_id=$1 and created_at >= $2`, [p.tenantId, from]),
+      q(`select count(*)::int as n from incidents where tenant_id=$1 and created_at >= $2 and created_at < $3`, [p.tenantId, prevFrom, from]),
+      q(`select count(*)::int as n from incidents where tenant_id=$1 and status in ('open','triaged','investigating')`, [p.tenantId]),
+      q(`select count(*)::int as n from incidents where tenant_id=$1 and status in ('contained','eradicated','recovered','closed')`, [p.tenantId]),
+      q(`select count(*)::int as n from response_actions where tenant_id=$1 and created_at >= $2 and status = 'completed'`, [p.tenantId, from]),
+      q(`select count(*)::int as n from response_actions where tenant_id=$1 and created_at >= $2 and created_at < $3 and status = 'completed'`, [p.tenantId, prevFrom, from]),
+      q(`select date_trunc('day', created_at) as b, count(*)::int as n from response_actions where tenant_id=$1 and created_at >= $2 and status='completed' group by 1 order by 1`, [p.tenantId, from]),
+      q(`select coalesce(avg(posture_score), 0)::numeric(5,1) as posture, coalesce(avg(risk_score), 0)::numeric(5,1) as risk from devices where tenant_id=$1 and status <> 'decommissioned'`, [p.tenantId]),
+      q(`select severity, count(*)::int as n from detections where tenant_id=$1 and detected_at >= $2 group by 1`, [p.tenantId, from]),
+    ]);
+
+    // CrowdScore (label preserved from the reference dashboard): a 0–100
+    // health index where 100 = no open risk. Computed from real severity
+    // pressure and fleet posture; the formula is published in `definitions`.
+    const weights = { critical: 12, high: 7, medium: 3, low: 1, info: 0 };
+    let pressure = 0;
+    for (const r of sevWeights.rows) pressure += (weights[r.severity] ?? 0) * r.n;
+    const postureAvg = Number(posture.rows[0].posture ?? 0);
+    const crowdScore = Math.max(0, Math.min(100, Math.round(100 - Math.min(60, pressure) - (100 - postureAvg) * 0.4)));
+
+    const series = (rowsOrResult) => (rowsOrResult?.rows ?? rowsOrResult ?? [])
+      .map((r) => ({ bucket: r.b ?? r.bucket, count: r.n ?? r.count }));
+    const card = (id, total, today, prev, history, extra = {}) => ({
+      id, total, today, previousWindow: prev,
+      trendPct: prev > 0 ? Math.round(((total - prev) / prev) * 100) : (total > 0 ? 100 : 0),
+      history: series(history.rows), ...extra,
+    });
+
+    return {
+      window: { days, from, previousFrom: prevFrom },
+      cards: {
+        newDetections: card('newDetections', detNow.rows[0].n, detToday.rows[0].n, detPrev.rows[0].n, detDaily),
+        preventedAttacks: card('preventedAttacks', prevActions.rows[0].n, prevActions.rows[0].n, prevActionsPrev.rows[0].n, prevDaily),
+        leadsGenerated: card('leadsGenerated', huntsNow.rows[0].n + leadsNow.rows[0].n, huntsNow.rows[0].n + leadsNow.rows[0].n, huntsPrev.rows[0].n + leadsPrev.rows[0].n, huntsNow.rows, {
+          breakdown: { savedHunts: huntsNow.rows[0].n, correlations: leadsNow.rows[0].n },
+        }),
+        leadsInvestigated: card('leadsInvestigated', incNow.rows[0].n, incNow.rows[0].n, incPrev.rows[0].n, [], {
+          breakdown: { pending: incOpen.rows[0].n, completed: incClosed.rows[0].n },
+        }),
+        remediated: card('remediated', remNow.rows[0].n, remNow.rows[0].n, remPrev.rows[0].n, remDaily),
+        crowdScore: card('crowdScore', crowdScore, crowdScore, crowdScore, [], {
+          scale: '0-100',
+          riskLevel: crowdScore >= 80 ? 'low' : crowdScore >= 55 ? 'medium' : 'high',
+        }),
+      },
+      definitions: {
+        crowdScore: 'Label preserved from the reference dashboard. 100 minus severity pressure (critical 12, high 7, medium 3, low 1 per open-window detection) minus 40% of the fleet posture gap, clamped to 0–100. Real inputs only.',
+        preventedAttacks: "response_actions of type isolate, kill_process, quarantine_file or block_ip recorded in the window — actions the platform actually took.",
+        leadsGenerated: 'saved_hunts (analyst hypotheses) + xdr_correlations (cross-source investigation leads) created in the window.',
+        leadsInvestigated: 'incidents opened in the window, split into pending (open/triaged/investigating) and completed.',
+        remediated: "response_actions with status=completed in the window.",
+      },
+    };
+  }));
+
+  /** One round-trip bundle of the image-1 analytic panels (PARTS 2–10). */
+  app.get('/panels', handler(async (request) => {
+    const p = request.principal;
+    requirePermission(p, 'tenant:read');
+    const [from, , days] = windowFrom(request.query.days);
+    const q = (sql, params) => db.query(sql, params);
+
+    const [
+      hostPlatforms, hostStatus, hostRisk,
+      activity, detToday,
+      sevDist, sevDaily,
+      byName, byNameTotal,
+      serverSev, serverTotal,
+      identity, identityTopIps,
+      vulns, vulnDeploy,
+      cloudRows,
+      traffic,
+    ] = await Promise.all([
+      // ── PART 2: hosts ──
+      q(`select coalesce(nullif(split_part(os_version, ' ', 1), ''), platform) as os, platform, count(*)::int as n
+         from devices where tenant_id=$1 and status <> 'decommissioned' group by 1,2 order by n desc`, [p.tenantId]),
+      q(`select status, count(*)::int as n from devices where tenant_id=$1 and status <> 'decommissioned' group by 1`, [p.tenantId]),
+      q(`select case when risk_score >= 70 then 'high' when risk_score >= 40 then 'medium' else 'low' end as class, count(*)::int as n
+         from devices where tenant_id=$1 and status <> 'decommissioned' group by 1`, [p.tenantId]),
+      // ── PART 3: activity by OS ──
+      q(`select date_trunc('day', x.detected_at) as b, coalesce(d.platform, 'unknown') as os, count(*)::int as n
+         from detections x left join devices d on d.id = x.device_id
+         where x.tenant_id=$1 and x.detected_at >= $2 group by 1,2 order by 1`, [p.tenantId, from]),
+      q(`select count(*)::int as n from detections where tenant_id=$1 and detected_at >= now() - interval '1 day'`, [p.tenantId]),
+      // ── PART 8: severity distribution ──
+      q(`select severity, count(*)::int as n from detections where tenant_id=$1 and detected_at >= $2 group by 1`, [p.tenantId, from]),
+      q(`select date_trunc('day', detected_at) as b, severity, count(*)::int as n
+         from detections where tenant_id=$1 and detected_at >= $2 group by 1,2 order by 1`, [p.tenantId, from]),
+      // ── PART 10: detections by name ──
+      q(`select rule_name, severity, category, count(*)::int as n, min(detected_at) as first_seen, max(detected_at) as last_seen
+         from detections where tenant_id=$1 and detected_at >= $2
+         group by 1,2,3 order by n desc limit 50`, [p.tenantId, from]),
+      q(`select count(*)::int as n from detections where tenant_id=$1 and detected_at >= $2`, [p.tenantId, from]),
+      // ── PART 9: server detections ──
+      q(`select x.severity, count(*)::int as n
+         from detections x join devices d on d.id = x.device_id
+         where x.tenant_id=$1 and x.detected_at >= $2
+           and (d.os_version ilike '%server%' or d.group_name ilike '%server%')
+         group by 1`, [p.tenantId, from]),
+      q(`select count(*)::int as n from detections x join devices d on d.id = x.device_id
+         where x.tenant_id=$1 and x.detected_at >= $2
+           and (d.os_version ilike '%server%' or d.group_name ilike '%server%')`, [p.tenantId, from]),
+      // ── PART 5: identity (real auth trail from the audit log) ──
+      q(`select action, count(*)::int as n, max(created_at) as last_seen
+         from audit_log where tenant_id=$1 and created_at >= $2
+           and (action ilike '%login%' or action ilike '%auth%' or action ilike '%password%'
+                or action ilike '%mfa%' or action ilike '%session%' or action ilike '%email%'
+                or action ilike '%role%' or action ilike '%member%' or action ilike '%invite%'
+                or action ilike '%api_key%' or action ilike '%token%')
+         group by 1 order by n desc limit 30`, [p.tenantId, from]),
+      q(`select ip_address, count(*)::int as n, count(distinct actor_id)::int as actors
+         from audit_log where tenant_id=$1 and created_at >= $2 and ip_address is not null
+         group by 1 order by n desc limit 15`, [p.tenantId, from]),
+      // ── PART 7: vulnerabilities (real CVE patch catalogue) ──
+      q(`select severity, count(*)::int as n, count(cves)::int as with_cve
+         from patch_catalog group by 1`, []),
+      q(`select state, count(*)::int as n from patch_deployments where tenant_id=$1 group by 1`, [p.tenantId]),
+      // ── PART 6: cloud (honest status — inventory from asset_context is real) ──
+      q(`select a.criticality, a.data_classification, count(*)::int as n
+         from asset_context a where a.tenant_id=$1 group by 1,2 order by n desc limit 20`, [p.tenantId]),
+      // ── PART 11.1: traffic (real telemetry volume by type) ──
+      q(`select date_trunc('day', occurred_at) as b, event_type, count(*)::int as n
+         from telemetry_events where tenant_id=$1 and occurred_at >= $2
+         group by 1,2 order by 1 limit 500`, [p.tenantId, from]),
+    ]);
+
+    const sevMap = (rows) => Object.fromEntries(rows.map((r) => [r.severity, r.n]));
+    return {
+      window: { days, from },
+      hosts: {
+        total: hostPlatforms.rows.reduce((a, r) => a + r.n, 0),
+        byPlatform: hostPlatforms.rows,
+        byStatus: Object.fromEntries(hostStatus.rows.map((r) => [r.status, r.n])),
+        byRisk: Object.fromEntries(hostRisk.rows.map((r) => [r.class, r.n])),
+      },
+      activity: {
+        today: detToday.rows[0].n,
+        byOsByDay: activity.rows.map((r) => ({ bucket: r.b, os: r.os, count: r.n })),
+      },
+      severity: {
+        distribution: sevMap(sevDist.rows),
+        byDay: sevDaily.rows.map((r) => ({ bucket: r.b, severity: r.severity, count: r.n })),
+      },
+      byName: {
+        total: byNameTotal.rows[0].n,
+        rows: byName.rows.map((r) => ({
+          name: r.rule_name, severity: r.severity, category: r.category,
+          events: r.n, firstSeen: r.first_seen, lastSeen: r.last_seen,
+        })),
+      },
+      servers: {
+        total: serverTotal.rows[0].n,
+        distribution: sevMap(serverSev.rows),
+      },
+      identity: {
+        events: identity.rows.map((r) => ({ action: r.action, count: r.n, lastSeen: r.last_seen })),
+        total: identity.rows.reduce((a, r) => a + r.n, 0),
+        topIps: identityTopIps.rows,
+        note: 'Identity analytics are computed from the platform audit trail (sign-ins, MFA, session and account changes). Connecting an IdP (SAML/SSO) enriches this feed.',
+      },
+      vulnerabilities: {
+        catalogue: vulns.rows,
+        total: vulns.rows.reduce((a, r) => a + r.n, 0),
+        deployments: Object.fromEntries(vulnDeploy.rows.map((r) => [r.state, r.n])),
+        source: 'patch_catalog (real CVE identifiers from vendor advisories)',
+      },
+      cloud: {
+        assets: cloudRows.rows,
+        connection: {
+          state: 'inventory-only',
+          detail: 'Cloud misconfiguration scanning requires a cloud connector (AWS/Azure/GCP read-only role). Asset context and classification below are real; misconfiguration findings appear once a connector is configured.',
+        },
+      },
+      traffic: {
+        byTypeByDay: traffic.rows.map((r) => ({ bucket: r.b, type: r.event_type, count: r.n })),
+        awareness: {
+          state: 'not-connected',
+          detail: '“Link Clicked” / “Employee Compromised” series require a security-awareness campaign integration; no such integration is configured, so no numbers are shown.',
+        },
+      },
+    };
+  }));
+
+  /**
+   * Detail rows for one panel's independent dashboard: windowed rows with the
+   * exact columns the panel's table needs, for search/filter/export clients.
+   */
+  app.get('/panels/:panel', handler(async (request) => {
+    const p = request.principal;
+    requirePermission(p, 'tenant:read');
+    const { panel } = request.params;
+    const [from, , days] = windowFrom(request.query.days);
+    const q = (sql, params) => db.query(sql, params);
+    const limit = Math.min(Math.max(Number(request.query.limit) || 200, 1), 1000);
+
+    switch (panel) {
+      case 'hosts': {
+        const rows = await q(
+          `select d.hostname, d.platform, d.os_version, d.architecture, d.status, d.group_name,
+                  d.risk_score, d.posture_score, d.last_seen_at,
+                  (select count(*)::int from detections x where x.device_id = d.id and x.detected_at >= $2) as detections
+           from devices d where d.tenant_id=$1 and d.status <> 'decommissioned'
+           order by d.risk_score desc nulls last limit $3`, [p.tenantId, from, limit]);
+        return { panel, window: { days, from }, rows: rows.rows };
+      }
+      case 'detections': {
+        const rows = await q(
+          `select x.id, x.rule_name, x.severity, x.category, x.detected_at, x.event_type, x.techniques,
+                  d.hostname, d.platform
+           from detections x left join devices d on d.id = x.device_id
+           where x.tenant_id=$1 and x.detected_at >= $2
+           order by x.detected_at desc limit $3`, [p.tenantId, from, limit]);
+        return { panel, window: { days, from }, rows: rows.rows };
+      }
+      case 'identity': {
+        const rows = await q(
+          `select action, actor_type, actor_id, ip_address, user_agent, resource_type, resource_id, created_at
+           from audit_log where tenant_id=$1 and created_at >= $2
+             and (action ilike '%login%' or action ilike '%auth%' or action ilike '%password%'
+                  or action ilike '%mfa%' or action ilike '%session%' or action ilike '%email%'
+                  or action ilike '%role%' or action ilike '%member%' or action ilike '%invite%'
+                  or action ilike '%api_key%' or action ilike '%token%')
+           order by created_at desc limit $3`, [p.tenantId, from, limit]);
+        return { panel, window: { days, from }, rows: rows.rows };
+      }
+      case 'vulns': {
+        const rows = await q(
+          `select pc.identifier, pc.title, pc.severity, pc.platform, pc.cves, pc.released_at,
+                  count(pd.id)::int as deployments,
+                  count(pd.id) filter (where pd.state = 'installed')::int as installed
+           from patch_catalog pc left join patch_deployments pd on pd.rollout_id in (
+             select id from patch_rollouts where tenant_id = $1)
+           group by 1,2,3,4,5,6 order by pc.released_at desc nulls last limit $2`, [p.tenantId, limit]);
+        return { panel, window: { days, from }, rows: rows.rows };
+      }
+      case 'servers': {
+        const rows = await q(
+          `select d.hostname, d.os_version, d.group_name, d.status, d.risk_score, d.posture_score,
+                  (select count(*)::int from detections x where x.device_id = d.id and x.detected_at >= $2) as detections
+           from devices d where d.tenant_id=$1
+             and (d.os_version ilike '%server%' or d.group_name ilike '%server%')
+           order by d.risk_score desc nulls last limit $3`, [p.tenantId, from, limit]);
+        return { panel, window: { days, from }, rows: rows.rows };
+      }
+      case 'byName': {
+        const rows = await q(
+          `select rule_name, severity, category, count(*)::int as events,
+                  min(detected_at) as first_seen, max(detected_at) as last_seen,
+                  array_agg(distinct event_type) as event_types
+           from detections where tenant_id=$1 and detected_at >= $2
+           group by 1,2,3 order by events desc limit $3`, [p.tenantId, from, limit]);
+        return { panel, window: { days, from }, rows: rows.rows };
+      }
+      case 'devices': {
+        const rows = await q(
+          `select d.id, d.hostname, d.platform, d.status, d.risk_score, d.last_seen_at,
+                  (select x.severity from detections x where x.device_id = d.id and x.detected_at >= $2 order by x.detected_at desc limit 1) as last_severity,
+                  (select x.detected_at from detections x where x.device_id = d.id and x.detected_at >= $2 order by x.detected_at desc limit 1) as last_detection
+           from devices d where d.tenant_id=$1 and d.status <> 'decommissioned'
+           order by d.last_seen_at desc nulls last limit $3`, [p.tenantId, from, limit]);
+        return { panel, window: { days, from }, rows: rows.rows };
+      }
+      case 'remediation': {
+        const rows = await q(
+          `select action_type, status, device_id, dispatched_at, completed_at, error_message
+           from response_actions where tenant_id=$1 and created_at >= $2
+           order by created_at desc limit $3`, [p.tenantId, from, limit]);
+        return { panel, window: { days, from }, rows: rows.rows };
+      }
+      default:
+        return { panel, window: { days, from }, rows: [] };
+    }
+  }));
+
+  /** Visible-network intelligence (PARTS 11.4–11.5): real endpoints + IOC cross-check. */
+  app.get('/network/origins', handler(async (request) => {
+    const p = request.principal;
+    requirePermission(p, 'tenant:read');
+    const [from, , days] = windowFrom(request.query.days ?? 30);
+    const rows = await db.query(
+      `select coalesce(data->'network'->'destination'->>'ip', data->>'remoteIp', data->'destination'->>'ip') as ip,
+              count(*)::int as events, max(occurred_at) as last_seen
+       from telemetry_events
+       where tenant_id=$1 and occurred_at >= $2 and event_type ilike 'network%'
+       group by 1 order by events desc limit 100`, [p.tenantId, from]);
+    const iocs = await db.query(
+      `select value_norm from intel_indicators where (tenant_id=$1 or tenant_id is null) and kind='ip' limit 1000`,
+      [p.tenantId]).catch(() => ({ rows: [] }));
+    const c2 = new Set(iocs.rows.map((r) => String(r.value_norm)));
+    return {
+      window: { days, from },
+      origins: rows.rows.filter((r) => r.ip).map((r) => ({
+        ip: r.ip, events: r.events, lastSeen: r.last_seen, c2Match: c2.has(String(r.ip)),
+      })),
+      note: 'Country attribution is provided by /dashboard/geo when a GEO_RESOLVER_URL is configured (estimated geolocation, not verified attacker location).',
+    };
+  }));
+}

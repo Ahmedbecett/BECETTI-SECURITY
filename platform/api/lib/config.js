@@ -55,6 +55,9 @@ export function loadConfig(env = process.env) {
     // Optional operator-supplied resolver base (e.g. the BECETTI AI backend)
     // used at runtime to geolocate observed remote IPs. Empty = no lookups.
     geoResolverUrl: env.GEO_RESOLVER_URL ?? '',
+    // Real analysis-engine host (soc/serve.py). Empty = engines show their
+    // honest 'not-configured' status instead of pretending to run.
+    socEngineUrl: env.SOC_ENGINE_URL ?? '',
 
     jwt: {
       keys: env.JWT_SIGNING_KEYS ?? '',

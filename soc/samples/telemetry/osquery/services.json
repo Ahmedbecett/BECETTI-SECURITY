@@ -1,0 +1,29 @@
+[
+ {
+  "name": "WinDefend",
+  "display_name": "Microsoft Defender Antivirus Service",
+  "status": "RUNNING",
+  "start_type": "AUTO_START",
+  "path": "\"C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.2008.9-0\\MsMpEng.exe\"",
+  "pid": "2100",
+  "user_name": "LocalSystem"
+ },
+ {
+  "name": "EventLog",
+  "display_name": "Windows Event Log",
+  "status": "RUNNING",
+  "start_type": "AUTO_START",
+  "path": "C:\\Windows\\System32\\svchost.exe -k LocalServiceNetworkRestricted",
+  "pid": "1120",
+  "user_name": "NT AUTHORITY\\LocalService"
+ },
+ {
+  "name": "MaliciousSvc",
+  "display_name": "System Update Helper",
+  "status": "STOPPED",
+  "start_type": "DEMAND_START",
+  "path": "C:\\Windows\\Temp\\svc32.exe -k",
+  "pid": "0",
+  "user_name": "LocalSystem"
+ }
+]

@@ -1,0 +1,746 @@
+{
+ "feed": "microsoft-advisory-exposure",
+ "description": "Real Microsoft advisories used for asset exposure matching. Product/version/summary text is taken verbatim from the MIT-licensed trickest/cve mirror of NVD; links point at NVD.",
+ "source_repo": "https://github.com/trickest/cve",
+ "license": "MIT (mirror) \u00b7 advisory text is public-domain NVD content",
+ "generated": "2026-12-10",
+ "count": 92,
+ "advisories": [
+  {
+   "cve": "CVE-2024-6769",
+   "product": "Windows 10",
+   "affected_version": "10.0.0 ",
+   "summary": "CWE-426 Untrusted Search Path",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-6769",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-6769.md"
+  },
+  {
+   "cve": "CVE-2024-6768",
+   "product": "Windows 10",
+   "affected_version": "10.0.0 ",
+   "summary": "CWE-1284 Improper Validation of Specified Quantity in Input",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-6768",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-6768.md"
+  },
+  {
+   "cve": "CVE-2024-49138",
+   "product": "Windows 10 Version 1507",
+   "affected_version": "10.0.10240.0 ",
+   "summary": "CWE-122: Heap-based Buffer Overflow",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49138",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49138.md"
+  },
+  {
+   "cve": "CVE-2024-49124",
+   "product": "Windows 10 Version 1507",
+   "affected_version": "10.0.10240.0 ",
+   "summary": "CWE-362: Concurrent Execution using Shared Resource with Improper Synchronization ('Race Condition')",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49124",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49124.md"
+  },
+  {
+   "cve": "CVE-2024-49122",
+   "product": "Windows 10 Version 1507",
+   "affected_version": "10.0.10240.0 ",
+   "summary": "CWE-416: Use After Free",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49122",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49122.md"
+  },
+  {
+   "cve": "CVE-2024-49121",
+   "product": "Windows 10 Version 1507",
+   "affected_version": "10.0.10240.0 ",
+   "summary": "CWE-476: NULL Pointer Dereference",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49121",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49121.md"
+  },
+  {
+   "cve": "CVE-2024-49118",
+   "product": "Windows 10 Version 1507",
+   "affected_version": "10.0.10240.0 ",
+   "summary": "CWE-416: Use After Free",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49118",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49118.md"
+  },
+  {
+   "cve": "CVE-2024-49117",
+   "product": "Windows 11 Version 23H2",
+   "affected_version": "10.0.20348.0 ",
+   "summary": "CWE-393: Return of Wrong Status Code",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49117",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49117.md"
+  },
+  {
+   "cve": "CVE-2024-49113",
+   "product": "Windows 10 Version 1507",
+   "affected_version": "10.0.10240.0 ",
+   "summary": "CWE-125: Out-of-bounds Read",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49113",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49113.md"
+  },
+  {
+   "cve": "CVE-2024-49112",
+   "product": "Windows 10 Version 1507",
+   "affected_version": "10.0.10240.0 ",
+   "summary": "CWE-190: Integer Overflow or Wraparound",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49112",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49112.md"
+  },
+  {
+   "cve": "CVE-2024-49109",
+   "product": "Windows 10 Version 1809",
+   "affected_version": "10.0.17763.0 ",
+   "summary": "CWE-125: Out-of-bounds Read",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49109",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49109.md"
+  },
+  {
+   "cve": "CVE-2024-49108",
+   "product": "Windows Server 2016 (Server Core installation)",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-416: Use After Free",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49108",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49108.md"
+  },
+  {
+   "cve": "CVE-2024-49107",
+   "product": "Windows 10 Version 1507",
+   "affected_version": "10.0.10240.0 ",
+   "summary": "CWE-284: Improper Access Control",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49107",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49107.md"
+  },
+  {
+   "cve": "CVE-2024-49106",
+   "product": "Windows Server 2016 (Server Core installation)",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-416: Use After Free",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49106",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49106.md"
+  },
+  {
+   "cve": "CVE-2024-49104",
+   "product": "Windows 10 Version 1507",
+   "affected_version": "10.0.10240.0 ",
+   "summary": "CWE-122: Heap-based Buffer Overflow",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49104",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49104.md"
+  },
+  {
+   "cve": "CVE-2024-49093",
+   "product": "Windows 11 Version 24H2",
+   "affected_version": "10.0.26100.0 ",
+   "summary": "CWE-681: Incorrect Conversion between Numeric Types",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49093",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49093.md"
+  },
+  {
+   "cve": "CVE-2024-49091",
+   "product": "Windows Server 2012 (Server Core installation)",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-591: Sensitive Data Storage in Improperly Locked Memory",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49091",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49091.md"
+  },
+  {
+   "cve": "CVE-2024-49086",
+   "product": "Windows Server 2008 Service Pack 2",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-122: Heap-based Buffer Overflow",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49086",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49086.md"
+  },
+  {
+   "cve": "CVE-2024-49085",
+   "product": "Windows Server 2008 Service Pack 2",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-122: Heap-based Buffer Overflow",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49085",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49085.md"
+  },
+  {
+   "cve": "CVE-2024-49040",
+   "product": "Microsoft Exchange Server 2016 Cumulative Update 23",
+   "affected_version": "15.01.0 ",
+   "summary": "CWE-451: User Interface (UI) Misrepresentation of Critical Information",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49040",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49040.md"
+  },
+  {
+   "cve": "CVE-2024-49023",
+   "product": "Microsoft Edge (Chromium-based)",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-416: Use After Free",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49023",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49023.md"
+  },
+  {
+   "cve": "CVE-2024-49019",
+   "product": "Windows Server 2008 Service Pack 2",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-1390: Weak Authentication",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49019",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-49019.md"
+  },
+  {
+   "cve": "CVE-2024-43642",
+   "product": "Windows 11 Version 23H2",
+   "affected_version": "10.0.20348.0 ",
+   "summary": "CWE-416: Use After Free",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-43642",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-43642.md"
+  },
+  {
+   "cve": "CVE-2024-43633",
+   "product": "Windows 11 Version 23H2",
+   "affected_version": "10.0.22621.0 ",
+   "summary": "CWE-591: Sensitive Data Storage in Improperly Locked Memory",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-43633",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-43633.md"
+  },
+  {
+   "cve": "CVE-2024-43611",
+   "product": "Windows Server 2008 Service Pack 2",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-122: Heap-based Buffer Overflow",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-43611",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-43611.md"
+  },
+  {
+   "cve": "CVE-2024-43609",
+   "product": "Microsoft 365 Apps for Enterprise",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-43609",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-43609.md"
+  },
+  {
+   "cve": "CVE-2024-43587",
+   "product": "Microsoft Edge (Chromium-based)",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-122: Heap-based Buffer Overflow",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-43587",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-43587.md"
+  },
+  {
+   "cve": "CVE-2024-43495",
+   "product": "Windows 11 Version 23H2",
+   "affected_version": "10.0.22621.0 ",
+   "summary": "CWE-190: Integer Overflow or Wraparound",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-43495",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-43495.md"
+  },
+  {
+   "cve": "CVE-2024-43475",
+   "product": "Windows Server 2008 Service Pack 2",
+   "affected_version": "6.0.6003.0 ",
+   "summary": "CWE-126: Buffer Over-read",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-43475",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-43475.md"
+  },
+  {
+   "cve": "CVE-2024-43472",
+   "product": "Microsoft Edge (Chromium-based)",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-416: Use After Free",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-43472",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-43472.md"
+  },
+  {
+   "cve": "CVE-2024-43467",
+   "product": "Windows Server 2008 Service Pack 2",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-362: Concurrent Execution using Shared Resource with Improper Synchronization ('Race Condition')",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-43467",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-43467.md"
+  },
+  {
+   "cve": "CVE-2024-43464",
+   "product": "Microsoft SharePoint Enterprise Server 2016",
+   "affected_version": "16.0.0 ",
+   "summary": "CWE-502: Deserialization of Untrusted Data",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-43464",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-43464.md"
+  },
+  {
+   "cve": "CVE-2024-43463",
+   "product": "Microsoft 365 Apps for Enterprise",
+   "affected_version": "16.0.1 ",
+   "summary": "CWE-416: Use After Free",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-43463",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-43463.md"
+  },
+  {
+   "cve": "CVE-2024-43457",
+   "product": "Windows 11 Version 24H2",
+   "affected_version": "10.0.26100.0 ",
+   "summary": "CWE-428: Unquoted Search Path or Element",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-43457",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-43457.md"
+  },
+  {
+   "cve": "CVE-2024-43447",
+   "product": "Windows Server 2022",
+   "affected_version": "10.0.20348.0 ",
+   "summary": "CWE-415: Double Free",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-43447",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-43447.md"
+  },
+  {
+   "cve": "CVE-2024-38250",
+   "product": "Microsoft Office LTSC for Mac 2021",
+   "affected_version": "10.0.0 ",
+   "summary": "CWE-126: Buffer Over-read",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38250",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38250.md"
+  },
+  {
+   "cve": "CVE-2024-38227",
+   "product": "Microsoft SharePoint Enterprise Server 2016",
+   "affected_version": "16.0.0 ",
+   "summary": "CWE-77: Improper Neutralization of Special Elements used in a Command ('Command Injection')",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38227",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38227.md"
+  },
+  {
+   "cve": "CVE-2024-38226",
+   "product": "Microsoft Office 2019",
+   "affected_version": "16.0.0 ",
+   "summary": "CWE-693: Protection Mechanism Failure",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38226",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38226.md"
+  },
+  {
+   "cve": "CVE-2024-38222",
+   "product": "Microsoft Edge (Chromium-based)",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-276: Incorrect Default Permissions",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38222",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38222.md"
+  },
+  {
+   "cve": "CVE-2024-38200",
+   "product": "Microsoft 365 Apps for Enterprise",
+   "affected_version": "16.0.0 ",
+   "summary": "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38200",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38200.md"
+  },
+  {
+   "cve": "CVE-2024-38189",
+   "product": "Microsoft 365 Apps for Enterprise",
+   "affected_version": "16.0.0.0 ",
+   "summary": "CWE-20: Improper Input Validation",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38189",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38189.md"
+  },
+  {
+   "cve": "CVE-2024-38156",
+   "product": "Microsoft Edge (Chromium-based)",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38156",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38156.md"
+  },
+  {
+   "cve": "CVE-2024-38148",
+   "product": "Windows 11 Version 23H2",
+   "affected_version": "10.0.0 ",
+   "summary": "CWE-125: Out-of-bounds Read",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38148",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38148.md"
+  },
+  {
+   "cve": "CVE-2024-38128",
+   "product": "Windows Server 2008 Service Pack 2",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-190: Integer Overflow or Wraparound",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38128",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38128.md"
+  },
+  {
+   "cve": "CVE-2024-38124",
+   "product": "Windows Server 2008 Service Pack 2",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-287: Improper Authentication",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38124",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38124.md"
+  },
+  {
+   "cve": "CVE-2024-38123",
+   "product": "Windows 11 Version 24H2",
+   "affected_version": "10.0.26100.0 ",
+   "summary": "CWE-125: Out-of-bounds Read",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38123",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38123.md"
+  },
+  {
+   "cve": "CVE-2024-38121",
+   "product": "Windows Server 2008 Service Pack 2",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-122: Heap-based Buffer Overflow",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38121",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38121.md"
+  },
+  {
+   "cve": "CVE-2024-38120",
+   "product": "Windows Server 2008 Service Pack 2",
+   "affected_version": "10.0.0 ",
+   "summary": "CWE-122: Heap-based Buffer Overflow",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38120",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38120.md"
+  },
+  {
+   "cve": "CVE-2024-38100",
+   "product": "Windows Server 2016 (Server Core installation)",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-284: Improper Access Control",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38100",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38100.md"
+  },
+  {
+   "cve": "CVE-2024-38099",
+   "product": "Windows Server 2008 Service Pack 2",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-287: Improper Authentication",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38099",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38099.md"
+  },
+  {
+   "cve": "CVE-2024-38094",
+   "product": "Microsoft SharePoint Enterprise Server 2016",
+   "affected_version": "16.0.0 ",
+   "summary": "CWE-502: Deserialization of Untrusted Data",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38094",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38094.md"
+  },
+  {
+   "cve": "CVE-2024-38093",
+   "product": "Microsoft Edge (Chromium-based)",
+   "affected_version": "1.0.0.0 ",
+   "summary": "CWE-451: User Interface (UI) Misrepresentation of Critical Information",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38093",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38093.md"
+  },
+  {
+   "cve": "CVE-2024-38084",
+   "product": "Microsoft OfficePLUS",
+   "affected_version": "1.0 ",
+   "summary": "CWE-59: Improper Link Resolution Before File Access ('Link Following')",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38084",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38084.md"
+  },
+  {
+   "cve": "CVE-2024-38083",
+   "product": "Microsoft Edge for Android",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-449: The UI Performs the Wrong Action",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38083",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38083.md"
+  },
+  {
+   "cve": "CVE-2024-38080",
+   "product": "Windows 11 Version 23H2",
+   "affected_version": "10.0.0 ",
+   "summary": "CWE-190: Integer Overflow or Wraparound",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38080",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38080.md"
+  },
+  {
+   "cve": "CVE-2024-38078",
+   "product": "Windows 11 Version 23H2",
+   "affected_version": "10.0.0 ",
+   "summary": "CWE-416: Use After Free",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38078",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38078.md"
+  },
+  {
+   "cve": "CVE-2024-38077",
+   "product": "Windows Server 2008 Service Pack 2",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-122: Heap-based Buffer Overflow",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38077",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38077.md"
+  },
+  {
+   "cve": "CVE-2024-38072",
+   "product": "Windows Server 2016 (Server Core installation)",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-476: NULL Pointer Dereference",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38072",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38072.md"
+  },
+  {
+   "cve": "CVE-2024-38024",
+   "product": "Microsoft SharePoint Enterprise Server 2016",
+   "affected_version": "16.0.0 ",
+   "summary": "CWE-502: Deserialization of Untrusted Data",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38024",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38024.md"
+  },
+  {
+   "cve": "CVE-2024-38023",
+   "product": "Microsoft SharePoint Enterprise Server 2016",
+   "affected_version": "16.0.0 ",
+   "summary": "CWE-502: Deserialization of Untrusted Data",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38023",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38023.md"
+  },
+  {
+   "cve": "CVE-2024-38021",
+   "product": "Microsoft 365 Apps for Enterprise",
+   "affected_version": "16.0.0 ",
+   "summary": "CWE-20: Improper Input Validation",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38021",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38021.md"
+  },
+  {
+   "cve": "CVE-2024-38018",
+   "product": "Microsoft SharePoint Enterprise Server 2016",
+   "affected_version": "16.0.0 ",
+   "summary": "CWE-502: Deserialization of Untrusted Data",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38018",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38018.md"
+  },
+  {
+   "cve": "CVE-2024-38016",
+   "product": "Microsoft 365 Apps for Enterprise",
+   "affected_version": "16.0.1 ",
+   "summary": "CWE-284: Improper Access Control",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38016",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38016.md"
+  },
+  {
+   "cve": "CVE-2024-38015",
+   "product": "Windows Server 2012 (Server Core installation)",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-400: Uncontrolled Resource Consumption",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-38015",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-38015.md"
+  },
+  {
+   "cve": "CVE-2024-32987",
+   "product": "Microsoft SharePoint Enterprise Server 2016",
+   "affected_version": "16.0.0 ",
+   "summary": "CWE-918: Server-Side Request Forgery (SSRF)",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-32987",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-32987.md"
+  },
+  {
+   "cve": "CVE-2024-30103",
+   "product": "Microsoft 365 Apps for Enterprise",
+   "affected_version": "16.0.0.0 ",
+   "summary": "CWE-184: Incomplete List of Disallowed Inputs",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-30103",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-30103.md"
+  },
+  {
+   "cve": "CVE-2024-30083",
+   "product": "Windows Server 2012 R2 (Server Core installation)",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-121: Stack-based Buffer Overflow",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-30083",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-30083.md"
+  },
+  {
+   "cve": "CVE-2024-30070",
+   "product": "Windows Server 2012 (Server Core installation)",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-191: Integer Underflow (Wrap or Wraparound)",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-30070",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-30070.md"
+  },
+  {
+   "cve": "CVE-2024-30064",
+   "product": "Windows Server 2022, 23H2 Edition (Server Core installation)",
+   "affected_version": "10.0.20348.0 ",
+   "summary": "CWE-190: Integer Overflow or Wraparound",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-30064",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-30064.md"
+  },
+  {
+   "cve": "CVE-2024-30062",
+   "product": "Windows Server 2012 R2 (Server Core installation)",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-416: Use After Free",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-30062",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-30062.md"
+  },
+  {
+   "cve": "CVE-2024-30056",
+   "product": "Microsoft Edge (Chromium-based)",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-359: Exposure of Private Personal Information to an Unauthorized Actor",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-30056",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-30056.md"
+  },
+  {
+   "cve": "CVE-2024-30044",
+   "product": "Microsoft SharePoint Enterprise Server 2016",
+   "affected_version": "16.0.0 ",
+   "summary": "CWE-502: Deserialization of Untrusted Data",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-30044",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-30044.md"
+  },
+  {
+   "cve": "CVE-2024-30043",
+   "product": "Microsoft SharePoint Enterprise Server 2016",
+   "affected_version": "16.0.0 ",
+   "summary": "CWE-611: Improper Restriction of XML External Entity Reference",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-30043",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-30043.md"
+  },
+  {
+   "cve": "CVE-2024-30010",
+   "product": "Windows Server 2012 (Server Core installation)",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-23: Relative Path Traversal",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-30010",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-30010.md"
+  },
+  {
+   "cve": "CVE-2024-30007",
+   "product": "Windows Server 2022, 23H2 Edition (Server Core installation)",
+   "affected_version": "- ",
+   "summary": "CWE-269: Improper Privilege Management",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-30007",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-30007.md"
+  },
+  {
+   "cve": "CVE-2024-29981",
+   "product": "Microsoft Edge (Chromium-based) Extended Stable",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-1021: Improper Restriction of Rendered UI Layers or Frames",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-29981",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-29981.md"
+  },
+  {
+   "cve": "CVE-2024-29057",
+   "product": "Microsoft Edge (Chromium-based)",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-357: Insufficient UI Warning of Dangerous Operations",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-29057",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-29057.md"
+  },
+  {
+   "cve": "CVE-2024-29049",
+   "product": "Microsoft Edge (Chromium-based) Extended Stable",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-29049",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-29049.md"
+  },
+  {
+   "cve": "CVE-2024-26256",
+   "product": "Windows 11 Version 23H2",
+   "affected_version": "10.0.22621.0 ",
+   "summary": "CWE-122: Heap-based Buffer Overflow",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-26256",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-26256.md"
+  },
+  {
+   "cve": "CVE-2024-26251",
+   "product": "Microsoft SharePoint Server 2016",
+   "affected_version": "16.0.0 ",
+   "summary": "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-26251",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-26251.md"
+  },
+  {
+   "cve": "CVE-2024-26247",
+   "product": "Microsoft Edge (Chromium-based)",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-269: Improper Privilege Management",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-26247",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-26247.md"
+  },
+  {
+   "cve": "CVE-2024-26246",
+   "product": "Microsoft Edge for Android",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-1220: Insufficient Granularity of Access Control",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-26246",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-26246.md"
+  },
+  {
+   "cve": "CVE-2024-26221",
+   "product": "Windows Server 2016 (Server Core installation)",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-416: Use After Free",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-26221",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-26221.md"
+  },
+  {
+   "cve": "CVE-2024-26199",
+   "product": "Microsoft 365 Apps for Enterprise",
+   "affected_version": "16.0.1 ",
+   "summary": "CWE-59: Improper Link Resolution Before File Access ('Link Following')",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-26199",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-26199.md"
+  },
+  {
+   "cve": "CVE-2024-26198",
+   "product": "Microsoft Exchange Server 2016 Cumulative Update 23",
+   "affected_version": "15.01.0 ",
+   "summary": "CWE-426: Untrusted Search Path",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-26198",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-26198.md"
+  },
+  {
+   "cve": "CVE-2024-26197",
+   "product": "Windows Server 2012 R2 (Server Core installation)",
+   "affected_version": "10.0.14393.0 ",
+   "summary": "CWE-20: Improper Input Validation",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-26197",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-26197.md"
+  },
+  {
+   "cve": "CVE-2024-26196",
+   "product": "Microsoft Edge for Android",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-259: Use of Hard-coded Password",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-26196",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-26196.md"
+  },
+  {
+   "cve": "CVE-2024-26192",
+   "product": "Microsoft Edge (Chromium-based)",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-359: Exposure of Private Personal Information to an Unauthorized Actor",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-26192",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-26192.md"
+  },
+  {
+   "cve": "CVE-2024-26188",
+   "product": "Microsoft Edge for Android",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-357: Insufficient UI Warning of Dangerous Operations",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-26188",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-26188.md"
+  },
+  {
+   "cve": "CVE-2024-26185",
+   "product": "Windows 11 Version 23H2",
+   "affected_version": "10.0.22621.0 ",
+   "summary": "CWE-73: External Control of File Name or Path",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-26185",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-26185.md"
+  },
+  {
+   "cve": "CVE-2024-26167",
+   "product": "Microsoft Edge for Android",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-1021: Improper Restriction of Rendered UI Layers or Frames",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-26167",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-26167.md"
+  },
+  {
+   "cve": "CVE-2024-26163",
+   "product": "Microsoft Edge (Chromium-based) Extended Stable",
+   "affected_version": "1.0.0 ",
+   "summary": "CWE-693: Protection Mechanism Failure",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-26163",
+   "advisory_source": "https://github.com/trickest/cve/blob/main/2024/CVE-2024-26163.md"
+  }
+ ]
+}

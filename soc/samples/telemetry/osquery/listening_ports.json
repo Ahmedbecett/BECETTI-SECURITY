@@ -1,0 +1,34 @@
+[
+ {
+  "pid": "612",
+  "port": "49664",
+  "address": "0.0.0.0",
+  "protocol": "6",
+  "family": "2",
+  "socket": "1234"
+ },
+ {
+  "pid": "4",
+  "port": "445",
+  "address": "0.0.0.0",
+  "protocol": "6",
+  "family": "2",
+  "socket": "1301"
+ },
+ {
+  "pid": "1648",
+  "port": "8080",
+  "address": "0.0.0.0",
+  "protocol": "6",
+  "family": "2",
+  "socket": "2011"
+ },
+ {
+  "pid": "884",
+  "port": "49712",
+  "address": "127.0.0.1",
+  "protocol": "6",
+  "family": "2",
+  "socket": "3001"
+ }
+]

@@ -1,0 +1,62 @@
+{
+ "/etc/passwd": {
+  "sha256": "7ace66313fd9573c55c238fe95247c29aebd2538474111042d1d9d2d0c027cc0",
+  "size": 1207,
+  "mtime": 1781542781,
+  "mode": "0o644"
+ },
+ "/etc/shadow": {
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "size": 635,
+  "mtime": 1781542810,
+  "mode": "0o640"
+ },
+ "/etc/group": {
+  "sha256": "02969b66bbc39bde5a25a22d031c095375ae3d2ce137685a6e8624430080c6f0",
+  "size": 541,
+  "mtime": 1781542781,
+  "mode": "0o644"
+ },
+ "/etc/sudoers": {
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "size": 1809,
+  "mtime": 1781542810,
+  "mode": "0o440"
+ },
+ "/etc/hosts": {
+  "sha256": "5d57266e5df23decd3aa9216093f8f81a303bf81e5e9949a9da640d366516c50",
+  "size": 267,
+  "mtime": 1781542771,
+  "mode": "0o644"
+ },
+ "/etc/resolv.conf": {
+  "sha256": "fa406b11186ddb2ef985e7055fd0694d59cade40c8ed71a7347b196e4d0a83f2",
+  "size": 18,
+  "mtime": 0,
+  "mode": "0o644"
+ },
+ "/etc/ssh/sshd_config": {
+  "sha256": "e3a2c61d0ecec9446f36c5139f3b8aa1b70d066130f5177048dfabcc2fff23ab",
+  "size": 3295,
+  "mtime": 1781542760,
+  "mode": "0o644"
+ },
+ "/etc/pam.d/common-auth": {
+  "sha256": "b787b01c7e71c658fa9acb84cbe153f71786cf380af4b01ae9135210cdc0154d",
+  "size": 1214,
+  "mtime": 1781049600,
+  "mode": "0o644"
+ },
+ "/etc/profile": {
+  "sha256": "2f0ee58e5e78b8d2bb5c1e9aeb07688989c8499a777401683049bc81bf707fe6",
+  "size": 885,
+  "mtime": 1781542760,
+  "mode": "0o644"
+ },
+ "/home/user/BECETTI-SECURITY/soc/serve.py": {
+  "sha256": "e63b6f5c29267add6ebff34a0a18fef9299431defec77c81894642d9aedede30",
+  "size": 3788,
+  "mtime": 1796985290,
+  "mode": "0o644"
+ }
+}

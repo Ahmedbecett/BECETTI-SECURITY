@@ -1,0 +1,1278 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>BECETTI SOC — Evidence Report 2026-12-11T10:36:17.389922Z</title>
+<style>
+ :root{color-scheme:dark}
+ body{margin:0;background:#070b16;color:#e6ecff;font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+ .wrap{max-width:1240px;margin:0 auto;padding:32px 24px 64px}
+ h1{font-size:24px;margin:0 0 6px} h2{font-size:16px;margin:34px 0 12px;color:#9fb2ff}
+ .muted{color:#8b93b5;font-size:12px} .mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px}
+ .small{font-size:11.5px} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:18px}
+ .card{background:linear-gradient(160deg,#0d1526,#0a1020);border:1px solid #1d2a45;border-radius:14px;padding:16px}
+ .card b{display:block;font-size:26px;margin-top:4px}
+ table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}
+ th{text-align:left;color:#8b93b5;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding:8px 10px;border-bottom:1px solid #1d2a45}
+ td{padding:9px 10px;border-bottom:1px solid #131c2f;vertical-align:top}
+ .sev{padding:2px 8px;border-radius:99px;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em}
+ .state{padding:2px 8px;border-radius:99px;font-size:11px;background:#1b2440}
+ .state.ok{background:#0f3b2e;color:#57e0a8} .state.degraded{background:#3b2f0f;color:#ffd166}
+ .state.not_installed{background:#2a2233;color:#b39ddb} .state.error{background:#3d1420;color:#ff7a90}
+ .bar{height:8px;border-radius:99px;background:#131c2f;overflow:hidden;margin-top:8px}
+ .bar i{display:block;height:100%;background:linear-gradient(90deg,#2EE6FF,#7B61FF,#C13BFF)}
+ footer{margin-top:40px;color:#5d6785;font-size:11.5px}
+</style></head><body><div class="wrap">
+<h1>BECETTI SECURITY — SOC Evidence Report</h1>
+<div class="muted">Generated 2026-12-11T10:36:17.389928Z · host  · 0 sweeps · 31393 telemetry events</div>
+<div class="grid">
+  <div class="card"><span class="muted">Risk index</span><b>94/100</b><div class="bar"><i style="width:94%"></i></div></div>
+  <div class="card"><span class="muted">Posture grade</span><b>C · 71</b></div>
+  <div class="card"><span class="muted">Open findings</span><b>91</b></div>
+  <div class="card"><span class="muted">Critical / High</span><b>8 / 19</b></div>
+  <div class="card"><span class="muted">Engines healthy</span><b>45/54</b></div>
+</div>
+
+<h2>Engine execution record</h2>
+<table><thead><tr><th>Engine</th><th>State</th><th>Version</th><th>Executable</th><th>Records</th><th>Findings</th><th>Duration</th><th>Detail</th></tr></thead>
+<tbody><tr><td><b>Microsoft Defender</b></td>
+        <td><span class="state not_installed">not_installed</span></td>
+        <td class="mono small">—</td>
+        <td class="mono small">—</td>
+        <td class="mono">0</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">Defender is not present on this host — no verdict was produced.</td></tr><tr><td><b>YARA</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">libyara 4.5.4</td>
+        <td class="mono small">yara-python</td>
+        <td class="mono">2</td><td class="mono">1</td>
+        <td class="mono">1 ms</td>
+        <td class="small">382 rules compiled from 57 files; scanned 2 target(s).</td></tr><tr><td><b>ClamAV</b></td>
+        <td><span class="state not_installed">not_installed</span></td>
+        <td class="mono small">—</td>
+        <td class="mono small">—</td>
+        <td class="mono">0</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">clamscan missing — no signature verdict was produced.</td></tr><tr><td><b>Windows Event Log</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">—</td>
+        <td class="mono small">python-evtx</td>
+        <td class="mono">9651</td><td class="mono">33</td>
+        <td class="mono">21 ms</td>
+        <td class="small">9651 records from offline:security.evtx + offline:system.evtx + correlated:security:5789 → 33 audit finding(s).</td></tr><tr><td><b>Sysmon</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">—</td>
+        <td class="mono small">captured JSONL</td>
+        <td class="mono">17078</td><td class="mono">1</td>
+        <td class="mono">230 ms</td>
+        <td class="small">17078 Sysmon events (EID 10×10841, EID 12×2338, EID 7×1753, EID 13×1092, EID 9×402, EID 3×203) → 1 finding(s).</td></tr><tr><td><b>Sigma</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1458 rules</td>
+        <td class="mono small">/home/user/BECETTI-SECURITY/soc/rules/sigma</td>
+        <td class="mono">31393</td><td class="mono">36</td>
+        <td class="mono">1856 ms</td>
+        <td class="small">1458 rules over 31393 events → 36 match(es) (medium=22, high=6, info=1, low=5, critical=2)</td></tr><tr><td><b>OSQuery</b></td>
+        <td><span class="state degraded">degraded</span></td>
+        <td class="mono small">—</td>
+        <td class="mono small">captured osquery table dump</td>
+        <td class="mono">19</td><td class="mono">8</td>
+        <td class="mono">0 ms</td>
+        <td class="small">Evaluated 5 pack rules over 19 captured table rows (osqueryi not installed).</td></tr><tr><td><b>Zeek</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">—</td>
+        <td class="mono small">captured Zeek logs</td>
+        <td class="mono">1725</td><td class="mono">377</td>
+        <td class="mono">7 ms</td>
+        <td class="small">1725 Zeek records (conn×479, files×379, ssl×376, x509×376, dce_rpc×57, dns×21) → 377 finding(s).</td></tr><tr><td><b>Canary file watcher</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">4</td><td class="mono">0</td>
+        <td class="mono">1 ms</td>
+        <td class="small">4/4 canaries verified by SHA-256 in soc/.state/canaries · canaries=4, verified=4, created=4</td></tr><tr><td><b>Disk capacity &amp; health</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">6</td><td class="mono">0</td>
+        <td class="mono">5 ms</td>
+        <td class="small">6 mounted filesystems measured · _=5.3%, _dev=0.0%, _dev_shm=0.0%, _run=0.0%, _run_lock=0.0%, _etc_ssl_certs=0.0%</td></tr><tr><td><b>Persistence hunter</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">215</td><td class="mono">0</td>
+        <td class="mono">31 ms</td>
+        <td class="small">215 persistence locations inspected, 37 live cron entries · locations=215, cron_entries=37</td></tr><tr><td><b>Rootkit indicators</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">0</td><td class="mono">0</td>
+        <td class="mono">7 ms</td>
+        <td class="small">0 observations on linux · proc_pids=78, ps_pids=79</td></tr><tr><td><b>Process tree hunter</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">7</td><td class="mono">0</td>
+        <td class="mono">4 ms</td>
+        <td class="small">7 live processes inspected via /proc · processes=7, busiest_parent=bash</td></tr><tr><td><b>Kernel &amp; driver integrity</b></td>
+        <td><span class="state degraded">degraded</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">2</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">taint mask 0x0, unreadable loaded modules, 0 with their own taint, module loading permitted · /proc/modules is not exposed in this namespace, so the loaded-module list cannot be read; the taint mask above is the authorit</td></tr><tr><td><b>File integrity monitor</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">10</td><td class="mono">0</td>
+        <td class="mono">1 ms</td>
+        <td class="small">10 critical files hashed; baseline created · files=10, drift=0, baseline_created=True</td></tr><tr><td><b>Packed-payload entropy</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">23</td><td class="mono">0</td>
+        <td class="mono">34 ms</td>
+        <td class="small">23 files measured, 0 above 7.2 bits/byte · scanned=23, flagged=0</td></tr><tr><td><b>Secret leak scanner</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">473</td><td class="mono">0</td>
+        <td class="mono">844 ms</td>
+        <td class="small">473 source files scanned for 13 credential patterns · source_dirs_scanned=28, files=473, skipped_dirs=8</td></tr><tr><td><b>Static analysis (SAST)</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">473</td><td class="mono">0</td>
+        <td class="mono">1144 ms</td>
+        <td class="small">473 source files, 12 rules, 10 matches across 4 rule ids · files=473, rules=12, matches=10</td></tr><tr><td><b>PII / DLP scanner</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">1</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">1 files classified: 2 card, 1 IBAN, 0 national-id, 0 emails · files=1, card=2, iban=1, email=0, ssn=0</td></tr><tr><td><b>Dependency audit</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">10</td><td class="mono">0</td>
+        <td class="mono">137 ms</td>
+        <td class="small">4 manifests, 10 unique dependencies (0 pinned, 11 floating) · manifests=4, dependencies=10, pinned=0, floating=11, advisory_feed=92</td></tr><tr><td><b>Script command auditor</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">27</td><td class="mono">0</td>
+        <td class="mono">56 ms</td>
+        <td class="small">27 script files reviewed, 0 pattern matches · scripts=27, hits=0</td></tr><tr><td><b>Infrastructure-as-code scan</b></td>
+        <td><span class="state degraded">degraded</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">0</td><td class="mono">0</td>
+        <td class="mono">19 ms</td>
+        <td class="small">0 Terraform files parsed · No Terraform manifests in this repository to evaluate. · terraform_files=0</td></tr><tr><td><b>Web shell hunter</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">0</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">0 server-side files inspected across 1 readable web roots · files=0, web_roots=1</td></tr><tr><td><b>Container image policy</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">2</td><td class="mono">0</td>
+        <td class="mono">40 ms</td>
+        <td class="small">1 Dockerfiles and 1 Compose files parsed · dockerfiles=1, compose=1</td></tr><tr><td><b>Kubernetes policy</b></td>
+        <td><span class="state degraded">degraded</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">0</td><td class="mono">0</td>
+        <td class="mono">32 ms</td>
+        <td class="small">0 Kubernetes manifests parsed · No Kubernetes manifests in this repository. · manifests=0</td></tr><tr><td><b>CI trust boundaries</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">5</td><td class="mono">0</td>
+        <td class="mono">4 ms</td>
+        <td class="small">5 GitHub Actions workflows parsed from /home/user/BECETTI-SECURITY/.github/workflows · workflows=5</td></tr><tr><td><b>Listening socket inventory</b></td>
+        <td><span class="state degraded">degraded</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">9</td><td class="mono">0</td>
+        <td class="mono">7 ms</td>
+        <td class="small">9 live sockets from /proc/net, 7 bound to all interfaces · 6 of 7 exposed sockets have no resolvable owner because the agent is not root · listeners=9, exposed=7</td></tr><tr><td><b>ARP / neighbour guard</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">1</td><td class="mono">0</td>
+        <td class="mono">56 ms</td>
+        <td class="small">1 neighbours across 1 interfaces · neighbours=1, devices=1, gateway=169.254.0.22</td></tr><tr><td><b>DNS resolver guard</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">9</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">1 resolvers (8.8.8.8), 8 hosts entries · nameservers=1, hosts_entries=8</td></tr><tr><td><b>Host firewall audit</b></td>
+        <td><span class="state not_installed">not_installed</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">0</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">No firewall tooling present</td></tr><tr><td><b>Exfiltration watcher</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">479</td><td class="mono">0</td>
+        <td class="mono">9 ms</td>
+        <td class="small">479 connection records, 0 external peers · conn_records=479, external_peers=0, bytes_out=0</td></tr><tr><td><b>Package &amp; SBOM inventory</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">283</td><td class="mono">0</td>
+        <td class="mono">32 ms</td>
+        <td class="small">283 installed packages read from dpkg · upgradable=0, held=0, packages=283, sources=dpkg:283</td></tr><tr><td><b>Windows Filtering Platform</b></td>
+        <td><span class="state not_installed">not_installed</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">0</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">Requires windows; this host is linux. The engine refuses to report anything it cannot observe.</td></tr><tr><td><b>TLS &amp; key audit</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">64</td><td class="mono">0</td>
+        <td class="mono">1478 ms</td>
+        <td class="small">64 keys/certificates inspected, 0 near expiry · artefacts=64, expiring=0</td></tr><tr><td><b>Port-scan detection</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">479</td><td class="mono">0</td>
+        <td class="mono">8 ms</td>
+        <td class="small">2 sources, widest sweep 10 ports · sources=2, max_ports=10</td></tr><tr><td><b>Kernel hardening audit</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">14</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">14 kernel tunables read from /proc/sys, 7 not at the hardened value · randomize_va_space=2, dmesg_restrict=0, kptr_restrict=0, suid_dumpable=0, core_pattern=core, accept_redirects=1</td></tr><tr><td><b>Mount option audit</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">15</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">15 real mounts parsed, 5 sensitive paths checked · mounts=15</td></tr><tr><td><b>SUID/SGID audit</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">17</td><td class="mono">0</td>
+        <td class="mono">16 ms</td>
+        <td class="small">11 SUID and 4 SGID binaries in 7 bin dirs · suid=11, sgid=4, sudoers_files=2</td></tr><tr><td><b>SSH hardening</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">10</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">10 sshd directives parsed from /etc/ssh/sshd_config · directives=10</td></tr><tr><td><b>PAM password policy</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">19</td><td class="mono">0</td>
+        <td class="mono">1 ms</td>
+        <td class="small">19 PAM files parsed; pwquality=False, lockout=False, history=False · pam_files=19, pwquality=False, lockout=False, history=False</td></tr><tr><td><b>Account &amp; sudo audit</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">25</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">25 accounts, 0 locked, 0 without a password (shadow not readable by this user) · accounts=25, locked=0, no_shadow_access=True</td></tr><tr><td><b>Log retention health</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">1</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">1 system logs present; 0 empty, 1 stale &gt;72h · log_files=1, stale=1</td></tr><tr><td><b>Exposure matching (advisories × inventory)</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">92</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">92 advisories × 283 installed packages → 0 family matches · no Microsoft product family is installed here, so no advisory applies · advisories=92, inventory=283</td></tr><tr><td><b>Detector validation harness</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">2</td><td class="mono">0</td>
+        <td class="mono">77 ms</td>
+        <td class="small">2 laboratory fixtures, 1 detector expectations met by replay · samples=2, yara_rule_files=57, yara_compiled=57, eicar_yara_matches=1, validated=1</td></tr><tr><td><b>Security score</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">54</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">posture 71/100 (C), risk 94/100 (critical) over 54 engines and 91 findings · posture=71, grade=C, risk=94, open_findings=91</td></tr><tr><td><b>Detection gap analysis</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">17</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">17 ATT&amp;CK tactics have at least one real detection · tactics_observed=17, findings=91</td></tr><tr><td><b>Evidence reporting</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">0</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">Ready on linux. Read-only checks; no elevated privileges required.</td></tr><tr><td><b>Live console</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">4</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">4/4 SPA assets on disk (190374 bytes) · assets=4, bytes=190374</td></tr><tr><td><b>Dark / light theming</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">726</td><td class="mono">0</td>
+        <td class="mono">1 ms</td>
+        <td class="small">726 custom properties; dark=True, light=True · custom_properties=726, light_theme=True</td></tr><tr><td><b>Bilingual EN/AR UI</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">81</td><td class="mono">0</td>
+        <td class="mono">1 ms</td>
+        <td class="small">81 EN and 81 AR strings, RTL wired=True · en_keys=81, ar_keys=81, rtl=True</td></tr><tr><td><b>Command palette</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">3</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">3/3 palette checks pass · element=True, shortcut=True, routes=True</td></tr><tr><td><b>Case management</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">0</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">Ready on linux. Read-only checks; no elevated privileges required.</td></tr><tr><td><b>Scan scheduler</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">1</td><td class="mono">0</td>
+        <td class="mono">0 ms</td>
+        <td class="small">interval 20s, 0 sweeps, sweeper thread alive=False, last tick never · interval_s=20, sweeps=0, last_age_s=None, thread_alive=False</td></tr><tr><td><b>API gateway</b></td>
+        <td><span class="state ok">ok</span></td>
+        <td class="mono small">1.0</td>
+        <td class="mono small">—</td>
+        <td class="mono">18</td><td class="mono">0</td>
+        <td class="mono">1 ms</td>
+        <td class="small">15 exact and 3 pattern routes implemented; 20 documented in the module header · exact_routes=15, prefix_routes=3, documented=20</td></tr></tbody></table>
+
+<h2>Findings (highest risk first)</h2>
+<table><thead><tr><th>Severity</th><th>Detection</th><th>Engine</th><th>ATT&amp;CK</th><th>Host</th><th>Subject</th><th>Evidence</th><th>Risk</th></tr></thead>
+<tbody>
+        <tr>
+          <td><span class="sev" style="background:#8B93B51f;color:#8B93B5;border:1px solid #8B93B555">info</span></td>
+          <td><b>YARA: EICAR_Standard_Test_File</b><div class="muted">EICAR_Standard_Test_File</div></td>
+          <td>yara</td>
+          <td class="mono">—</td>
+          <td class="mono">local</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/files/EICAR.com</td>
+          <td class="mono small">:</td>
+          <td class="mono">6</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Explicit-credential logon (possible lateral movement)</b><div class="muted">Logon with explicit credentials</div></td>
+          <td>eventlog</td>
+          <td class="mono">T1078</td>
+          <td class="mono">WIN-03DLIIOFRRA</td>
+          <td class="mono small">localhost</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/windows/security.evtx:127</td>
+          <td class="mono">39</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>New service installed: BCSWAP</b><div class="muted">Service installed</div></td>
+          <td>eventlog</td>
+          <td class="mono">T1543.003</td>
+          <td class="mono">WKS-WIN764BITB.shieldbase.local</td>
+          <td class="mono small">BCSWAP</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/windows/system.evtx:283</td>
+          <td class="mono">18</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>New service installed: BCWipe service</b><div class="muted">Service installed</div></td>
+          <td>eventlog</td>
+          <td class="mono">T1543.003</td>
+          <td class="mono">WKS-WIN764BITB.shieldbase.local</td>
+          <td class="mono small">BCWipe service</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/windows/system.evtx:284</td>
+          <td class="mono">18</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>New service installed: fsh</b><div class="muted">Service installed</div></td>
+          <td>eventlog</td>
+          <td class="mono">T1543.003</td>
+          <td class="mono">WKS-WIN764BITB.shieldbase.local</td>
+          <td class="mono small">fsh</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/windows/system.evtx:285</td>
+          <td class="mono">18</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>New service installed: FResponse Service</b><div class="muted">Service installed (suspicious path)</div></td>
+          <td>eventlog</td>
+          <td class="mono">T1543.003</td>
+          <td class="mono">WKS-WIN764BITB.shieldbase.local</td>
+          <td class="mono small">FResponse Service</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/windows/system.evtx:844</td>
+          <td class="mono">69</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>New service installed: Mnemosyne</b><div class="muted">Service installed</div></td>
+          <td>eventlog</td>
+          <td class="mono">T1543.003</td>
+          <td class="mono">WKS-WIN764BITB.shieldbase.local</td>
+          <td class="mono small">Mnemosyne</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/windows/system.evtx:846</td>
+          <td class="mono">18</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>New service installed: PsExec</b><div class="muted">Service installed (suspicious path)</div></td>
+          <td>eventlog</td>
+          <td class="mono">T1543.003</td>
+          <td class="mono">WKS-WIN764BITB.shieldbase.local</td>
+          <td class="mono small">PsExec</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/windows/system.evtx:1256</td>
+          <td class="mono">69</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF5C7C1f;color:#FF5C7C;border:1px solid #FF5C7C55">critical</span></td>
+          <td><b>Security audit log was cleared on WORKSTATION5</b><div class="muted">Windows audit log cleared</div></td>
+          <td>eventlog</td>
+          <td class="mono">T1070.001</td>
+          <td class="mono">WORKSTATION5</td>
+          <td class="mono small">Security/1102</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:11185</td>
+          <td class="mono">94</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>4 accounts created on WIN-03DLIIOFRRA</b><div class="muted">Bulk local account creation</div></td>
+          <td>eventlog</td>
+          <td class="mono">T1136.001</td>
+          <td class="mono">WIN-03DLIIOFRRA</td>
+          <td class="mono small">WIN-03DLIIOFRRA</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/windows/security.evtx:51</td>
+          <td class="mono">66</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b> injected into csrss.exe</b><div class="muted">Remote thread created (process injection)</div></td>
+          <td>sysmon</td>
+          <td class="mono">T1055</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small"></td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:16170</td>
+          <td class="mono">68</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Folder Compress To Potentially Suspicious Output Via Compress-Archive Cmdlet</b><div class="muted">Folder Compress To Potentially Suspicious Output Via Compress-Archive Cmdlet</div></td>
+          <td>sigma</td>
+          <td class="mono">T1074.001</td>
+          <td class="mono">DC01.pandalab.com</td>
+          <td class="mono small">ntdsutil  &quot;ac i ntds&quot; &quot;ifm&quot; &quot;create full C:\Windows\Temp\ntds_T1003&quot; q q</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:179</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>Suspicious Process Patterns NTDS.DIT Exfil</b><div class="muted">Suspicious Process Patterns NTDS.DIT Exfil</div></td>
+          <td>sigma</td>
+          <td class="mono">T1003.003</td>
+          <td class="mono">DC01.pandalab.com</td>
+          <td class="mono small">ntdsutil  &quot;ac i ntds&quot; &quot;ifm&quot; &quot;create full C:\Windows\Temp\ntds_T1003&quot; q q</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:179</td>
+          <td class="mono">68</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#8B93B51f;color:#8B93B5;border:1px solid #8B93B555">info</span></td>
+          <td><b>Suspicious High IntegrityLevel Conhost Legacy Option</b><div class="muted">Suspicious High IntegrityLevel Conhost Legacy Option</div></td>
+          <td>sigma</td>
+          <td class="mono">T1202</td>
+          <td class="mono">DC01.pandalab.com</td>
+          <td class="mono small">C:\Windows\System32\conhost.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:2059</td>
+          <td class="mono">5</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Suspicious Usage Of Active Directory Diagnostic Tool (ntdsutil.exe)</b><div class="muted">Suspicious Usage Of Active Directory Diagnostic Tool (ntdsutil.exe)</div></td>
+          <td>sigma</td>
+          <td class="mono">T1003.003</td>
+          <td class="mono">DC01.pandalab.com</td>
+          <td class="mono small">C:\Windows\System32\ntdsutil.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:6297</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Invocation of Active Directory Diagnostic Tool (ntdsutil.exe)</b><div class="muted">Invocation of Active Directory Diagnostic Tool (ntdsutil.exe)</div></td>
+          <td>sigma</td>
+          <td class="mono">T1003.003</td>
+          <td class="mono">DC01.pandalab.com</td>
+          <td class="mono small">C:\Windows\System32\ntdsutil.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:6297</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Folder Compress To Potentially Suspicious Output Via Compress-Archive Cmdlet</b><div class="muted">Folder Compress To Potentially Suspicious Output Via Compress-Archive Cmdlet</div></td>
+          <td>sigma</td>
+          <td class="mono">T1074.001</td>
+          <td class="mono">DC01.pandalab.com</td>
+          <td class="mono small">C:\Windows\System32\ntdsutil.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:6297</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>Suspicious Process Patterns NTDS.DIT Exfil</b><div class="muted">Suspicious Process Patterns NTDS.DIT Exfil</div></td>
+          <td>sigma</td>
+          <td class="mono">T1003.003</td>
+          <td class="mono">DC01.pandalab.com</td>
+          <td class="mono small">C:\Windows\System32\ntdsutil.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:6297</td>
+          <td class="mono">68</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Folder Compress To Potentially Suspicious Output Via Compress-Archive Cmdlet</b><div class="muted">Folder Compress To Potentially Suspicious Output Via Compress-Archive Cmdlet</div></td>
+          <td>sigma</td>
+          <td class="mono">T1074.001</td>
+          <td class="mono">WORKSTATION5</td>
+          <td class="mono small">PsExec.exe  -accepteula -s reg save HKLM\security\policy\secrets C:\Users\wardog\AppData\L</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:11188</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>Potential Execution of Sysinternals Tools</b><div class="muted">Potential Execution of Sysinternals Tools</div></td>
+          <td>sigma</td>
+          <td class="mono">T1588.002</td>
+          <td class="mono">WORKSTATION5</td>
+          <td class="mono small">PsExec.exe  -accepteula -s reg save HKLM\security\policy\secrets C:\Users\wardog\AppData\L</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:11188</td>
+          <td class="mono">19</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Folder Compress To Potentially Suspicious Output Via Compress-Archive Cmdlet</b><div class="muted">Folder Compress To Potentially Suspicious Output Via Compress-Archive Cmdlet</div></td>
+          <td>sigma</td>
+          <td class="mono">T1074.001</td>
+          <td class="mono">WORKSTATION5</td>
+          <td class="mono small">&quot;reg&quot; save HKLM\security\policy\secrets C:\Users\wardog\AppData\Local\Temp\secrets</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:11213</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Folder Compress To Potentially Suspicious Output Via Compress-Archive Cmdlet</b><div class="muted">Folder Compress To Potentially Suspicious Output Via Compress-Archive Cmdlet</div></td>
+          <td>sigma</td>
+          <td class="mono">T1074.001</td>
+          <td class="mono">WORKSTATION5</td>
+          <td class="mono small">C:\Users\wardog\Downloads\PSTools\PsExec.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:11252</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>Potential Execution of Sysinternals Tools</b><div class="muted">Potential Execution of Sysinternals Tools</div></td>
+          <td>sigma</td>
+          <td class="mono">T1588.002</td>
+          <td class="mono">WORKSTATION5</td>
+          <td class="mono small">C:\Users\wardog\Downloads\PSTools\PsExec.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:11252</td>
+          <td class="mono">19</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Psexec Execution</b><div class="muted">Psexec Execution</div></td>
+          <td>sigma</td>
+          <td class="mono">T1021, T1569</td>
+          <td class="mono">WORKSTATION5</td>
+          <td class="mono small">C:\Users\wardog\Downloads\PSTools\PsExec.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:11252</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>PsExec Service Execution</b><div class="muted">PsExec Service Execution</div></td>
+          <td>sigma</td>
+          <td class="mono">—</td>
+          <td class="mono">WORKSTATION5</td>
+          <td class="mono small">C:\Windows\PSEXESVC.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:11314</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Folder Compress To Potentially Suspicious Output Via Compress-Archive Cmdlet</b><div class="muted">Folder Compress To Potentially Suspicious Output Via Compress-Archive Cmdlet</div></td>
+          <td>sigma</td>
+          <td class="mono">T1074.001</td>
+          <td class="mono">WORKSTATION5</td>
+          <td class="mono small">C:\Windows\System32\reg.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:11387</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>PsExec Service Child Process Execution as LOCAL SYSTEM</b><div class="muted">PsExec Service Child Process Execution as LOCAL SYSTEM</div></td>
+          <td>sigma</td>
+          <td class="mono">—</td>
+          <td class="mono">WORKSTATION5</td>
+          <td class="mono small">C:\Windows\System32\reg.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:11387</td>
+          <td class="mono">68</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>Copying Sensitive Files with Credential Data</b><div class="muted">Copying Sensitive Files with Credential Data</div></td>
+          <td>sigma</td>
+          <td class="mono">T1003.002, T1003.003</td>
+          <td class="mono">WORKSTATION5</td>
+          <td class="mono small">C:\Windows\System32\esentutl.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:12360</td>
+          <td class="mono">68</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Recon Command Output Piped To Findstr.EXE</b><div class="muted">Recon Command Output Piped To Findstr.EXE</div></td>
+          <td>sigma</td>
+          <td class="mono">T1057</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">C:\Windows\System32\net.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:12529</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>Local Accounts Discovery</b><div class="muted">Local Accounts Discovery</div></td>
+          <td>sigma</td>
+          <td class="mono">T1033, T1087.001</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">C:\Windows\System32\net.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:12529</td>
+          <td class="mono">19</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Recon Command Output Piped To Findstr.EXE</b><div class="muted">Recon Command Output Piped To Findstr.EXE</div></td>
+          <td>sigma</td>
+          <td class="mono">T1057</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">C:\Windows\System32\net1.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:12569</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>Local Accounts Discovery</b><div class="muted">Local Accounts Discovery</div></td>
+          <td>sigma</td>
+          <td class="mono">T1033, T1087.001</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">C:\Windows\System32\net1.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:12569</td>
+          <td class="mono">19</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Recon Command Output Piped To Findstr.EXE</b><div class="muted">Recon Command Output Piped To Findstr.EXE</div></td>
+          <td>sigma</td>
+          <td class="mono">T1057</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">&quot;C:\windows\system32\net.exe&quot; user</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:12609</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Recon Command Output Piped To Findstr.EXE</b><div class="muted">Recon Command Output Piped To Findstr.EXE</div></td>
+          <td>sigma</td>
+          <td class="mono">T1057</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">C:\windows\system32\net1 user</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:12610</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>Suspicious SYSTEM User Process Creation</b><div class="muted">Suspicious SYSTEM User Process Creation</div></td>
+          <td>sigma</td>
+          <td class="mono">T1003, T1027, T1134</td>
+          <td class="mono">WORKSTATION6.theshire.local</td>
+          <td class="mono small">C:\Windows\System32\wbem\WmiPrvSE.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:12827</td>
+          <td class="mono">68</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Recon Command Output Piped To Findstr.EXE</b><div class="muted">Recon Command Output Piped To Findstr.EXE</div></td>
+          <td>sigma</td>
+          <td class="mono">T1057</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">C:\windows\system32\svchost.exe -k LocalSystemNetworkRestricted -s ScDeviceEnum</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:14722</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Recon Command Output Piped To Findstr.EXE</b><div class="muted">Recon Command Output Piped To Findstr.EXE</div></td>
+          <td>sigma</td>
+          <td class="mono">T1057</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">C:\windows\system32\svchost.exe -k netsvcs -p -s DsmSvc</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:14940</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF5C7C1f;color:#FF5C7C;border:1px solid #FF5C7C55">critical</span></td>
+          <td><b>Potential SMB Relay Attack Tool Execution</b><div class="muted">Potential SMB Relay Attack Tool Execution</div></td>
+          <td>sigma</td>
+          <td class="mono">T1557.001</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">C:\windows\system32\svchost.exe -k netsvcs -p -s DsmSvc</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:14940</td>
+          <td class="mono">89</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Recon Command Output Piped To Findstr.EXE</b><div class="muted">Recon Command Output Piped To Findstr.EXE</div></td>
+          <td>sigma</td>
+          <td class="mono">T1057</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">C:\Windows\System32\svchost.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:15688</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF5C7C1f;color:#FF5C7C;border:1px solid #FF5C7C55">critical</span></td>
+          <td><b>Potential SMB Relay Attack Tool Execution</b><div class="muted">Potential SMB Relay Attack Tool Execution</div></td>
+          <td>sigma</td>
+          <td class="mono">T1557.001</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">C:\Windows\System32\svchost.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-dc-2020-09-10.jsonl:16193</td>
+          <td class="mono">89</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Recon Command Output Piped To Findstr.EXE</b><div class="muted">Recon Command Output Piped To Findstr.EXE</div></td>
+          <td>sigma</td>
+          <td class="mono">T1057</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">C:\Windows\System32\whoami.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-mimikatz-2020-08-07.jsonl:282</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>Local Accounts Discovery</b><div class="muted">Local Accounts Discovery</div></td>
+          <td>sigma</td>
+          <td class="mono">T1033, T1087.001</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">C:\Windows\System32\whoami.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-mimikatz-2020-08-07.jsonl:282</td>
+          <td class="mono">19</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Whoami.EXE Execution With Output Option</b><div class="muted">Whoami.EXE Execution With Output Option</div></td>
+          <td>sigma</td>
+          <td class="mono">T1033</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">C:\Windows\System32\whoami.exe</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-mimikatz-2020-08-07.jsonl:282</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Recon Command Output Piped To Findstr.EXE</b><div class="muted">Recon Command Output Piped To Findstr.EXE</div></td>
+          <td>sigma</td>
+          <td class="mono">T1057</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">&quot;C:\windows\system32\whoami.exe&quot; /user</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-mimikatz-2020-08-07.jsonl:303</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Whoami.EXE Execution With Output Option</b><div class="muted">Whoami.EXE Execution With Output Option</div></td>
+          <td>sigma</td>
+          <td class="mono">T1033</td>
+          <td class="mono">WORKSTATION5.theshire.local</td>
+          <td class="mono small">&quot;C:\windows\system32\whoami.exe&quot; /user</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/sysmon/sysmon-mordor-mimikatz-2020-08-07.jsonl:303</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Unexpected listening port 8080 (pid 1648, 0.0.0.0)</b><div class="muted">Listener outside the service allow-list</div></td>
+          <td>osquery</td>
+          <td class="mono">T1049</td>
+          <td class="mono">local</td>
+          <td class="mono small">0.0.0.0:8080</td>
+          <td class="mono small">:</td>
+          <td class="mono">37</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#8B93B51f;color:#8B93B5;border:1px solid #8B93B555">info</span></td>
+          <td><b>Hotfix KB5004245 installed 9/8/2021</b><div class="muted">Patch inventory entry</div></td>
+          <td>osquery</td>
+          <td class="mono">—</td>
+          <td class="mono">local</td>
+          <td class="mono small">KB5004245</td>
+          <td class="mono small">:</td>
+          <td class="mono">4</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>osquery: credential-dumping command line</b><div class="muted">Suspicious process inventory hit</div></td>
+          <td>osquery</td>
+          <td class="mono">T1003, T1059.001</td>
+          <td class="mono">local</td>
+          <td class="mono small">lsass.exe (612)</td>
+          <td class="mono small">:</td>
+          <td class="mono">69</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>osquery: encoded PowerShell command line</b><div class="muted">Suspicious process inventory hit</div></td>
+          <td>osquery</td>
+          <td class="mono">T1003, T1059.001</td>
+          <td class="mono">local</td>
+          <td class="mono small">powershell.exe (1648)</td>
+          <td class="mono small">:</td>
+          <td class="mono">69</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF5C7C1f;color:#FF5C7C;border:1px solid #FF5C7C55">critical</span></td>
+          <td><b>osquery: credential-dumping command line</b><div class="muted">Suspicious process inventory hit</div></td>
+          <td>osquery</td>
+          <td class="mono">T1003, T1059.001</td>
+          <td class="mono">local</td>
+          <td class="mono small">cmd.exe (3012)</td>
+          <td class="mono small">:</td>
+          <td class="mono">91</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>Service &#x27;WinDefend&#x27; runs from &quot;C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.2008.9-0\MsMpEng.exe&quot;</b><div class="muted">Service binary in a user-writable directory</div></td>
+          <td>osquery</td>
+          <td class="mono">T1543.003</td>
+          <td class="mono">local</td>
+          <td class="mono small">WinDefend</td>
+          <td class="mono small">:</td>
+          <td class="mono">66</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>Service &#x27;MaliciousSvc&#x27; runs from C:\Windows\Temp\svc32.exe -k</b><div class="muted">Service binary in a user-writable directory</div></td>
+          <td>osquery</td>
+          <td class="mono">T1543.003</td>
+          <td class="mono">local</td>
+          <td class="mono small">MaliciousSvc</td>
+          <td class="mono small">:</td>
+          <td class="mono">66</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>Privileged group present: Domain Admins</b><div class="muted">Privileged group enumerated</div></td>
+          <td>osquery</td>
+          <td class="mono">T1069.001</td>
+          <td class="mono">local</td>
+          <td class="mono small">Domain Admins</td>
+          <td class="mono small">:</td>
+          <td class="mono">17</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>Zeek raised SSL::Invalid_Server_Cert</b><div class="muted">Zeek notice: SSL::Invalid_Server_Cert</div></td>
+          <td>zeek</td>
+          <td class="mono">T1071</td>
+          <td class="mono">bobs.bigwheel.local</td>
+          <td class="mono small">SSL::Invalid_Server_Cert</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/zeek/NASHUA_notice.log:1</td>
+          <td class="mono">69</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>Self-signed certificate for 192.168.0.4</b><div class="muted">Self-signed TLS certificate on the wire</div></td>
+          <td>zeek</td>
+          <td class="mono">T1573.002</td>
+          <td class="mono">bobs.bigwheel.local</td>
+          <td class="mono small">192.168.0.4</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/telemetry/zeek/NASHUA_ssl.log:1</td>
+          <td class="mono">17</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Dynamic code evaluation in app.js:239</b><div class="muted">Dynamic code evaluation</div></td>
+          <td>sast</td>
+          <td class="mono">T1059</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/src/Becetti.Security.Api/wwwroot/app.js</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/src/Becetti.Security.Api/wwwroot/app.js:239</td>
+          <td class="mono">39</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Wildcard CORS in server.py:177</b><div class="muted">Wildcard CORS</div></td>
+          <td>sast</td>
+          <td class="mono">T1190</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/becetti_soc/server.py</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/becetti_soc/server.py:177</td>
+          <td class="mono">39</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Weak cipher or mode in hardening.py:433</b><div class="muted">Weak cipher or mode</div></td>
+          <td>sast</td>
+          <td class="mono">T1040</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/becetti_soc/hostengines/hardening.py</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/becetti_soc/hostengines/hardening.py:433</td>
+          <td class="mono">39</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Dynamic code evaluation in malware.py:431</b><div class="muted">Dynamic code evaluation</div></td>
+          <td>sast</td>
+          <td class="mono">T1059</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/becetti_soc/hostengines/malware.py</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/becetti_soc/hostengines/malware.py:431</td>
+          <td class="mono">39</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Broken hash algorithm in __init__.py:29</b><div class="muted">Broken hash algorithm</div></td>
+          <td>sast</td>
+          <td class="mono">T1110.002</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/becetti_soc/ingest/__init__.py</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/becetti_soc/ingest/__init__.py:29</td>
+          <td class="mono">39</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Weak cipher or mode in data_a.py:330</b><div class="muted">Weak cipher or mode</div></td>
+          <td>sast</td>
+          <td class="mono">T1040</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/becetti_soc/spec/data_a.py</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/becetti_soc/spec/data_a.py:330</td>
+          <td class="mono">39</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF5C7C1f;color:#FF5C7C;border:1px solid #FF5C7C55">critical</span></td>
+          <td><b>Luhn-valid card number in a plain file</b><div class="muted">Payment card number</div></td>
+          <td>pii_scan</td>
+          <td class="mono">T1530</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/files/cardholder_export.csv</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/files/cardholder_export.csv:2</td>
+          <td class="mono">91</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>IBAN-shaped string in a plain file</b><div class="muted">Bank account (IBAN)</div></td>
+          <td>pii_scan</td>
+          <td class="mono">T1530</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/files/cardholder_export.csv</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/soc/samples/files/cardholder_export.csv:5</td>
+          <td class="mono">63</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Every dependency floats on a version range</b><div class="muted">No dependency is version-pinned</div></td>
+          <td>dependency_audit</td>
+          <td class="mono">T1195.001</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">manifests</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY:</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Action microsoft/setup-msbuild@v3 is a moving ref</b><div class="muted">Action pinned to a branch</div></td>
+          <td>ci_policy</td>
+          <td class="mono">T1195.002</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/.github/workflows/ci.yml</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/.github/workflows/ci.yml:469</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Action actions/upload-pages-artifact@v3 is a moving ref</b><div class="muted">Action pinned to a branch</div></td>
+          <td>ci_policy</td>
+          <td class="mono">T1195.002</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/.github/workflows/privacy-page.yml</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/.github/workflows/privacy-page.yml:67</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Action microsoft/setup-msbuild@v2 is a moving ref</b><div class="muted">Action pinned to a branch</div></td>
+          <td>ci_policy</td>
+          <td class="mono">T1195.002</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/.github/workflows/store-package.yml</td>
+          <td class="mono small">/home/user/BECETTI-SECURITY/.github/workflows/store-package.yml:63</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>rpcbind listening on 0.0.0.0:111</b><div class="muted">High-risk service exposed</div></td>
+          <td>socket_inventory</td>
+          <td class="mono">T1135</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">tcp:111</td>
+          <td class="mono small">/proc/net/tcp:</td>
+          <td class="mono">42</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>rpcbind listening on 0.0.0.0:111</b><div class="muted">High-risk service exposed</div></td>
+          <td>socket_inventory</td>
+          <td class="mono">T1135</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">udp:111</td>
+          <td class="mono small">/proc/net/tcp:</td>
+          <td class="mono">42</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>All resolvers are public DNS services</b><div class="muted">Only public DNS resolvers configured</div></td>
+          <td>dns_guard</td>
+          <td class="mono">T1557</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">8.8.8.8</td>
+          <td class="mono small">/etc/resolv.conf:</td>
+          <td class="mono">18</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>ssh_host_ecdsa_key is 505 bytes (expected &gt;= 1200)</b><div class="muted">Suspiciously small host key</div></td>
+          <td>tls_audit</td>
+          <td class="mono">T1552.004</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/etc/ssh/ssh_host_ecdsa_key</td>
+          <td class="mono small">/etc/ssh/ssh_host_ecdsa_key:</td>
+          <td class="mono">38</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>Custom root CA present: e2b-ca.crt</b><div class="muted">Locally installed root CA</div></td>
+          <td>tls_audit</td>
+          <td class="mono">T1553.004</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/usr/local/share/ca-certificates/e2b-ca.crt</td>
+          <td class="mono small">/usr/local/share/ca-certificates:</td>
+          <td class="mono">40</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>kernel.dmesg_restrict = 0 (expected 1)</b><div class="muted">Kernel tunable not hardened</div></td>
+          <td>kernel_hardening</td>
+          <td class="mono">T1082</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">kernel.dmesg_restrict</td>
+          <td class="mono small">/proc/sys/kernel/dmesg_restrict:</td>
+          <td class="mono">44</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>kernel.kptr_restrict = 0 (expected 1)</b><div class="muted">Kernel tunable not hardened</div></td>
+          <td>kernel_hardening</td>
+          <td class="mono">T1014</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">kernel.kptr_restrict</td>
+          <td class="mono small">/proc/sys/kernel/kptr_restrict:</td>
+          <td class="mono">44</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>net.ipv4.conf.all.accept_redirects = 1 (expected 0)</b><div class="muted">Kernel tunable not hardened</div></td>
+          <td>kernel_hardening</td>
+          <td class="mono">T1557</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">net.ipv4.conf.all.accept_redirects</td>
+          <td class="mono small">/proc/sys/net/ipv4/conf/all/accept_redirects:</td>
+          <td class="mono">44</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>net.ipv4.conf.all.send_redirects = 1 (expected 0)</b><div class="muted">Kernel tunable not hardened</div></td>
+          <td>kernel_hardening</td>
+          <td class="mono">T1557</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">net.ipv4.conf.all.send_redirects</td>
+          <td class="mono small">/proc/sys/net/ipv4/conf/all/send_redirects:</td>
+          <td class="mono">22</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>net.ipv4.conf.all.log_martians = 0 (expected 1)</b><div class="muted">Kernel tunable not hardened</div></td>
+          <td>kernel_hardening</td>
+          <td class="mono">T1046</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">net.ipv4.conf.all.log_martians</td>
+          <td class="mono small">/proc/sys/net/ipv4/conf/all/log_martians:</td>
+          <td class="mono">22</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>net.ipv6.conf.all.accept_ra = 1 (expected 0)</b><div class="muted">Kernel tunable not hardened</div></td>
+          <td>kernel_hardening</td>
+          <td class="mono">T1557</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">net.ipv6.conf.all.accept_ra</td>
+          <td class="mono small">/proc/sys/net/ipv6/conf/all/accept_ra:</td>
+          <td class="mono">44</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>kernel.unprivileged_bpf_disabled = 2 (expected 1)</b><div class="muted">Kernel tunable not hardened</div></td>
+          <td>kernel_hardening</td>
+          <td class="mono">T1055</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">kernel.unprivileged_bpf_disabled</td>
+          <td class="mono small">/proc/sys/kernel/unprivileged_bpf_disabled:</td>
+          <td class="mono">44</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>/dev/shm is mounted with exec enabled</b><div class="muted">/dev/shm allows exec</div></td>
+          <td>mount_audit</td>
+          <td class="mono">T1222.002</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">tmpfs on /dev/shm</td>
+          <td class="mono small">/proc/mounts:</td>
+          <td class="mono">41</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>/run is mounted with exec enabled</b><div class="muted">/run allows exec</div></td>
+          <td>mount_audit</td>
+          <td class="mono">T1222.002</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">tmpfs on /run</td>
+          <td class="mono small">/proc/mounts:</td>
+          <td class="mono">41</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF5C7C1f;color:#FF5C7C;border:1px solid #FF5C7C55">critical</span></td>
+          <td><b>mount is SUID root</b><div class="muted">Privileged shell/utility binary</div></td>
+          <td>suid_audit</td>
+          <td class="mono">T1548.001</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/usr/bin/mount</td>
+          <td class="mono small">/usr/bin/mount:</td>
+          <td class="mono">91</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF5C7C1f;color:#FF5C7C;border:1px solid #FF5C7C55">critical</span></td>
+          <td><b>umount is SUID root</b><div class="muted">Privileged shell/utility binary</div></td>
+          <td>suid_audit</td>
+          <td class="mono">T1548.001</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/usr/bin/umount</td>
+          <td class="mono small">/usr/bin/umount:</td>
+          <td class="mono">91</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>sshd PermitRootLogin yes</b><div class="muted">sshd PermitRootLogin is weak</div></td>
+          <td>ssh_hardening</td>
+          <td class="mono">T1078</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/etc/ssh/sshd_config</td>
+          <td class="mono small">/etc/ssh/sshd_config:123</td>
+          <td class="mono">69</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>sshd PasswordAuthentication yes</b><div class="muted">sshd PasswordAuthentication is weak</div></td>
+          <td>ssh_hardening</td>
+          <td class="mono">T1110</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/etc/ssh/sshd_config</td>
+          <td class="mono small">/etc/ssh/sshd_config:125</td>
+          <td class="mono">69</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF5C7C1f;color:#FF5C7C;border:1px solid #FF5C7C55">critical</span></td>
+          <td><b>sshd PermitEmptyPasswords yes</b><div class="muted">sshd PermitEmptyPasswords is weak</div></td>
+          <td>ssh_hardening</td>
+          <td class="mono">T1078</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/etc/ssh/sshd_config</td>
+          <td class="mono small">/etc/ssh/sshd_config:124</td>
+          <td class="mono">91</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#4CC9F01f;color:#4CC9F0;border:1px solid #4CC9F055">low</span></td>
+          <td><b>sshd X11Forwarding yes</b><div class="muted">sshd X11Forwarding is weak</div></td>
+          <td>ssh_hardening</td>
+          <td class="mono">T1021.004</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/etc/ssh/sshd_config</td>
+          <td class="mono small">/etc/ssh/sshd_config:90</td>
+          <td class="mono">21</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>PAM does not enforce password complexity</b><div class="muted">No password quality module</div></td>
+          <td>pam_policy</td>
+          <td class="mono">T1110.003</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/etc/pam.d/common-password</td>
+          <td class="mono small">/etc/pam.d/common-password:</td>
+          <td class="mono">69</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FF9F451f;color:#FF9F45;border:1px solid #FF9F4555">high</span></td>
+          <td><b>Failed logins never lock an account</b><div class="muted">No account lockout policy</div></td>
+          <td>pam_policy</td>
+          <td class="mono">T1110.001</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/etc/pam.d/common-auth</td>
+          <td class="mono small">/etc/pam.d/common-auth:</td>
+          <td class="mono">69</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>No pam_pwhistory entry in common-password</b><div class="muted">Password reuse is not prevented</div></td>
+          <td>pam_policy</td>
+          <td class="mono">T1110.003</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/etc/pam.d/common-password</td>
+          <td class="mono small">/etc/pam.d/common-password:</td>
+          <td class="mono">41</td>
+        </tr>
+        <tr>
+          <td><span class="sev" style="background:#FFD1661f;color:#FFD166;border:1px solid #FFD16655">medium</span></td>
+          <td><b>/var/log/dpkg.log untouched for 4289.6 hours</b><div class="muted">Log stopped being written</div></td>
+          <td>log_health</td>
+          <td class="mono">T1562.002</td>
+          <td class="mono">e2b.local</td>
+          <td class="mono small">/var/log/dpkg.log</td>
+          <td class="mono small">/var/log/dpkg.log:</td>
+          <td class="mono">37</td>
+        </tr></tbody></table>
+
+<footer>Every row above is traceable to the engine, executable and telemetry offset shown.
+Engines that could not execute are reported as such rather than omitted.</footer>
+</div></body></html>

@@ -31,6 +31,7 @@ import complianceRoutes from './routes/compliance.js';
 import integrationRoutes from './routes/integrations.js';
 import adminRoutes from './routes/admin.js';
 import dashboardRoutes from './routes/dashboard.js';
+import socRoutes from './routes/soc.js';
 import healthRoutes from './routes/health.js';
 import { registerConsole } from './lib/static-console.js';
 import frontierRoutes from './routes/frontier.js';
@@ -339,6 +340,7 @@ export async function buildApp(deps) {
   await app.register(integrationRoutes, { prefix: '/api/v1/integrations' });
   await app.register(adminRoutes, { prefix: '/api/v1/admin' });
   await app.register(dashboardRoutes, { prefix: '/api/v1/dashboard' });
+  await app.register(socRoutes, { prefix: '/api/v1/soc' });
   await app.register(frontierRoutes, { prefix: '/api/v1' });
   await app.register(enterpriseRoutes, { prefix: '/api/v1' });
 
