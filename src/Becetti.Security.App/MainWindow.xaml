@@ -244,56 +244,178 @@
                 <Border Background="{StaticResource HeaderGradientBrush}"
                         BorderBrush="{StaticResource ShellDividerBrush}"
                         BorderThickness="0,0,0,1"
-                        Padding="20,12,20,12">
+                        Padding="20,10,20,10">
                     <Grid>
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0"
-                                Width="40" Height="40"
-                                CornerRadius="10"
-                                Background="{StaticResource CardElevatedBrush}"
-                                BorderBrush="{StaticResource HeroBorderBrush}"
-                                BorderThickness="1"
-                                Padding="4"
-                                Margin="0,0,14,0"
-                                VerticalAlignment="Center">
-                            <Image Source="Assets/Square150x150Logo.png" Stretch="Uniform" />
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                            <TextBlock x:Uid="AppHeaderTitle"
-                                       helpers:Loc.Uid="AppHeaderTitle"
-                                       Text="BECETTI SECURITY"
-                                       FontSize="18"
-                                       FontWeight="Bold"
-                                       CharacterSpacing="80"
-                                       Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock x:Uid="AppHeaderSubtitle"
-                                       helpers:Loc.Uid="AppHeaderSubtitle"
-                                       Text="Advanced Protection for Windows"
-                                       FontSize="12"
-                                       Foreground="{StaticResource ElectricBlueBrush}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <!-- Instant Command Palette Trigger Pill -->
-                            <Button x:Name="CommandPaletteButton"
-                                    Click="CommandPaletteButton_Click"
-                                    Background="#121824"
-                                    BorderBrush="#223047"
+
+                        <!-- Left: shield logo + product wordmark -->
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <Border Width="38" Height="38"
+                                    CornerRadius="10"
+                                    Background="{StaticResource CardElevatedBrush}"
+                                    BorderBrush="{StaticResource HeroBorderBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="8"
-                                    Padding="12,6"
-                                    ToolTipService.ToolTip="Command Palette (Ctrl+K)">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE721;" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
-                                    <TextBlock x:Uid="CommandPaletteTriggerLabel" helpers:Loc.Uid="CommandPaletteTriggerLabel" Text="Quick Search" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                                    <Border Background="#1B2538" CornerRadius="4" Padding="6,1">
-                                        <TextBlock Text="Ctrl+K" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource ElectricBlueBrush}" />
-                                    </Border>
+                                    Padding="4">
+                                <Image Source="Assets/Square150x150Logo.png" Stretch="Uniform" />
+                            </Border>
+                            <StackPanel VerticalAlignment="Center" Spacing="0">
+                                <TextBlock x:Uid="AppHeaderTitle"
+                                           helpers:Loc.Uid="AppHeaderTitle"
+                                           Text="BECETTI SECURITY"
+                                           FontSize="15"
+                                           FontWeight="Bold"
+                                           CharacterSpacing="80"
+                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock x:Uid="AppHeaderSubtitle"
+                                           helpers:Loc.Uid="AppHeaderSubtitle"
+                                           Text="Advanced Protection for Windows"
+                                           FontSize="10.5"
+                                           Foreground="{StaticResource ElectricBlueBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Left section: global quick-search bar (Ctrl+K) -->
+                        <Button Grid.Column="1"
+                                x:Name="CommandPaletteButton"
+                                Click="CommandPaletteButton_Click"
+                                Background="{StaticResource CardBackgroundBrush}"
+                                BorderBrush="{StaticResource SubtleBorderColor}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,7"
+                                Margin="18,0,0,0"
+                                VerticalAlignment="Center"
+                                ToolTipService.ToolTip="Global quick search (Ctrl+K)">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE721;" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock x:Uid="HeaderSearch"
+                                           helpers:Loc.Uid="HeaderSearch"
+                                           Text="Search IOCs, SHA-256, IPs, Rules..."
+                                           FontSize="12"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           VerticalAlignment="Center"
+                                           MaxWidth="230"
+                                           TextTrimming="CharacterEllipsis" />
+                                <Border Background="{StaticResource CardElevatedBrush}" CornerRadius="4" Padding="6,1">
+                                    <TextBlock Text="Ctrl+K" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource ElectricBlueBrush}" />
+                                </Border>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Center navigation pills (segmented) -->
+                        <StackPanel Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    Spacing="6"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                            <Button x:Name="NavPillDashboard"
+                                    Tag="Dashboard"
+                                    Click="NavPill_Click"
+                                    Style="{StaticResource NavPillButtonStyle}"
+                                    ToolTipService.ToolTip="Dashboard (Overview)">
+                                <TextBlock x:Uid="NavPillDashboard" helpers:Loc.Uid="NavPillDashboard" Text="Dashboard" FontSize="12" />
+                            </Button>
+                            <Button x:Name="NavPillEngines"
+                                    Tag="MultiEngineAv"
+                                    Click="NavPill_Click"
+                                    Style="{StaticResource NavPillButtonStyle}"
+                                    ToolTipService.ToolTip="Engines (YARA, Sigma, Sysmon, Defender, OSQuery, Zeek)">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock x:Name="NavPillEnginesText"
+                                               Text="Engines (0 Active)" FontSize="12"
+                                               Style="{StaticResource TabularTextStyle}" />
                                 </StackPanel>
                             </Button>
+                            <Button x:Name="NavPillGeo"
+                                    Tag="GlobalIntel"
+                                    Click="NavPill_Click"
+                                    Style="{StaticResource NavPillButtonStyle}"
+                                    ToolTipService.ToolTip="GeoIP &amp; Network (live outbound traffic &amp; abuse.ch feeds)">
+                                <TextBlock x:Uid="NavPillGeo" helpers:Loc.Uid="NavPillGeo" Text="GeoIP &amp; Network" FontSize="12" />
+                            </Button>
+                            <Button x:Name="NavPillEndpoints"
+                                    Tag="EdrCenter"
+                                    Click="NavPill_Click"
+                                    Style="{StaticResource NavPillButtonStyle}"
+                                    ToolTipService.ToolTip="Endpoints &amp; Assets (Hardening, FIM, Persistence, Quarantine)">
+                                <TextBlock x:Uid="NavPillEndpoints" helpers:Loc.Uid="NavPillEndpoints" Text="Endpoints &amp; Assets" FontSize="12" />
+                            </Button>
+                        </StackPanel>
+
+                        <!-- Right: engine health, theme toggle, notifications, language -->
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+
+                            <!-- Live engine health badge -->
+                            <Border Style="{StaticResource ShellBadgeStyle}" VerticalAlignment="Center" Padding="10,4">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <Ellipse x:Name="EngineHealthDot" Width="8" Height="8" Fill="{StaticResource MinorBrush}" />
+                                    <TextBlock x:Name="EngineHealthText"
+                                               Text="All 0 Engines Online"
+                                               FontSize="11.5"
+                                               Style="{StaticResource TabularTextStyle}"
+                                               Foreground="{StaticResource TextPrimaryBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Theme toggle (dark / light) -->
+                            <Button x:Name="ThemeToggleButton"
+                                    Style="{StaticResource HeaderIconButtonStyle}"
+                                    Click="ThemeToggleButton_Click"
+                                    ToolTipService.ToolTip="Switch to light theme">
+                                <FontIcon x:Name="ThemeToggleIcon" Glyph="&#xE945;" FontSize="15" />
+                            </Button>
+
+                            <!-- Notification bell with unread threat badge -->
+                            <Button x:Name="NotificationsButton"
+                                    Style="{StaticResource HeaderIconButtonStyle}"
+                                    Click="NotificationsButton_Click"
+                                    ToolTipService.ToolTip="Unread threat alerts">
+                                <Grid>
+                                    <FontIcon Glyph="&#xE714;" FontSize="15" />
+                                    <Border x:Name="NotificationsBadge"
+                                            Background="{StaticResource CriticalBrush}"
+                                            CornerRadius="7"
+                                            Padding="4,0"
+                                            MinWidth="14"
+                                            Height="14"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Top"
+                                            Margin="8,-6,0,0"
+                                            Visibility="Collapsed">
+                                        <TextBlock x:Name="NotificationsCount"
+                                                   Text="0"
+                                                   FontSize="9"
+                                                   FontWeight="Bold"
+                                                   Foreground="White"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   Style="{StaticResource TabularTextStyle}" />
+                                    </Border>
+                                </Grid>
+                            </Button>
+
+                            <!-- Language switcher (EN / AR / FR / ES / DE / TR) -->
+                            <Button x:Name="LanguageButton"
+                                    Style="{StaticResource HeaderIconButtonStyle}"
+                                    ToolTipService.ToolTip="Language">
+                                <FontIcon Glyph="&#xE774;" FontSize="15" />
+                                <Button.Flyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem Text="English" Tag="en" Click="OnHeaderLanguage_Click" />
+                                        <MenuFlyoutItem Text="العربية (RTL)" Tag="ar" Click="OnHeaderLanguage_Click" />
+                                        <MenuFlyoutItem Text="Français" Tag="fr" Click="OnHeaderLanguage_Click" />
+                                        <MenuFlyoutItem Text="Español" Tag="es" Click="OnHeaderLanguage_Click" />
+                                        <MenuFlyoutItem Text="Deutsch" Tag="de" Click="OnHeaderLanguage_Click" />
+                                        <MenuFlyoutItem Text="Türkçe" Tag="tr" Click="OnHeaderLanguage_Click" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+
                             <Button x:Name="HelpButton" Style="{StaticResource HeaderIconButtonStyle}" Click="HelpButton_Click" ToolTipService.ToolTip="Help">
                                 <FontIcon Glyph="&#xE897;" FontSize="15" />
                             </Button>

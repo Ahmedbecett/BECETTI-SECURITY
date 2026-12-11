@@ -153,6 +153,7 @@ public partial class App : Application
         services.AddSingleton<IIncidentCorrelationService, IncidentCorrelationService>();
         services.AddSingleton<Services.IAiTriageNavigator, Services.AiTriageNavigator>();
         services.AddSingleton<LocalizationService>();
+        services.AddSingleton<Services.ThemeService>();
         services.AddSingleton<Services.SystemTrayService>();
         services.AddSingleton<Services.SoundService>();
         services.AddSingleton<Services.SpeechService>();
@@ -279,6 +280,9 @@ public partial class App : Application
         // and synchronize our live LocalizationService catalog with the loaded setting.
         ApplyLanguageOverride(settings.Current.Language);
         Services.GetRequiredService<LocalizationService>().SyncFromSettings();
+
+        // Apply the persisted Obsidian/Light theme before any window paints.
+        Services.GetRequiredService<Services.ThemeService>().SyncFromSettings();
 
         var cloud = Services.GetRequiredService<ICloudService>();
         if (cloud is CloudService concreteCloud)

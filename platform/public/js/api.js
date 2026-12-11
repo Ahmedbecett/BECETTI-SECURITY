@@ -251,3 +251,33 @@ export async function switchWorkspace(tenantId) {
   rememberWorkspace(tenantId);
   return data.tenant;
 }
+
+/**
+ * SSE-style live stream over fetch (not EventSource) so the bearer token
+ * stays in headers and never lands in a URL or storage. Yields parsed
+ * `event:` frames; the connection closes at the end of the stream.
+ */
+export async function stream(path, { onEvent, idle = 30 * 60 } = {}) {
+  const base = BASE + path + (path.includes('?') ? '&' : '?') + `idle=${idle}`;
+  const response = await fetch(base, { headers: authHeaders() });
+  if (!response.ok) throw await readError(response);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let split = buffer.indexOf('\n\n');
+    while (split >= 0) {
+      const frame = buffer.slice(0, split);
+      buffer = buffer.slice(split + 2);
+      if (!frame.startsWith(':') && frame.includes('data:')) {
+        const type = (frame.match(/^event:\s*(.+)$/m) ?? [null, 'message'])[1];
+        const payload = frame.split('data:').slice(1).join('data:').trim();
+        try { onEvent?.(type, JSON.parse(payload)); } catch { /* skip malformed */ }
+      }
+      split = buffer.indexOf('\n\n');
+    }
+  }
+}

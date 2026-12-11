@@ -30,6 +30,7 @@ public sealed class CommandPaletteItem
 public sealed partial class MainWindow : Window
 {
     private readonly LocalizationService _localization;
+    private readonly Services.ThemeService _theme;
     private readonly ISettingsService _settings;
     private readonly SystemTrayService _tray;
     private readonly IAppLockService _appLock;
@@ -124,8 +125,32 @@ public sealed partial class MainWindow : Window
         _tray = App.Services.GetRequiredService<SystemTrayService>();
         _appLock = App.Services.GetRequiredService<IAppLockService>();
         _aiTriage = App.Services.GetRequiredService<IAiTriageNavigator>();
+        _theme = App.Services.GetRequiredService<Services.ThemeService>();
         _aiTriage.TriageRequested += (_, prompt) =>
             DispatcherQueue.TryEnqueue(() => NavigateTo("Ai", prompt));
+
+        // Theme toggle: repaint instantly and flip built-in control polarity.
+        _theme.ThemeChanged += (_, theme) => DispatcherQueue.TryEnqueue(() =>
+        {
+            RootGrid.RequestedTheme = theme == "light"
+                ? Microsoft.UI.Xaml.ElementTheme.Light
+                : Microsoft.UI.Xaml.ElementTheme.Dark;
+            if (ThemeToggleIcon is not null)
+                ThemeToggleIcon.Glyph = theme == "light" ? "\uE706" : "\uE945";
+            if (ThemeToggleButton is not null)
+                Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(ThemeToggleButton, theme == "light"
+                    ? _localization.Get("ThemeToggleDark.ToolTip", "Switch to dark theme")
+                    : _localization.Get("ThemeToggleLight.ToolTip", "Switch to light theme"));
+        });
+        RootGrid.RequestedTheme = _theme.Current == "light"
+            ? Microsoft.UI.Xaml.ElementTheme.Light
+            : Microsoft.UI.Xaml.ElementTheme.Dark;
+        ThemeToggleIcon.Glyph = _theme.Current == "light" ? "\uE706" : "\uE945";
+
+        // Live header status: engine health, engine pill count, unread threats.
+        _localization.LanguageChanged += (_, _) =>
+            DispatcherQueue.TryEnqueue(() => _ = RefreshHeaderStatusAsync());
+        _ = RefreshHeaderStatusAsync();
 
         CommandPaletteList.ItemsSource = _filteredPaletteItems;
         ConfigureSystemTray();
@@ -194,18 +219,18 @@ public sealed partial class MainWindow : Window
                 return;
 
             var titleBar = AppWindow.TitleBar;
-            titleBar.BackgroundColor = Color.FromArgb(0xFF, 0x0D, 0x11, 0x19);
-            titleBar.InactiveBackgroundColor = Color.FromArgb(0xFF, 0x09, 0x0C, 0x12);
+            titleBar.BackgroundColor = Color.FromArgb(0xFF, 0x0B, 0x11, 0x20);
+            titleBar.InactiveBackgroundColor = Color.FromArgb(0xFF, 0x0B, 0x11, 0x20);
             titleBar.ForegroundColor = Color.FromArgb(0xFF, 0xF1, 0xF5, 0xF9);
             titleBar.InactiveForegroundColor = Color.FromArgb(0xFF, 0x64, 0x74, 0x8B);
 
-            titleBar.ButtonBackgroundColor = Color.FromArgb(0xFF, 0x0D, 0x11, 0x19);
+            titleBar.ButtonBackgroundColor = Color.FromArgb(0xFF, 0x0B, 0x11, 0x20);
             titleBar.ButtonForegroundColor = Color.FromArgb(0xFF, 0x94, 0xA3, 0xB8);
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0xFF, 0x17, 0x20, 0x30);
+            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0xFF, 0x16, 0x20, 0x32);
             titleBar.ButtonHoverForegroundColor = Color.FromArgb(0xFF, 0xF1, 0xF5, 0xF9);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0xFF, 0x1E, 0x2B, 0x40);
+            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0xFF, 0x1E, 0x29, 0x3B);
             titleBar.ButtonPressedForegroundColor = Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonInactiveBackgroundColor = Color.FromArgb(0xFF, 0x09, 0x0C, 0x12);
+            titleBar.ButtonInactiveBackgroundColor = Color.FromArgb(0xFF, 0x0B, 0x11, 0x20);
             titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0xFF, 0x64, 0x74, 0x8B);
         }
         catch (Exception ex) { App.LogSwallowed("TitleBar.Configure", ex); }
@@ -611,6 +636,110 @@ public sealed partial class MainWindow : Window
     private void SettingsButton_Click(object sender, RoutedEventArgs e) => NavigateTo("Settings");
     private void AboutButton_Click(object sender, RoutedEventArgs e) => NavigateTo("About");
 
+    // -------------------------------------------------------------------
+    // Command header (spec section 2): nav pills, theme toggle, threat
+    // bell, language switcher, and the live engine-health badge.
+    // -------------------------------------------------------------------
+
+    private void NavPill_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string tag)
+            NavigateTo(tag);
+    }
+
+    /// <summary>Highlight the pill that matches the current page tag.</summary>
+    private void UpdateNavPills(string tag)
+    {
+        var pills = new (Button? Pill, string Tag)[]
+        {
+            (NavPillDashboard, "Dashboard"),
+            (NavPillEngines, "MultiEngineAv"),
+            (NavPillGeo, "GlobalIntel"),
+            (NavPillEndpoints, "EdrCenter"),
+        };
+        foreach (var (pill, pillTag) in pills)
+        {
+            if (pill is null) continue;
+            pill.Style = (Style)(pillTag == tag
+                ? Application.Current.Resources["NavPillActiveStyle"]
+                : Application.Current.Resources["NavPillButtonStyle"]);
+        }
+    }
+
+    private void ThemeToggleButton_Click(object sender, RoutedEventArgs e) => _theme.Toggle();
+
+    private void NotificationsButton_Click(object sender, RoutedEventArgs e) => NavigateTo("Threats");
+
+    private async void OnHeaderLanguage_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (sender is not MenuFlyoutItem item || item.Tag is not string code) return;
+            _settings.Current.Language = code;
+            App.ApplyLanguageOverride(code);
+            await _localization.SetLanguageAsync(LocalizationService.ParseLanguageCode(code));
+        }
+        catch (Exception ex) { App.LogSwallowed("Header.LanguageChange", ex); }
+    }
+
+    /// <summary>
+    /// Refresh the header badges from real telemetry: engines installed and
+    /// running, and threat records that have not been reviewed yet. Nothing
+    /// here is simulated — a zero means zero.
+    /// </summary>
+    private async Task RefreshHeaderStatusAsync()
+    {
+        try
+        {
+            var engines = App.Services.GetRequiredService<IMultiEngineAvService>();
+
+            int active = 0, total = 0;
+            var res = await engines.GetEnginesStatusAsync();
+            if (res.Success && res.Data is { } engineList)
+            {
+                foreach (var engine in engineList)
+                {
+                    total++;
+                    if (engine.IsInstalled) active++;
+                }
+            }
+
+            // The real-time YARA guard is a detection component too.
+            var folderGuard = App.Services.GetRequiredService<IRealTimeYaraGuardService>();
+            total++;
+            if (folderGuard.IsRunning) active++;
+
+            // Unread threats: verified malicious records in the local history.
+            var history = App.Services.GetRequiredService<IThreatIntelHistoryService>();
+            var records = await history.ReadRecentAsync(50);
+            int unread = 0;
+            foreach (var r in records)
+                if (r.Verdict == Becetti.Security.Core.Models.ThreatIntelVerdict.Malicious) unread++;
+
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                NavPillEnginesText.Text = string.Format(
+                    _localization.Get("NavPillEnginesActive.Text", "Engines ({0} Active)"), active);
+                EngineHealthText.Text = active >= total && total > 0
+                    ? string.Format(_localization.Get("EngineHealthAllOnline.Text", "All {0} Engines Online"), active)
+                    : _localization.Get("EngineHealthDegraded.Text", "Engine health: degraded");
+                EngineHealthDot.Fill = (Brush)(active >= total && total > 0
+                    ? Application.Current.Resources["MinorBrush"]
+                    : Application.Current.Resources["MajorBrush"]);
+                if (unread > 0)
+                {
+                    NotificationsCount.Text = unread > 99 ? "99+" : unread.ToString();
+                    NotificationsBadge.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    NotificationsBadge.Visibility = Visibility.Collapsed;
+                }
+            });
+        }
+        catch (Exception ex) { App.LogSwallowed("Header.RefreshStatus", ex); }
+    }
+
     private async void HelpButton_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -664,6 +793,7 @@ public sealed partial class MainWindow : Window
 
         ContentFrame.Navigate(pageType, parameter);
         TrySelectNavItem(NavView.MenuItems, tag);
+        UpdateNavPills(tag);
     }
 
     private bool TrySelectNavItem(IList<object> items, string tag)

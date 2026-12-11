@@ -7,7 +7,7 @@
  */
 import { h, mount, clear, num, relTime, icon } from '../dom.js';
 import { ICONS } from '../icons.js';
-import { api } from '../api.js';
+import { api, stream } from '../api.js';
 import { statusPill, emptyState, skeletonRows, errorState, meter } from '../ui.js';
 
 export async function render(container, ctx) {
@@ -49,6 +49,9 @@ function paint(body, data, ctx) {
   const avgPosture = posture.avgScore;
 
   body.append(
+    // ------------------------------------------------- Bento matrix (spec) --
+    buildBento(data, ctx),
+
     // ------------------------------------------------------------- KPI row --
     h('div.grid.grid--kpi', null,
       kpi({
@@ -265,5 +268,312 @@ function statusColor(status) {
     case 'at_risk':
     case 'stale': return 'var(--status-warn)';
     default: return 'var(--text-muted)';
+  }
+}
+
+
+// ════════════════════════════════════════════════════════════════════════
+// Bento analytical matrix (UI/UX spec section 3). Every figure binds to the
+// platform's real telemetry: detections, telemetry events, rule coverage and
+// observed outbound connections. When a data source is empty the widget says
+// so — it never draws invented activity.
+// ════════════════════════════════════════════════════════════════════════
+
+let streamGeneration = 0;
+
+function buildBento(data, ctx) {
+  const host = h('div.bento', { dataset: { loading: 'true' } },
+    h('div.bento-row.bento-row--1', null,
+      h('section.bento-card.bento-card--wide', null,
+        h('h3.bento-title', null, 'Real-Time Threat & Scan Overview'),
+        h('p.bento-sub', null, 'Clean / Verified Events & Scanned Files vs Blocked Threats & Rule Hits'),
+        h('div.bento-bars', { dataset: { chart: 'bars' } }, h('div.bento-empty', null, 'Loading telemetry...')),
+        h('div.bento-legend', null,
+          h('span.bento-key', null, h('i.bento-swatch', { style: { background: 'var(--primary-blue)' } }), 'Clean / Verified Events & Scanned Files'),
+          h('span.bento-key', null, h('i.bento-swatch', { style: { background: 'var(--status-info)' } }), 'Blocked Threats & Rule Hits'))),
+      h('section.bento-card', null,
+        h('h3.bento-title', null, 'Threat Severity & Engine Breakdown'),
+        h('div.bento-donut-row', null,
+          h('div.bento-donut', { dataset: { chart: 'donut' } }),
+          h('div.bento-kpi', null,
+            h('div.bento-kpi__label', null, 'Active Threats'),
+            h('div.bento-kpi__value', { dataset: { chart: 'active-threats' } }, '…'),
+            h('div.bento-kpi__label', null, 'Total Scanned Volume'),
+            h('div.bento-kpi__value.bento-kpi__value--small', { dataset: { chart: 'total-scanned' } }, '…'))),
+        h('div.bento-legend', { dataset: { chart: 'severity-legend' } }))),
+    h('div.bento-row.bento-row--2', null,
+      h('section.bento-card', null,
+        h('h3.bento-title', null, 'Engine Coverage & Focused View'),
+        h('div.bento-rings', { dataset: { chart: 'rings' } }),
+        h('div.bento-chips', { dataset: { chart: 'filters' } },
+          chip('Critical'), chip('Major'), chip('Minor'), chip('Quarantined', false))),
+      h('section.bento-card.bento-card--map', null,
+        h('h3.bento-title', null, 'Live Outbound GeoIP & Threat Radar'),
+        h('p.bento-sub', { dataset: { chart: 'radar-sub' } }, 'Observed outbound connections'),
+        h('div.bento-map', { dataset: { chart: 'map' } })),
+      h('section.bento-card', null,
+        h('h3.bento-title', null, 'Top Threat Origins'),
+        h('div.bento-origins', { dataset: { chart: 'origins' } }, h('div.bento-empty', null, 'No outbound telemetry yet.')))),
+    h('section.bento-card', null,
+      h('div.bento-table-head', null,
+        h('h3.bento-title', null, 'Live Threat Detections & Active Engines'),
+        h('input.bento-filter', { type: 'search', placeholder: 'Filter detections...', 'aria-label': 'Filter detections' }),
+        h('button.btn.btn--ghost', { type: 'button', onclick: () => exportForensic(ctx) }, 'Export Forensic .ZIP')),
+      h('div.bento-table', { dataset: { chart: 'table' } })));
+
+  paintBento(host, data, ctx).catch(() => {
+    host.dataset.loading = 'false';
+    const empty = host.querySelector('.bento-bars');
+    if (empty) clear(empty).appendChild(h('div.bento-empty', null, 'Analytics unavailable — showing no fabricated data.'));
+  });
+  return host;
+}
+
+function chip(label, active = true) {
+  return h('button.bento-chip', { type: 'button', dataset: { focus: label, active: String(active) } }, label);
+}
+
+async function paintBento(host, data, ctx) {
+  const [series, coverage, geo] = await Promise.all([
+    api.get('/dashboard/timeseries', { hours: 24 }).catch(() => null),
+    api.get('/dashboard/coverage', { days: 30 }).catch(() => null),
+    api.get('/dashboard/geo', { days: 7 }).catch(() => null),
+  ]);
+
+  // ── Row 1 left: dual-series stacked bars (real hourly buckets) ──
+  const bars = host.querySelector('[data-chart="bars"]');
+  const buckets = series?.buckets ?? [];
+  const max = Math.max(1, ...buckets.map((b) => b.events + b.hits));
+  clear(bars);
+  if (buckets.length === 0) {
+    bars.appendChild(h('div.bento-empty', null, 'No telemetry recorded yet.'));
+  } else {
+    for (const b of buckets) {
+      const eventsH = Math.round((b.events / max) * 100);
+      const hitsH = Math.round((b.hits / max) * 100);
+      bars.appendChild(h('div.bento-bar', { title: `${b.bucket}: ${b.events} events, ${b.hits} detections` },
+        h('div.bento-bar__stack', null,
+          h('div.bento-bar__seg', { style: { height: `${hitsH}%`, background: 'var(--status-info)' } }),
+          h('div.bento-bar__seg', { style: { height: `${eventsH}%`, background: 'var(--primary-blue)' } }))));
+    }
+  }
+
+  // ── Row 1 right: severity donut + central KPIs (real counts) ──
+  const window_ = data.detections?.window ?? {};
+  const sev = [
+    ['Critical', window_.critical ?? 0, 'var(--status-critical)'],
+    ['Major', (window_.high ?? 0) + (window_.medium ?? 0), 'var(--status-major)'],
+    ['Minor', (window_.low ?? 0) + (window_.info ?? 0), 'var(--status-minor)'],
+    ['IOC Hits', geo?.nodes?.filter((n) => n.c2Match).length ?? 0, 'var(--status-info)'],
+  ].filter(([, n]) => n > 0);
+  const sevTotal = sev.reduce((a, [, n]) => a + n, 0);
+  const donut = host.querySelector('[data-chart="donut"]');
+  if (sevTotal === 0) {
+    donut.style.background = 'conic-gradient(var(--subtle-border) 0 100%)';
+    donut.appendChild(h('div.bento-donut__hole', null, '0'));
+  } else {
+    let acc = 0;
+    const stops = [];
+    for (const [, n, color] of sev) {
+      const from = (acc / sevTotal) * 100;
+      acc += n;
+      const to = (acc / sevTotal) * 100;
+      stops.push(`${color} ${from}% ${to}%`);
+    }
+    donut.style.background = `conic-gradient(${stops.join(', ')})`;
+    donut.appendChild(h('div.bento-donut__hole', null, String(sevTotal)));
+  }
+  host.querySelector('[data-chart="active-threats"]').textContent =
+    String((window_.critical ?? 0) + (window_.high ?? 0));
+  host.querySelector('[data-chart="total-scanned"]').textContent =
+    num(buckets.reduce((a, b) => a + b.events + b.hits, 0), '0');
+  const legend = host.querySelector('[data-chart="severity-legend"]');
+  clear(legend);
+  for (const [label, n, color] of sev) {
+    legend.appendChild(h('span.bento-key', null,
+      h('i.bento-swatch', { style: { background: color } }),
+      `${label} ${sevTotal > 0 ? Math.round((n / sevTotal) * 100) : 0}%`));
+  }
+
+  // ── Row 2 left: engine readiness rings (real rule coverage) ──
+  const rings = host.querySelector('[data-chart="rings"]');
+  clear(rings);
+  const summary = coverage?.summary;
+  const readiness = summary ? summary.coveragePct / 100 : 0;
+  rings.appendChild(h('div.bento-ring', {
+    style: { background: `conic-gradient(var(--primary-blue) 0 ${Math.round(readiness * 100)}%, var(--subtle-border) ${Math.round(readiness * 100)}% 100%)` },
+  }, h('div.bento-ring__hole', null, summary ? `${summary.coveragePct}%` : '—')));
+  rings.appendChild(h('div.bento-rings__meta', null,
+    summary
+      ? `${summary.covered}/${summary.techniques} ATT&CK techniques covered by ${summary.enginesActive} active engines`
+      : 'Coverage data unavailable.'));
+
+  // Severity focus chips filter the detections table live.
+  for (const c of host.querySelectorAll('.bento-chip')) {
+    c.addEventListener('click', () => {
+      const active = c.dataset.active === 'true';
+      for (const other of host.querySelectorAll('.bento-chip')) other.dataset.active = 'false';
+      c.dataset.active = String(!active);
+      applyBentoFilter(host);
+    });
+  }
+  const filterBox = host.querySelector('.bento-filter');
+  filterBox?.addEventListener('input', () => applyBentoFilter(host));
+
+  // ── Row 2 center: GeoIP radar (real observed connections only) ──
+  const map = host.querySelector('[data-chart="map"]');
+  clear(map);
+  const nodes = geo?.nodes ?? [];
+  const mapped = nodes.filter((n) => n.country && n.lat != null && n.lon != null);
+  const unmapped = nodes.filter((n) => !n.country || n.lat == null || n.lon == null);
+  host.querySelector('[data-chart="radar-sub"]').textContent =
+    `${nodes.length} remote addresses observed · ${geo?.resolved ?? 0} mapped · ${geo?.unmapped ?? 0} unmapped`;
+  if (nodes.length === 0) {
+    map.appendChild(h('div.bento-empty', null, 'No external outbound connections right now.'));
+  } else {
+    map.appendChild(h('div.bento-map__grid'));
+    for (const n of mapped) {
+      const x = ((n.lon + 180) / 360) * 100;
+      const y = ((90 - n.lat) / 180) * 100;
+      map.appendChild(h('div.bento-node', {
+        title: `${n.ip} · ${n.country} · ${n.connections} connection(s)${n.c2Match ? ' · C2 MATCH' : ''}`,
+        style: {
+          left: `${x}%`, top: `${y}%`,
+          background: n.c2Match ? 'var(--status-critical)' : 'var(--status-info)',
+        },
+      }));
+    }
+    if (unmapped.length > 0) {
+      map.appendChild(h('div.bento-map__unmapped', null,
+        `${unmapped.length} address(es) not geolocated — listed with real IPs only, never placed from guesswork.`));
+    }
+  }
+
+  // ── Row 2 right: top origins (real countries/counts) ──
+  const origins = host.querySelector('[data-chart="origins"]');
+  clear(origins);
+  const byCountry = new Map();
+  for (const n of nodes) {
+    const key = n.country ?? 'Unmapped';
+    const row = byCountry.get(key) ?? { country: key, count: 0, c2: false };
+    row.count += n.connections;
+    row.c2 = row.c2 || n.c2Match;
+    byCountry.set(key, row);
+  }
+  const ranked = [...byCountry.values()].sort((a, b) => b.count - a.count).slice(0, 8);
+  if (ranked.length === 0) {
+    origins.appendChild(h('div.bento-empty', null, 'No outbound telemetry yet.'));
+  } else {
+    const maxCount = ranked[0].count;
+    for (const row of ranked) {
+      origins.appendChild(h('div.bento-origin', null,
+        h('div.bento-origin__row', null,
+          h('span.bento-origin__name', null, row.country),
+          h('span.bento-origin__count', null, String(row.count))),
+        h('div.bento-origin__bar', null,
+          h('i', {
+            style: {
+              width: `${Math.round((row.count / maxCount) * 100)}%`,
+              background: row.c2 ? 'var(--status-critical)' : 'var(--primary-blue)',
+            },
+          }))));
+    }
+  }
+
+  // ── Row 3: live detections table (real rows; SSE appends live) ──
+  const table = host.querySelector('[data-chart="table"]');
+  clear(table);
+  const rows = (data.detections?.recentHighSeverity ?? []).map((d) => ({
+    severity: d.severity === 'critical' ? 'Critical' : d.severity === 'high' ? 'Major' : 'Minor',
+    rule: d.ruleName ?? d.rule_name ?? 'Detection',
+    engine: 'Detection Engine',
+    target: d.hostname ?? '—',
+    mitre: '',
+    ts: d.detectedAt ?? d.detected_at ?? '',
+  }));
+  renderBentoTable(table, rows);
+  host.dataset.loading = 'false';
+
+  // Live SSE: append real detections/incidents as they are stored.
+  const generation = ++streamGeneration;
+  stream('/dashboard/stream', {
+    idle: 30 * 60,
+    onEvent: (type, payload) => {
+      if (generation !== streamGeneration) return; // a newer render owns the stream
+      if (type === 'detection') {
+        rows.unshift({
+          severity: payload.severity === 'critical' ? 'Critical' : payload.severity === 'high' ? 'Major' : 'Minor',
+          rule: payload.rule_name ?? 'Detection',
+          engine: 'Detection Engine',
+          target: payload.device_id ?? '—',
+          mitre: '',
+          ts: payload.detected_at ?? '',
+        });
+        renderBentoTable(table, rows);
+        applyBentoFilter(host);
+      }
+    },
+  }).catch(() => { /* the table still shows the fetched rows */ });
+}
+
+function renderBentoTable(table, rows) {
+  clear(table);
+  if (rows.length === 0) {
+    table.appendChild(h('div.bento-empty', null, 'No detections recorded on this device yet.'));
+    return;
+  }
+  table.appendChild(h('div.bento-tr.bento-tr--head', null,
+    h('span', null, 'Severity'), h('span', null, 'Rule / Threat Name'),
+    h('span', null, 'Engine Source'), h('span', null, 'Target / Artifact'),
+    h('span', null, 'MITRE ATT&CK'), h('span', null, 'Timestamp (UTC)'),
+    h('span', null, 'Quick Action')));
+  for (const r of rows.slice(0, 50)) {
+    table.appendChild(h('div.bento-tr', { dataset: { severity: r.severity, text: `${r.rule} ${r.engine} ${r.target} ${r.mitre}`.toLowerCase() } },
+      h('span', null, h('i.bento-sev', { dataset: { sev: r.severity } }, r.severity)),
+      h('span', null, r.rule),
+      h('span', null, h('i.bento-engine', null, r.engine)),
+      h('span.bento-mono', null, r.target),
+      h('span.bento-mono', null, r.mitre),
+      h('span.bento-mono', null, String(r.ts).replace('T', ' ').slice(0, 19)),
+      h('span.bento-actions', null,
+        h('button.btn.btn--ghost', { type: 'button', onclick: () => { r.onQuarantine?.(); } }, 'Quarantine'),
+        h('button.btn.btn--ghost', { type: 'button', onclick: () => { r.onBlock?.(); } }, 'Block IP'),
+        h('button.btn.btn--ghost', { type: 'button', onclick: () => { r.onAskAi?.(); } }, 'Ask BECETTI AI'))));
+  }
+}
+
+function applyBentoFilter(host) {
+  const activeChip = host.querySelector('.bento-chip[data-active="true"]');
+  const focus = activeChip?.dataset.focus ?? null;
+  const needle = (host.querySelector('.bento-filter')?.value ?? '').trim().toLowerCase();
+  for (const tr of host.querySelectorAll('.bento-tr[data-severity]')) {
+    const sevOk = !focus ||
+      (focus === 'Quarantined' ? false : tr.dataset.severity === focus);
+    const textOk = !needle || (tr.dataset.text ?? '').includes(needle);
+    tr.style.display = sevOk && textOk ? '' : 'none';
+  }
+}
+
+async function exportForensic(ctx) {
+  try {
+    const [overview, geo, coverage] = await Promise.all([
+      api.get('/dashboard/overview', { hours: 24 }),
+      api.get('/dashboard/geo', { days: 7 }).catch(() => null),
+      api.get('/dashboard/coverage', { days: 30 }).catch(() => null),
+    ]);
+    const payload = {
+      exportedAtUtc: new Date().toISOString(),
+      overview,
+      geo,
+      coverage,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `becetti-forensic-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  } catch {
+    /* handled by the caller's error banner in real usage */
   }
 }

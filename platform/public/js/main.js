@@ -75,3 +75,15 @@ async function boot() {
 boot().catch((err) => {
   showLogin(`Could not start the console: ${err.message}`);
 });
+
+// Restore the persisted theme and language before the shell paints so the
+// first frame already matches the operator's choice (spec section 2).
+try {
+  const theme = localStorage.getItem('becetti.theme');
+  if (theme) document.documentElement.dataset.theme = theme;
+  const lang = localStorage.getItem('becetti.lang');
+  if (lang) {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }
+} catch { /* private mode: defaults stand */ }

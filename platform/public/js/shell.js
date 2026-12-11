@@ -69,6 +69,7 @@ export function createShell({ container, onSignOut }) {
     route: null,
     badges: { detections: 0, incidents: 0 },
     navOpen: true,
+    engines: { active: 0, total: 0 },
   };
 
   const appHost = h('main.content', { id: 'content' });
@@ -76,13 +77,17 @@ export function createShell({ container, onSignOut }) {
   const topbarTitles = h('div.topbar__titles');
   const pickerHost = h('div.workspace-picker');
 
+  const commandRow = h('div.cmd-header', { 'aria-label': 'Command header' });
+
   const shell = h('div.shell', { dataset: { nav: 'open' } },
     navHost,
     h('div.main', null,
       h('header.topbar', null,
-        topbarTitles,
-        h('div.topbar__spacer'),
-        pickerHost),
+        commandRow,
+        h('div.topbar__context', null,
+          topbarTitles,
+          h('div.topbar__spacer'),
+          pickerHost)),
       appHost));
 
   /** Load /auth/me plus the workspace list, then paint the shell. */
@@ -102,17 +107,26 @@ export function createShell({ container, onSignOut }) {
 
     renderNav();
     renderPicker();
+    renderCommandHeader();
     await refreshChrome(true);
   }
 
   /** Update badge counts and the workspace plan chip from live data. */
   async function refreshChrome(silent = false) {
     try {
-      const overview = await api.get('/dashboard/overview', { hours: 24 });
+      const [overview, coverage] = await Promise.all([
+        api.get('/dashboard/overview', { hours: 24 }),
+        api.get('/dashboard/coverage', { days: 30 }).catch(() => null),
+      ]);
       state.badges.incidents = overview.incidents?.open ?? 0;
       state.badges.detections = overview.detections?.total ?? 0;
       state.posture = overview.posture?.avgScore ?? null;
+      if (coverage?.summary) {
+        state.engines.active = coverage.summary.enginesActive ?? 0;
+        state.engines.total = coverage.summary.enginesTotal ?? state.engines.active;
+      }
       paintBadges();
+      paintCommandHeader();
       if (state.route?.id === 'overview') {
         // Overview is already on screen; let it re-render itself.
         document.dispatchEvent(new CustomEvent('becetti:overview-refresh', { detail: overview }));
@@ -283,6 +297,10 @@ export function createShell({ container, onSignOut }) {
       if (item.dataset.route === route.id) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
     }
+    for (const pill of commandRow.querySelectorAll('.cmd-pill')) {
+      if (pill.dataset.route === route.id) pill.classList.add('cmd-pill--active');
+      else pill.classList.remove('cmd-pill--active');
+    }
 
     const [title, subtitle] = PAGE_TITLES[route.id] ?? [route.label, ''];
     clear(topbarTitles).append(
@@ -329,6 +347,148 @@ export function createShell({ container, onSignOut }) {
     }
     window.addEventListener('hashchange', () => go(routeFromHash()));
     await go(routeFromHash(), { force: true });
+  }
+
+  /**
+   * Command header (spec section 2): quick-search with Ctrl+K, segmented
+   * navigation pills with live counts, live engine-health badge, theme
+   * toggle, unread-threat bell and the language switcher.
+   */
+  function renderCommandHeader() {
+    clear(commandRow);
+
+    // Left: global quick-search (Ctrl+K focuses it).
+    const search = h('input.cmd-search__input', {
+      type: 'search',
+      placeholder: 'Search IOCs, SHA-256, IPs, Rules...',
+      'aria-label': 'Global quick search',
+      onkeydown: (event) => {
+        if (event.key !== 'Enter') return;
+        const q = search.value.trim();
+        if (!q) return;
+        if (/^[a-f0-9]{64}$/i.test(q)) go('intel');
+        else if (/^\d{1,3}(\.\d{1,3}){3}$/.test(q)) go('intel');
+        else {
+          const match = ROUTES.find((r) => r.label.toLowerCase().includes(q.toLowerCase()));
+          go(match ? match.id : 'detections');
+        }
+      },
+    });
+    const searchBox = h('div.cmd-search', null,
+      h('span.cmd-search__icon', null, icon(ICONS.hunt ?? ICONS.dashboard, 14)),
+      search,
+      h('span.cmd-kbd', null, 'Ctrl+K'));
+
+    // Center: segmented navigation pills (live counts).
+    const pills = h('div.cmd-pills', { role: 'tablist' },
+      pill('overview', 'Dashboard'),
+      pill('detections', () => `Engines (${state.engines.active} Active)`),
+      pill('intel', 'GeoIP & Network'),
+      pill('devices', 'Endpoints & Assets'));
+
+    // Right: engine health, theme toggle, threat bell, language switcher.
+    const health = h('span.cmd-health', { dataset: { health: 'ok' } },
+      h('span.cmd-health__dot'),
+      h('span.cmd-health__text', null, 'All 0 Engines Online'));
+
+    const themeBtn = h('button.btn.btn--ghost.btn--icon.cmd-icon', {
+      type: 'button',
+      title: 'Switch to light theme',
+      'aria-label': 'Switch theme',
+      onclick: () => {
+        const next = document.documentElement.dataset.theme === 'light' ? 'obsidian' : 'light';
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem('becetti.theme', next); } catch { /* private mode */ }
+        paintCommandHeader();
+      },
+    }, document.documentElement.dataset.theme === 'light' ? icon(ICONS.shield, 16) : icon(ICONS.bolt, 16));
+
+    const bellCount = (state.badges.detections ?? 0) + (state.badges.incidents ?? 0);
+    const bell = h('button.btn.btn--ghost.btn--icon.cmd-icon', {
+      type: 'button',
+      title: 'Unread threat alerts',
+      'aria-label': 'Unread threat alerts',
+      onclick: () => go('incidents'),
+    },
+      icon(ICONS.alert, 16),
+      bellCount > 0
+        ? h('span.cmd-bell-badge', null, bellCount > 99 ? '99+' : String(bellCount))
+        : null);
+
+    const langBtn = h('button.btn.btn--ghost.btn--icon.cmd-icon', {
+      type: 'button',
+      title: 'Language',
+      'aria-label': 'Language',
+      onclick: (event) => {
+        event.stopPropagation();
+        openLangMenu();
+      },
+    }, h('span', null, (document.documentElement.lang || 'en').toUpperCase()));
+
+    const right = h('div.cmd-right', null, health, themeBtn, bell, langBtn);
+    commandRow.append(searchBox, pills, right);
+    paintCommandHeader();
+  }
+
+  function pill(routeId, label) {
+    return h('button.cmd-pill', {
+      type: 'button',
+      role: 'tab',
+      dataset: { route: routeId },
+      onclick: () => go(routeId),
+    }, typeof label === 'function' ? label() : label);
+  }
+
+  function paintCommandHeader() {
+    const health = commandRow.querySelector('.cmd-health');
+    if (health) {
+      const { active, total } = state.engines;
+      const online = total > 0 && active >= total;
+      health.dataset.health = online ? 'ok' : 'degraded';
+      health.querySelector('.cmd-health__text').textContent = online
+        ? `All ${active} Engines Online`
+        : `Engine health: ${active}/${total} active`;
+    }
+    for (const p of commandRow.querySelectorAll('.cmd-pill')) {
+      if (p.dataset.route === 'detections') {
+        p.textContent = `Engines (${state.engines.active} Active)`;
+      }
+      if (p.dataset.route === (state.route?.id ?? 'overview')) p.classList.add('cmd-pill--active');
+      else p.classList.remove('cmd-pill--active');
+    }
+    const bellBtn = commandRow.querySelector('.cmd-icon[aria-label="Unread threat alerts"]');
+    if (bellBtn) {
+      const count = (state.badges.detections ?? 0) + (state.badges.incidents ?? 0);
+      let badge = bellBtn.querySelector('.cmd-bell-badge');
+      if (count > 0) {
+        if (!badge) {
+          badge = h('span.cmd-bell-badge', null, '');
+          bellBtn.appendChild(badge);
+        }
+        badge.textContent = count > 99 ? '99+' : String(count);
+      } else badge?.remove();
+    }
+  }
+
+  function openLangMenu() {
+    const existing = document.querySelector('.cmd-lang-menu');
+    if (existing) { existing.remove(); return; }
+    const menu = h('div.cmd-lang-menu', { role: 'menu' });
+    for (const [code, label] of [['en', 'English'], ['ar', 'العربية (RTL)'], ['fr', 'Français'], ['es', 'Español'], ['de', 'Deutsch'], ['tr', 'Türkçe']]) {
+      menu.appendChild(h('button.cmd-lang-option', {
+        type: 'button',
+        role: 'menuitem',
+        onclick: () => {
+          document.documentElement.lang = code;
+          document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+          try { localStorage.setItem('becetti.lang', code); } catch { /* private mode */ }
+          menu.remove();
+          paintCommandHeader();
+        },
+      }, label));
+    }
+    commandRow.appendChild(menu);
+    setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 0);
   }
 
   return { start, go, state, refreshChrome, shell };

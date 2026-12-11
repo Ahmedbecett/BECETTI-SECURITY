@@ -6,12 +6,14 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:converters="using:Becetti.Security.App.Converters"
     xmlns:models="using:Becetti.Security.Core.Models"
+    xmlns:vm="using:Becetti.Security.App.ViewModels"
     xmlns:helpers="using:Becetti.Security.App.Helpers"
     mc:Ignorable="d">
 
     <Page.Resources>
         <converters:ProtectionLevelToBrushConverter x:Key="LevelToBrushConverter" />
         <converters:BoolToStatusBrushConverter x:Key="BoolToStatusBrush" />
+        <converters:ResourceKeyToBrushConverter x:Key="KeyToBrush" />
     </Page.Resources>
 
     <ScrollViewer Background="{StaticResource AppBackgroundBrush}">
@@ -35,6 +37,336 @@
 
             <InfoBar Title="Error" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" Severity="Error" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" IsClosable="False" />
             <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+
+            <!-- ============================================================
+                 BENTO ANALYTICAL MATRIX (UI/UX spec section 3)
+                 Row 1: 65% / 35% — Threat telemetry & severity breakdown
+                 Row 2: 25% / 50% / 25% — Engine coverage, GeoIP radar, origins
+                 Row 3: full width — live detections table
+                 Every value binds to real telemetry (see DashboardViewModel.Bento.cs).
+                 ============================================================ -->
+
+            <!-- Row 1 -->
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.85*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left (65%): Real-Time Threat & Scan Overview — stacked bars -->
+                <Border Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0">
+                    <StackPanel Spacing="10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock x:Uid="DashThreatOverviewTitle" helpers:Loc.Uid="DashThreatOverviewTitle"
+                                           Text="Real-Time Threat &amp; Scan Overview"
+                                           FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock x:Uid="DashSeriesScanned" helpers:Loc.Uid="DashSeriesScanned"
+                                           Text="Clean / Verified Events &amp; Scanned Files"
+                                           FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" x:Name="ChartRangeSelector"
+                                      MinWidth="104" FontSize="12"
+                                      SelectedIndex="{x:Bind ViewModel.ChartRangeIndex, Mode=TwoWay}">
+                                <ComboBoxItem x:Uid="DashRangeHourly" helpers:Loc.Uid="DashRangeHourly" Content="Hourly" />
+                                <ComboBoxItem x:Uid="DashRangeDaily" helpers:Loc.Uid="DashRangeDaily" Content="Daily" />
+                                <ComboBoxItem x:Uid="DashRangeWeekly" helpers:Loc.Uid="DashRangeWeekly" Content="Weekly" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Canvas x:Name="ScanBarsCanvas" Height="170" HorizontalAlignment="Stretch" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="{StaticResource PrimaryBlueBrush}" VerticalAlignment="Center" />
+                                <TextBlock x:Uid="DashSeriesScanned" helpers:Loc.Uid="DashSeriesScanned"
+                                           Text="Clean / Verified Events &amp; Scanned Files" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="{StaticResource InfoBrush}" VerticalAlignment="Center" />
+                                <TextBlock x:Uid="DashSeriesBlocked" helpers:Loc.Uid="DashSeriesBlocked"
+                                           Text="Blocked Threats &amp; Rule Hits" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Right (35%): Threat Severity & Engine Breakdown — donut ring -->
+                <Border Grid.Column="1" Style="{StaticResource CardStyle}" Margin="0">
+                    <StackPanel Spacing="10">
+                        <TextBlock x:Uid="DashSeverityBreakdownTitle" helpers:Loc.Uid="DashSeverityBreakdownTitle"
+                                   Text="Threat Severity &amp; Engine Breakdown"
+                                   FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Canvas Grid.Column="0" x:Name="SeverityDonutCanvas" Width="148" Height="148" Margin="0,0,14,0" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+                                <TextBlock x:Uid="DashKpiActiveThreats" helpers:Loc.Uid="DashKpiActiveThreats"
+                                           Text="Active Threats" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.KpiActiveThreatsText, Mode=OneWay}"
+                                           FontSize="24" FontWeight="Bold"
+                                           Style="{StaticResource TabularTextStyle}"
+                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock x:Uid="DashKpiTotalScanned" helpers:Loc.Uid="DashKpiTotalScanned"
+                                           Text="Total Scanned Volume" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.KpiTotalScannedText, Mode=OneWay}"
+                                           FontSize="15" FontWeight="SemiBold"
+                                           Style="{StaticResource TabularTextStyle}"
+                                           Foreground="{StaticResource ElectricBlueBrush}" />
+                            </StackPanel>
+                        </Grid>
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.SeveritySlices, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SeveritySlice">
+                                    <Grid ColumnSpacing="8" Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Ellipse Grid.Column="0" Width="8" Height="8" VerticalAlignment="Center"
+                                                 Fill="{x:Bind BrushKey, Converter={StaticResource KeyToBrush}}" />
+                                        <TextBlock Grid.Column="1" Text="{x:Bind Label}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        <TextBlock Grid.Column="2" Text="{x:Bind Count}" FontSize="12" FontWeight="SemiBold"
+                                                   Style="{StaticResource TabularTextStyle}"
+                                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Row 2 -->
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1*" />
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="1*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left (25%): Engine Coverage & Focused View + severity filters -->
+                <Border Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0">
+                    <StackPanel Spacing="10">
+                        <TextBlock x:Uid="DashEngineCoverageTitle" helpers:Loc.Uid="DashEngineCoverageTitle"
+                                   Text="Engine Coverage &amp; Focused View"
+                                   FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                        <Canvas x:Name="EngineRingsCanvas" Height="132" HorizontalAlignment="Center" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.EngineRings, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EngineRing">
+                                    <Grid ColumnSpacing="8" Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{x:Bind Name}" FontSize="11.5"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Text="{x:Bind Version}" FontSize="11"
+                                                   Style="{StaticResource TabularTextStyle}"
+                                                   Foreground="{StaticResource TextMutedBrush}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button x:Name="FilterCriticalBtn" Click="SeverityFilter_Click" Tag="Critical" FontSize="11" Padding="10,4">
+                                <TextBlock x:Uid="DashLegendCritical" helpers:Loc.Uid="DashLegendCritical" Text="Critical" FontSize="11" />
+                            </Button>
+                            <Button x:Name="FilterMajorBtn" Click="SeverityFilter_Click" Tag="Major" FontSize="11" Padding="10,4">
+                                <TextBlock x:Uid="DashLegendMajor" helpers:Loc.Uid="DashLegendMajor" Text="Major" FontSize="11" />
+                            </Button>
+                            <Button x:Name="FilterMinorBtn" Click="SeverityFilter_Click" Tag="Minor" FontSize="11" Padding="10,4">
+                                <TextBlock x:Uid="DashLegendMinor" helpers:Loc.Uid="DashLegendMinor" Text="Minor" FontSize="11" />
+                            </Button>
+                            <Button x:Name="FilterClearBtn" Click="SeverityFilterClear_Click" FontSize="11" Padding="10,4">
+                                <TextBlock x:Uid="DashFilterShowAll" helpers:Loc.Uid="DashFilterShowAll" Text="Show all" FontSize="11" />
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Center (50%): Live Outbound GeoIP & Threat Radar -->
+                <Border Grid.Column="1" Style="{StaticResource CardStyle}" Margin="0">
+                    <StackPanel Spacing="8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Uid="DashGeoRadarTitle" helpers:Loc.Uid="DashGeoRadarTitle"
+                                       Text="Live Outbound GeoIP &amp; Threat Radar"
+                                       FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <TextBlock x:Name="RadarConnectionsText"
+                                           Style="{StaticResource TabularTextStyle}" FontSize="11"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                <Border Style="{StaticResource ShellBadgeStyle}" Padding="8,2">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <Ellipse Width="7" Height="7" Fill="{StaticResource CriticalBrush}" />
+                                        <TextBlock x:Name="RadarFeedMatchesLabel" FontSize="10.5" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                        <Canvas x:Name="GeoRadarCanvas" Height="220" HorizontalAlignment="Stretch" />
+                        <TextBlock x:Uid="DashNoConnections" helpers:Loc.Uid="DashNoConnections" x:Name="RadarEmptyText"
+                                   Text="No external outbound connections right now."
+                                   FontSize="11" Foreground="{StaticResource TextMutedBrush}" Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Right (25%): Top Threat Origins / ASN breakdown -->
+                <Border Grid.Column="2" Style="{StaticResource CardStyle}" Margin="0">
+                    <StackPanel Spacing="10">
+                        <TextBlock x:Uid="DashTopOriginsTitle" helpers:Loc.Uid="DashTopOriginsTitle"
+                                   Text="Top Threat Origins"
+                                   FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.TopOrigins, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:OriginRow">
+                                    <StackPanel Spacing="3" Margin="0,4">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{x:Bind CountryCode}" FontSize="13" />
+                                            <TextBlock Grid.Column="1" Text="{x:Bind Country}" FontSize="11.5"
+                                                       Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="2" Text="{x:Bind Connections}" FontSize="11.5" FontWeight="SemiBold"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                        </Grid>
+                                        <ProgressBar Minimum="0" Maximum="1" Height="4"
+                                                     Value="{x:Bind BarFraction, Mode=OneWay}"
+                                                     Foreground="{StaticResource PrimaryBlueBrush}"
+                                                     Background="{StaticResource SubtleBorderColor}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Uid="DashEmptyDetections" helpers:Loc.Uid="DashEmptyDetections" x:Name="OriginsEmptyText"
+                                   Text="No detections recorded on this device yet."
+                                   FontSize="11" Foreground="{StaticResource TextMutedBrush}" Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Row 3: Live detections table -->
+            <Border Style="{StaticResource CardStyle}" Margin="0">
+                <StackPanel Spacing="10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Uid="DashLiveDetectionsTitle" helpers:Loc.Uid="DashLiveDetectionsTitle"
+                                   Text="Live Threat Detections &amp; Active Engines"
+                                   FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center" />
+                        <AutoSuggestBox Grid.Column="1" x:Name="DetectionsFilterBox" MinWidth="220" FontSize="12"
+                                        x:Uid="DashFilterPlaceholder" helpers:Loc.Uid="DashFilterPlaceholder"
+                                        Text="{x:Bind ViewModel.DetectionsFilter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                        PlaceholderText="Filter detections...">
+                            <AutoSuggestBox.QueryIcon>
+                                <SymbolIcon Symbol="Find" />
+                            </AutoSuggestBox.QueryIcon>
+                        </AutoSuggestBox>
+                        <Button Grid.Column="2" x:Uid="DashExportForensicBtn" helpers:Loc.Uid="DashExportForensicBtn"
+                                Content="Export Forensic .ZIP" FontSize="12" Padding="12,6" Margin="10,0,0,0"
+                                Command="{x:Bind ViewModel.ExportForensicCommand}" />
+                    </Grid>
+
+                    <!-- Column headers -->
+                    <Grid ColumnSpacing="12" Padding="12,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="88" />
+                            <ColumnDefinition Width="2.2*" />
+                            <ColumnDefinition Width="100" />
+                            <ColumnDefinition Width="2.2*" />
+                            <ColumnDefinition Width="96" />
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="220" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" x:Uid="ColSeverity" helpers:Loc.Uid="ColSeverity" Text="Severity" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Grid.Column="1" x:Uid="ColRuleName" helpers:Loc.Uid="ColRuleName" Text="Rule / Threat Name" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Grid.Column="2" x:Uid="ColEngineSource" helpers:Loc.Uid="ColEngineSource" Text="Engine Source" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Grid.Column="3" x:Uid="ColTargetArtifact" helpers:Loc.Uid="ColTargetArtifact" Text="Target / Artifact" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Grid.Column="4" x:Uid="ColMitre" helpers:Loc.Uid="ColMitre" Text="MITRE ATT&amp;CK" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Grid.Column="5" x:Uid="ColTimestampUtc" helpers:Loc.Uid="ColTimestampUtc" Text="Timestamp (UTC)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Grid.Column="6" x:Uid="ColQuickAction" helpers:Loc.Uid="ColQuickAction" Text="Quick Action" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                    </Grid>
+
+                    <ListView ItemsSource="{x:Bind ViewModel.FilteredDetections, Mode=OneWay}"
+                              SelectionMode="None" IsItemClickEnabled="False"
+                              MaxHeight="360">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LiveDetectionRow">
+                                <Grid ColumnSpacing="12" Padding="0,6" BorderBrush="{StaticResource SubtleBorderColor}" BorderThickness="0,0,0,1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="88" />
+                                        <ColumnDefinition Width="2.2*" />
+                                        <ColumnDefinition Width="100" />
+                                        <ColumnDefinition Width="2.2*" />
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="140" />
+                                        <ColumnDefinition Width="220" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" CornerRadius="4" Padding="8,2" HorizontalAlignment="Left"
+                                            Background="{StaticResource CardElevatedBrush}">
+                                        <TextBlock Text="{x:Bind SeverityLabel}" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{x:Bind SeverityBrushKey, Converter={StaticResource KeyToBrush}}" />
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="{x:Bind RuleName}" FontSize="12"
+                                               Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <Border Grid.Column="2" CornerRadius="4" Padding="8,2" HorizontalAlignment="Left"
+                                            Background="{StaticResource CardElevatedBrush}"
+                                            BorderBrush="{StaticResource SubtleBorderColor}" BorderThickness="1">
+                                        <TextBlock Text="{x:Bind EngineSource}" FontSize="10.5"
+                                                   Foreground="{StaticResource ElectricBlueBrush}" />
+                                    </Border>
+                                    <TextBlock Grid.Column="3" Text="{x:Bind TargetArtifact}" FontSize="11.5"
+                                               Style="{StaticResource TabularTextStyle}"
+                                               Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="4" Text="{x:Bind MitreTag}" FontSize="11"
+                                               Style="{StaticResource TabularTextStyle}"
+                                               Foreground="{StaticResource ElectricBlueBrush}" />
+                                    <TextBlock Grid.Column="5" Text="{x:Bind TimestampText}" FontSize="11"
+                                               Style="{StaticResource TabularTextStyle}"
+                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="4">
+                                        <Button x:Uid="QuickQuarantineBtn" helpers:Loc.Uid="QuickQuarantineBtn"
+                                                Content="Quarantine" FontSize="10.5" Padding="8,3"
+                                                Click="QuickQuarantine_Click" Tag="{x:Bind}" />
+                                        <Button x:Uid="QuickBlockIpBtn" helpers:Loc.Uid="QuickBlockIpBtn"
+                                                Content="Block IP" FontSize="10.5" Padding="8,3"
+                                                Click="QuickBlockIp_Click" Tag="{x:Bind}" />
+                                        <Button x:Uid="QuickAskAiBtn" helpers:Loc.Uid="QuickAskAiBtn"
+                                                Content="Ask BECETTI AI" FontSize="10.5" Padding="8,3"
+                                                Click="QuickAskAi_Click" Tag="{x:Bind}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <TextBlock x:Uid="DashEmptyDetections" helpers:Loc.Uid="DashEmptyDetections" x:Name="DetectionsEmptyText"
+                               Text="No detections recorded on this device yet."
+                               FontSize="12" Foreground="{StaticResource TextMutedBrush}" Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
 
             <!-- AI Executive Security Briefing Card (Readable & Spoken) -->
             <Border Style="{StaticResource CardStyle}" Margin="0">

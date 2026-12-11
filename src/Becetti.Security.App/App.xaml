@@ -18,16 +18,16 @@
                 Status colors reflect verified system states only — never decorative.
             -->
 
-            <!-- Surface Elevation Ladder -->
-            <Color x:Key="AppBackgroundColor">#090C12</Color>
-            <Color x:Key="PanelBackgroundColor">#0D1119</Color>
-            <Color x:Key="FooterBackgroundColor">#0B0F17</Color>
-            <Color x:Key="CardBackgroundColor">#121824</Color>
-            <Color x:Key="CardElevatedColor">#172030</Color>
-            <Color x:Key="SurfaceInputColor">#0E1420</Color>
+            <!-- Surface Elevation Ladder — Obsidian & Cyber Sapphire -->
+            <Color x:Key="AppBackgroundColor">#0B1120</Color>
+            <Color x:Key="PanelBackgroundColor">#111827</Color>
+            <Color x:Key="FooterBackgroundColor">#0B1120</Color>
+            <Color x:Key="CardBackgroundColor">#111827</Color>
+            <Color x:Key="CardElevatedColor">#162032</Color>
+            <Color x:Key="SurfaceInputColor">#162032</Color>
 
             <!-- Hairline Borders & Structural Separators -->
-            <Color x:Key="ShellDividerColor">#182234</Color>
+            <Color x:Key="ShellDividerColor">#1E293B</Color>
             <Color x:Key="SubtleBorderColor">#1E293B</Color>
             <Color x:Key="ElevatedBorderColor">#2A3A54</Color>
             <Color x:Key="HeroBorderColor">#4D38BDF8</Color>
@@ -36,13 +36,27 @@
             <Color x:Key="PrimaryBlueColor">#2563EB</Color>
             <Color x:Key="PrimaryBlueHoverColor">#3B82F6</Color>
             <Color x:Key="PrimaryBluePressedColor">#1D4ED8</Color>
-            <Color x:Key="ElectricBlueColor">#38BDF8</Color>
+            <Color x:Key="ElectricBlueColor">#06B6D4</Color>
             <Color x:Key="AccentIndigoColor">#6366F1</Color>
 
-            <!-- Enterprise Semantic Status Palette -->
+            <!-- Semantic Status Palette: Critical / Major / Minor / Info -->
             <Color x:Key="AccentGreenColor">#10B981</Color>
             <Color x:Key="WarningColor">#F59E0B</Color>
-            <Color x:Key="DangerColor">#F43F5E</Color>
+            <Color x:Key="DangerColor">#EF4444</Color>
+            <Color x:Key="CriticalColor">#EF4444</Color>
+            <Color x:Key="MajorColor">#F59E0B</Color>
+            <Color x:Key="MinorColor">#10B981</Color>
+            <Color x:Key="InfoColor">#06B6D4</Color>
+
+            <!-- Light Theme Palette (theme toggle mirrors the console's
+                 data-theme="light" values — kept here as the one source). -->
+            <Color x:Key="LightAppBackgroundColor">#F1F5F9</Color>
+            <Color x:Key="LightCardColor">#FFFFFF</Color>
+            <Color x:Key="LightCardElevatedColor">#F8FAFC</Color>
+            <Color x:Key="LightDividerColor">#E2E8F0</Color>
+            <Color x:Key="LightTextPrimaryColor">#0F172A</Color>
+            <Color x:Key="LightTextSecondaryColor">#334155</Color>
+            <Color x:Key="LightElevatedBorderColor">#CBD5E1</Color>
 
             <!-- Typography Palette -->
             <Color x:Key="TextPrimaryColor">#F1F5F9</Color>
@@ -74,16 +88,48 @@
             <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
             <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
 
+            <!-- Semantic Status Brushes: Critical / Major / Minor / Info -->
+            <SolidColorBrush x:Key="CriticalBrush" Color="{StaticResource CriticalColor}" />
+            <SolidColorBrush x:Key="MajorBrush" Color="{StaticResource MajorColor}" />
+            <SolidColorBrush x:Key="MinorBrush" Color="{StaticResource MinorColor}" />
+            <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}" />
+
+            <!-- Tabular figures: every live counter, IP, hash, timestamp. -->
+            <Style x:Key="TabularTextStyle" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="Segoe UI Variable" />
+                <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+            </Style>
+
+            <!-- Segmented command-header navigation pills (spec section 2). -->
+            <Style x:Key="NavPillButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderColor}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="16" />
+                <Setter Property="Padding" Value="14,6" />
+                <Setter Property="MinHeight" Value="30" />
+                <Setter Property="HorizontalAlignment" Value="Center" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="NavPillActiveStyle" TargetType="Button" BasedOn="{StaticResource NavPillButtonStyle}">
+                <Setter Property="Background" Value="{StaticResource PrimaryBlueBrush}" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="BorderBrush" Value="{StaticResource PrimaryBlueHoverBrush}" />
+            </Style>
+
             <!-- Architectural Depth Gradients -->
             <LinearGradientBrush x:Key="HeroGradientBrush" StartPoint="0,0" EndPoint="1,1">
                 <GradientStop Color="#111827" Offset="0" />
-                <GradientStop Color="#14223B" Offset="0.58" />
-                <GradientStop Color="#0F192E" Offset="1" />
+                <GradientStop Color="#162032" Offset="0.58" />
+                <GradientStop Color="#0B1120" Offset="1" />
             </LinearGradientBrush>
 
             <LinearGradientBrush x:Key="HeaderGradientBrush" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#0E131E" Offset="0" />
-                <GradientStop Color="#090C12" Offset="1" />
+                <GradientStop Color="#111827" Offset="0" />
+                <GradientStop Color="#0B1120" Offset="1" />
             </LinearGradientBrush>
 
             <LinearGradientBrush x:Key="NavSelectedGradientBrush" StartPoint="0,0" EndPoint="1,0">

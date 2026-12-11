@@ -52,6 +52,9 @@ export function loadConfig(env = process.env) {
 
     corsOrigins,
     publicBaseUrl: env.PUBLIC_BASE_URL ?? '',
+    // Optional operator-supplied resolver base (e.g. the BECETTI AI backend)
+    // used at runtime to geolocate observed remote IPs. Empty = no lookups.
+    geoResolverUrl: env.GEO_RESOLVER_URL ?? '',
 
     jwt: {
       keys: env.JWT_SIGNING_KEYS ?? '',

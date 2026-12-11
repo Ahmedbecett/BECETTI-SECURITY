@@ -8,7 +8,7 @@ namespace Becetti.Security.App.ViewModels;
 /// Interactive Enterprise Command Center Dashboard. Every value is read live from
 /// Defender, Native YARA Engine, real active shields, the OS, or the cloud API at refresh time.
 /// </summary>
-public sealed class DashboardViewModel : ViewModelBase
+public sealed partial class DashboardViewModel : ViewModelBase
 {
     private readonly IDefenderService _defender;
     private readonly ISystemInfoService _system;
@@ -82,7 +82,10 @@ public sealed class DashboardViewModel : ViewModelBase
         RefreshCommand = new RelayCommand(LoadAsync);
         GenerateAiBriefingCommand = new RelayCommand(GenerateAiBriefingAsync, () => !IsGeneratingBriefing);
         SpeakAiBriefingCommand = new RelayCommand(SpeakAiBriefingAsync, () => !string.IsNullOrWhiteSpace(AiBriefingText));
+        InitializeBento();
     }
+
+    partial void InitializeBento();
 
     public RelayCommand RefreshCommand { get; }
     public RelayCommand GenerateAiBriefingCommand { get; }
@@ -309,6 +312,10 @@ public sealed class DashboardViewModel : ViewModelBase
                 : "No scan has run yet";
 
             AppVersion = typeof(DashboardViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.3.0";
+
+            // Bento analytical matrix (spec section 3) — real telemetry only.
+            try { await LoadBentoAsync(); } catch { /* bento is progressive enhancement */ }
+
             StatusMessage = "Live command center telemetry updated.";
         }
         finally

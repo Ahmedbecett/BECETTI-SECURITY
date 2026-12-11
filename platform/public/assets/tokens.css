@@ -2,41 +2,49 @@
  * BECETTI SOC Console — design tokens.
  *
  * These are the SAME values as src/Becetti.Security.App/App.xaml
- * (the "Enterprise Obsidian Carbon Design System"). The console and the
- * Windows agent must look like one product, so the palette is not
+ * ("Obsidian & Cyber Sapphire" — the enterprise SOC palette). The console
+ * and the Windows agent must look like one product, so the palette is not
  * re-invented here: it is transcribed. If a token changes in App.xaml it
- * must change here too — js/tokens.test.js fails if the two drift apart.
+ * must change here too — tests/console.test.js fails if the two drift apart.
  */
 
 :root {
-  /* Surface elevation ladder — layered obsidian slate. */
-  --app-background: #090c12;
-  --panel-background: #0d1119;
-  --footer-background: #0b0f17;
-  --card-background: #121824;
-  --card-elevated: #172030;
-  --surface-input: #0e1420;
+  /* Canvas & card surfaces — deep navy-obsidian, elevated slate-blue cards. */
+  --app-background: #0b1120;
+  --panel-background: #111827;
+  --footer-background: #0b1120;
+  --card-background: #111827;
+  --card-elevated: #162032;
+  --surface-input: #162032;
 
   /* Hairline borders and structural separators. */
-  --shell-divider: #182234;
+  --shell-divider: #1e293b;
   --subtle-border: #1e293b;
   --elevated-border: #2a3a54;
   --hero-border: rgba(77, 56, 189, 248);
 
-  /* Brand and interactive accents — cyber-sapphire / luminous sky-cyan. */
+  /* Brand and interactive accents — electric cyber blue. */
   --primary-blue: #2563eb;
   --primary-blue-hover: #3b82f6;
   --primary-blue-pressed: #1d4ed8;
-  --electric-blue: #38bdf8;
+  --electric-blue: #06b6d4;
   --accent-indigo: #6366f1;
 
-  /* Semantic status. Only ever reflects a verified state — never decoration. */
+  /* Semantic status — Critical / Major / Minor / Info telemetry.
+     Only ever reflects a verified state — never decoration. */
+  --status-critical: #ef4444;
+  --status-major: #f59e0b;
+  --status-minor: #10b981;
+  --status-info: #06b6d4;
   --status-ok: #10b981;
   --status-warn: #f59e0b;
-  --status-danger: #f43f5e;
-  --status-info: #38bdf8;
+  --status-danger: #ef4444;
 
-  /* Typography — cool ivory on obsidian. */
+  /* Typography — Inter for the web SOC, tabular figures for every live
+     counter, IP address, hash and timestamp. */
+  --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "Consolas", ui-monospace, monospace;
+
   --text-primary: #f1f5f9;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
@@ -57,10 +65,29 @@
   /* The desktop app uses a 276px navigation pane; keep the shell familiar. */
   --nav-width: 276px;
 
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "Cascadia Code", "Consolas", ui-monospace, monospace;
-
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.24);
   --shadow-raised: 0 2px 4px rgba(0, 0, 0, 0.5), 0 16px 48px rgba(0, 0, 0, 0.4);
   --focus-ring: 0 0 0 2px var(--app-background), 0 0 0 4px var(--electric-blue);
+}
+
+/* Every live number is tabular: counters, IPs, hashes, timestamps. */
+:root {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Light theme — same geometry and semantics, light surfaces. Applied via
+   data-theme="light" on <html>; the desktop Theme toggle mirrors this. */
+:root[data-theme="light"] {
+  --app-background: #f1f5f9;
+  --panel-background: #ffffff;
+  --footer-background: #e2e8f0;
+  --card-background: #ffffff;
+  --card-elevated: #f8fafc;
+  --surface-input: #f1f5f9;
+  --shell-divider: #e2e8f0;
+  --subtle-border: #e2e8f0;
+  --elevated-border: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
 }
