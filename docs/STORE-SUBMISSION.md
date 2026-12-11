@@ -195,15 +195,19 @@ Windows machine:
       Use that URL in Partner Center. It is on the default branch: it survives
       this branch, every rebuild and every release.
 
-      - A styled HTML edition is committed at `docs/privacy/index.html`
-        (also **200** on `main`). GitHub Pages is **still not enabled** - the
-        Pages API returns `403 Resource not accessible by integration` even
-        with an admin token, so only the GitHub UI can switch it on
-        (Settings -> Pages -> Source = GitHub Actions). Once enabled, the
-        prepared workflow publishes it to
-        `https://ahmedbecett.github.io/BECETTI-SECURITY/`, which is a nicer URL
-        but **not required** - the `main` blob URL above already satisfies the
-        Store requirement.
+      - The privacy policy page required for Partner Center is
+        `privacy-policy.html` at the repository root, published at
+        `https://ahmedbecett.github.io/BECETTI-SECURITY/privacy-policy.html`
+        (200, no login, no JavaScript needed). GitHub Pages must be enabled for
+        that URL to resolve; it is a one-time repository setting
+        (Settings -> Pages -> Source = **GitHub Actions**, or
+        **Deploy from a branch -> main -> / (root)**). The Pages API reads
+        `has_pages=false` today, which is exactly why the previously submitted
+        site URL failed certification. `.github/workflows/privacy-page.yml`
+        deploys the page and its `verify-url` job fails loudly while the
+        published URL is not 200; `.github/workflows/enable-pages.yml` can
+        switch Pages on with a short-lived admin token. Until Pages is enabled,
+        the `main` blob URL above satisfies the Store requirement.
       - `.github/workflows/privacy-page.yml` now has a `verify-url` job that
         fails the build if either `main` URL stops returning 200, so this link
         cannot silently rot.

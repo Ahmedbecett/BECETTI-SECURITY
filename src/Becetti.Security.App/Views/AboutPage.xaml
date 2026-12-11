@@ -54,7 +54,7 @@
                                Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
                     <HyperlinkButton x:Uid="PrivacyPolicyLink" helpers:Loc.Uid="PrivacyPolicyLink"
                                      Content="Open the privacy policy"
-                                     NavigateUri="https://ahmedbecett.github.io/BECETTI-SECURITY/"
+                                     NavigateUri="https://ahmedbecett.github.io/BECETTI-SECURITY/privacy-policy.html"
                                      Margin="0,8,0,0" />
                 </StackPanel>
             </Border>

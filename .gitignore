@@ -72,3 +72,12 @@ node_modules/
 
 # Restored cloud platform: its own dependencies (npm ci on demand)
 platform/node_modules/
+
+# Microsoft Store-required privacy policy (root file + Pages staging).
+# These are shipped documents, never build output: if an ignore rule ever
+# hides them the Pages site and the Store privacy URL break silently.
+!privacy-policy.html
+!docs/privacy/
+!docs/privacy/**
+!.nojekyll
+.pages-out/

@@ -14,7 +14,21 @@
 - `internetClient` — cloud API communication over HTTPS.
 
 ## Data safety (Store declaration summary)
-- No telemetry by default (opt-in only).
-- No personal data collected without an account; account data (email,
-  hashed password) only when the user signs in.
-- File hashes only for reputation checks; files are never uploaded.
+
+This summary matches `privacy-policy.html` (published at
+<https://ahmedbecett.github.io/BECETTI-SECURITY/privacy-policy.html>).
+
+- No telemetry. The Settings telemetry toggle is off by default and, in this
+  version, enabling it transmits nothing - the app contains no telemetry upload.
+- No personal data collected without an account; account data (email, password
+  hashed server-side) only when the user signs in to a server address they
+  configured. The app ships with no cloud server address configured.
+- Reputation checks send a file hash by default. File content is uploaded only
+  after the user explicitly confirms a VirusTotal upload, and only up to 3 MB.
+- Two network features are fixed-endpoint and used only when the user acts:
+  the BECETTI AI relay (AI assistant, VirusTotal lookups, breach email and IP
+  reputation checks) and the Pwned Passwords range API (5-character SHA-1
+  prefix only).
+- Everything else - Defender integration, YARA scanning, local SIEM, clipboard
+  guard, canary files, reports, quarantine and vault - is local.
+- No advertising, no analytics SDK, no advertising identifier.
