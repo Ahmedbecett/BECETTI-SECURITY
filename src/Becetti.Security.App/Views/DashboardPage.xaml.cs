@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
+using ShapePath = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace Becetti.Security.App.Views;
 
@@ -238,7 +239,7 @@ public sealed partial class DashboardPage : Page
             double y = (90 - latLon.Lat) / 180.0 * h;
 
             // Connection arc: host -> node.
-            var arc = new Path
+            var arc = new ShapePath
             {
                 Stroke = node.IsThreatMatch ? Brush("CriticalBrush") : Brush("PrimaryBlueBrush"),
                 StrokeThickness = node.IsThreatMatch ? 1.6 : 1.1,
@@ -296,7 +297,7 @@ public sealed partial class DashboardPage : Page
     }
 
     /// <summary>Builds one donut/ring segment as a closed path figure.</summary>
-    private static Path RingArc(double cx, double cy, double outer, double inner, double startDeg, double sweepDeg, Brush fill)
+    private static ShapePath RingArc(double cx, double cy, double outer, double inner, double startDeg, double sweepDeg, Brush fill)
     {
         double a0 = startDeg * Math.PI / 180.0;
         double a1 = (startDeg + sweepDeg) * Math.PI / 180.0;
@@ -324,7 +325,7 @@ public sealed partial class DashboardPage : Page
 
         var geometry = new PathGeometry();
         geometry.Figures.Add(figure);
-        return new Path { Data = geometry, Fill = fill };
+        return new ShapePath { Data = geometry, Fill = fill };
     }
 
     private static Brush Brush(string key) =>
