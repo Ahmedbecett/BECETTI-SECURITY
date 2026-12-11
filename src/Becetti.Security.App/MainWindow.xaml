@@ -32,210 +32,199 @@
             Background="{StaticResource AppBackgroundBrush}">
 
             <NavigationView.MenuItems>
-                <!-- Group 1: Command & Active Protection -->
-                <NavigationViewItem x:Uid="NavGroupProtection" helpers:Loc.Uid="NavGroupProtection" Content="Command &amp; Protection" SelectsOnInvoked="False" IsExpanded="True">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE83D;" />
-                    </NavigationViewItem.Icon>
-                    <NavigationViewItem.MenuItems>
-                        <NavigationViewItem x:Uid="NavDashboard" helpers:Loc.Uid="NavDashboard" Content="Dashboard" Tag="Dashboard" IsSelected="True">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavEmergency" helpers:Loc.Uid="NavEmergency" Content="Emergency Center" Tag="Emergency">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE7BA;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavTerminal" helpers:Loc.Uid="NavTerminal" Content="Terminal (PowerShell)" Tag="Terminal">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE756;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavEnterpriseLab" helpers:Loc.Uid="NavEnterpriseLab" Content="Enterprise Threat Lab" Tag="EnterpriseLab">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE9F5;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavSocAnalytics" helpers:Loc.Uid="NavSocAnalytics" Content="SOC Analytics" Tag="SocAnalytics">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D2;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavAntiInfostealer" helpers:Loc.Uid="NavAntiInfostealer" Content="Anti-Infostealer" Tag="AntiInfostealer">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE72E;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavThreatIntelLookup" helpers:Loc.Uid="NavThreatIntelLookup" Content="VT / MalwareBazaar Lookup" Tag="ThreatIntelLookup">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE721;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavIncidentCorrelation" helpers:Loc.Uid="NavIncidentCorrelation" Content="Incident Correlation" Tag="IncidentCorrelation">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE8F1;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavScan" helpers:Loc.Uid="NavScan" Content="Smart Scan" Tag="Scan">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE721;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavYara" helpers:Loc.Uid="NavYara" Content="YARA Engine" Tag="Yara">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D5;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavMultiEngineAv" helpers:Loc.Uid="NavMultiEngineAv" Content="Multi-Engine AV (ClamAV/YARA-X)" Tag="MultiEngineAv">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xEA18;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavAdvancedDefense" helpers:Loc.Uid="NavAdvancedDefense" Content="Advanced Defense" Tag="AdvancedDefense">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE83D;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavEdrCenter" helpers:Loc.Uid="NavEdrCenter" Content="EDR &amp; Hardening" Tag="EdrCenter">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE9F5;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavProactiveDefense" helpers:Loc.Uid="NavProactiveDefense" Content="Proactive Defense &amp; Reports" Tag="ProactiveDefense">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE72E;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavProtection" helpers:Loc.Uid="NavProtection" Content="Real-Time Protection" Tag="Protection">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE7EF;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavRansomware" helpers:Loc.Uid="NavRansomware" Content="Ransomware Defense" Tag="Ransomware">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xEA18;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavThreats" helpers:Loc.Uid="NavThreats" Content="Threat Management" Tag="Threats">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE7BA;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                    </NavigationViewItem.MenuItems>
-                </NavigationViewItem>
-
-                <!-- Group 2: AI & Threat Intelligence -->
-                <NavigationViewItem x:Uid="NavGroupAiIntel" helpers:Loc.Uid="NavGroupAiIntel" Content="AI &amp; Intelligence" SelectsOnInvoked="False" IsExpanded="True">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE99A;" />
-                    </NavigationViewItem.Icon>
-                    <NavigationViewItem.MenuItems>
-                        <NavigationViewItem x:Uid="NavAi" helpers:Loc.Uid="NavAi" Content="BECETTI AI" Tag="Ai">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE99A;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavSupport" helpers:Loc.Uid="NavSupport" Content="المساعد والدعم المباشر" Tag="Support">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE8F6;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavGlobalIntel" helpers:Loc.Uid="NavGlobalIntel" Content="Global Intel &amp; Radar" Tag="GlobalIntel">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE774;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavDomainHosting" helpers:Loc.Uid="NavDomainHosting" Content="Domain, Hosting &amp; DNS Suite" Tag="DomainHosting">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE968;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavSocOperations" helpers:Loc.Uid="NavSocOperations" Content="SOC Operations &amp; SIEM" Tag="SocOperations">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D2;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavPlatformAgent" helpers:Loc.Uid="NavPlatformAgent" Content="SOC connection" Tag="PlatformAgent">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE968;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavInfraCompliance" helpers:Loc.Uid="NavInfraCompliance" Content="Infra, Vault &amp; Compliance" Tag="InfraCompliance">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE83D;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavThreatIntel" helpers:Loc.Uid="NavThreatIntel" Content="Threat Intelligence" Tag="ThreatIntel">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE7BA;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavIpReputation" helpers:Loc.Uid="NavIpReputation" Content="IP Reputation" Tag="IpReputation">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE704;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavDataBreach" helpers:Loc.Uid="NavDataBreach" Content="Data Breach Monitor" Tag="DataBreach">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE8D7;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavKnowledge" helpers:Loc.Uid="NavKnowledge" Content="Knowledge Base" Tag="Knowledge">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE82D;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                    </NavigationViewItem.MenuItems>
-                </NavigationViewItem>
-
-                <!-- Group 3: Network & Privacy -->
-                <NavigationViewItem x:Uid="NavGroupNetworkPrivacy" helpers:Loc.Uid="NavGroupNetworkPrivacy" Content="Network &amp; Privacy" SelectsOnInvoked="False" IsExpanded="False">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE968;" />
-                    </NavigationViewItem.Icon>
-                    <NavigationViewItem.MenuItems>
-                        <NavigationViewItem x:Uid="NavNetwork" helpers:Loc.Uid="NavNetwork" Content="Network Monitor" Tag="Network">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE968;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavWifi" helpers:Loc.Uid="NavWifi" Content="Wi-Fi Security" Tag="Wifi">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE701;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavBrowser" helpers:Loc.Uid="NavBrowser" Content="Browser Security" Tag="Browser">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE774;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavIdentity" helpers:Loc.Uid="NavIdentity" Content="Identity Protection" Tag="Identity">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE77B;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavPrivacy" helpers:Loc.Uid="NavPrivacy" Content="Privacy &amp; Network" Tag="Privacy">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE774;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavSecureVault" helpers:Loc.Uid="NavSecureVault" Content="Secure Vault" Tag="SecureVault">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE72E;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavFileShredder" helpers:Loc.Uid="NavFileShredder" Content="File Shredder" Tag="FileShredder">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE74D;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavParentalControl" helpers:Loc.Uid="NavParentalControl" Content="Parental Controls" Tag="ParentalControl">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE716;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                    </NavigationViewItem.MenuItems>
-                </NavigationViewItem>
-
-                <!-- Group 4: System & Device Health -->
-                <NavigationViewItem x:Uid="NavGroupSystem" helpers:Loc.Uid="NavGroupSystem" Content="System &amp; Health" SelectsOnInvoked="False" IsExpanded="False">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE9D9;" />
-                    </NavigationViewItem.Icon>
+                <!-- Dashboard (top-level section of the reference design) -->
+                <NavigationViewItem x:Uid="NavDashboard" helpers:Loc.Uid="NavDashboard" Content="Dashboard" Tag="Dashboard" IsSelected="True">
+                                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;" /></NavigationViewItem.Icon>
+                                        </NavigationViewItem>
+                <NavigationViewItem x:Uid="NavGroupVisibility" helpers:Loc.Uid="NavGroupVisibility" Content="Visibility" SelectsOnInvoked="False" IsExpanded="False">
                     <NavigationViewItem.MenuItems>
                         <NavigationViewItem x:Uid="NavPcHealth" helpers:Loc.Uid="NavPcHealth" Content="Smart PC Health" Tag="PcHealth">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D9;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavStartup" helpers:Loc.Uid="NavStartup" Content="Startup Manager" Tag="Startup">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE7B5;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavSoftware" helpers:Loc.Uid="NavSoftware" Content="Software Manager" Tag="Software">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE7B8;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavDrivers" helpers:Loc.Uid="NavDrivers" Content="Driver Monitor" Tag="Drivers">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE9CE;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavUsb" helpers:Loc.Uid="NavUsb" Content="USB Protection" Tag="Usb">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE88E;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavVulnerability" helpers:Loc.Uid="NavVulnerability" Content="Vulnerability Advisor" Tag="Vulnerability">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE7BA;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D9;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavEdrCenter" helpers:Loc.Uid="NavEdrCenter" Content="EDR &amp; Hardening" Tag="EdrCenter">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE9F5;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavProactiveDefense" helpers:Loc.Uid="NavProactiveDefense" Content="Proactive Defense &amp; Reports" Tag="ProactiveDefense">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE72E;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavHistory" helpers:Loc.Uid="NavHistory" Content="Security History" Tag="History">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE81C;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
                         <NavigationViewItem x:Uid="NavScheduledScan" helpers:Loc.Uid="NavScheduledScan" Content="Scheduled Scan" Tag="ScheduledScan">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE823;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavBackup" helpers:Loc.Uid="NavBackup" Content="Backup Advisor" Tag="Backup">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE7B3;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavGameMode" helpers:Loc.Uid="NavGameMode" Content="Game / Performance Mode" Tag="GameMode">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE7FC;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE823;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
                     </NavigationViewItem.MenuItems>
                 </NavigationViewItem>
-
-                <!-- Group 5: Cloud, Reports & Settings -->
-                <NavigationViewItem x:Uid="NavGroupCloudSettings" helpers:Loc.Uid="NavGroupCloudSettings" Content="Cloud, Reports &amp; Settings" SelectsOnInvoked="False" IsExpanded="False">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE713;" />
-                    </NavigationViewItem.Icon>
+                <NavigationViewItem x:Uid="NavGroupNetworkPrivacy" helpers:Loc.Uid="NavGroupNetworkPrivacy" Content="Network" SelectsOnInvoked="False" IsExpanded="False">
                     <NavigationViewItem.MenuItems>
-                        <NavigationViewItem x:Uid="NavCloud" helpers:Loc.Uid="NavCloud" Content="Cloud Security" Tag="Cloud">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE753;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavCloudSync" helpers:Loc.Uid="NavCloudSync" Content="Cloud Sync" Tag="CloudSync">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE895;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavReports" helpers:Loc.Uid="NavReports" Content="Smart Security Reports" Tag="Reports">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE9F9;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavHistory" helpers:Loc.Uid="NavHistory" Content="Security History" Tag="History">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE81C;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavNetwork" helpers:Loc.Uid="NavNetwork" Content="Network Monitor" Tag="Network">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE968;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavWifi" helpers:Loc.Uid="NavWifi" Content="Wi-Fi Security" Tag="Wifi">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE701;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavDomainHosting" helpers:Loc.Uid="NavDomainHosting" Content="Domain, Hosting &amp; DNS Suite" Tag="DomainHosting">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE968;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavIpReputation" helpers:Loc.Uid="NavIpReputation" Content="IP Reputation" Tag="IpReputation">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE704;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavPrivacy" helpers:Loc.Uid="NavPrivacy" Content="Privacy &amp; Network" Tag="Privacy">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE774;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavIdentity" helpers:Loc.Uid="NavIdentity" Content="Identity Protection" Tag="Identity">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE77B;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavBrowser" helpers:Loc.Uid="NavBrowser" Content="Browser Security" Tag="Browser">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE774;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                    </NavigationViewItem.MenuItems>
+                </NavigationViewItem>
+                <NavigationViewItem x:Uid="NavGroupAssets" helpers:Loc.Uid="NavGroupAssets" Content="Assets" SelectsOnInvoked="False" IsExpanded="False">
+                    <NavigationViewItem.MenuItems>
+                        <NavigationViewItem x:Uid="NavSoftware" helpers:Loc.Uid="NavSoftware" Content="Software Manager" Tag="Software">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7B8;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavStartup" helpers:Loc.Uid="NavStartup" Content="Startup Manager" Tag="Startup">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7B5;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavDrivers" helpers:Loc.Uid="NavDrivers" Content="Driver Monitor" Tag="Drivers">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE9CE;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavUsb" helpers:Loc.Uid="NavUsb" Content="USB Protection" Tag="Usb">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE88E;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavBackup" helpers:Loc.Uid="NavBackup" Content="Backup Advisor" Tag="Backup">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7B3;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavFileShredder" helpers:Loc.Uid="NavFileShredder" Content="File Shredder" Tag="FileShredder">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE74D;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavSecureVault" helpers:Loc.Uid="NavSecureVault" Content="Secure Vault" Tag="SecureVault">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE72E;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavParentalControl" helpers:Loc.Uid="NavParentalControl" Content="Parental Controls" Tag="ParentalControl">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE716;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                    </NavigationViewItem.MenuItems>
+                </NavigationViewItem>
+                <NavigationViewItem x:Uid="NavGroupAiIntel" helpers:Loc.Uid="NavGroupAiIntel" Content="Threat Intelligence" SelectsOnInvoked="False" IsExpanded="False">
+                    <NavigationViewItem.MenuItems>
+                        <NavigationViewItem x:Uid="NavThreatIntel" helpers:Loc.Uid="NavThreatIntel" Content="Threat Intelligence" Tag="ThreatIntel">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7BA;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavThreatIntelLookup" helpers:Loc.Uid="NavThreatIntelLookup" Content="VT / MalwareBazaar Lookup" Tag="ThreatIntelLookup">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE721;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavGlobalIntel" helpers:Loc.Uid="NavGlobalIntel" Content="Global Intel &amp; Radar" Tag="GlobalIntel">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE774;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavDataBreach" helpers:Loc.Uid="NavDataBreach" Content="Data Breach Monitor" Tag="DataBreach">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE8D7;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavEnterpriseLab" helpers:Loc.Uid="NavEnterpriseLab" Content="Enterprise Threat Lab" Tag="EnterpriseLab">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE9F5;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                    </NavigationViewItem.MenuItems>
+                </NavigationViewItem>
+                <NavigationViewItem x:Uid="NavGroupVulnMgmt" helpers:Loc.Uid="NavGroupVulnMgmt" Content="Vulnerability Management" SelectsOnInvoked="False" IsExpanded="False">
+                    <NavigationViewItem.MenuItems>
+                        <NavigationViewItem x:Uid="NavVulnerability" helpers:Loc.Uid="NavVulnerability" Content="Vulnerability Advisor" Tag="Vulnerability">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7BA;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavInfraCompliance" helpers:Loc.Uid="NavInfraCompliance" Content="Infra, Vault &amp; Compliance" Tag="InfraCompliance">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE83D;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
                         <NavigationViewItem x:Uid="NavUpdates" helpers:Loc.Uid="NavUpdates" Content="Updates" Tag="Updates">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE777;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
-                        <NavigationViewItem x:Uid="NavSettings" helpers:Loc.Uid="NavSettings" Content="Settings" Tag="Settings">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE777;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                    </NavigationViewItem.MenuItems>
+                </NavigationViewItem>
+                <NavigationViewItem x:Uid="NavGroupProtection" helpers:Loc.Uid="NavGroupProtection" Content="Monitoring" SelectsOnInvoked="False" IsExpanded="False">
+                    <NavigationViewItem.MenuItems>
+                        <NavigationViewItem x:Uid="NavSocOperations" helpers:Loc.Uid="NavSocOperations" Content="SOC Operations &amp; SIEM" Tag="SocOperations">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D2;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavSocAnalytics" helpers:Loc.Uid="NavSocAnalytics" Content="SOC Analytics" Tag="SocAnalytics">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D2;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavIncidentCorrelation" helpers:Loc.Uid="NavIncidentCorrelation" Content="Incident Correlation" Tag="IncidentCorrelation">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE8F1;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavThreats" helpers:Loc.Uid="NavThreats" Content="Threat Management" Tag="Threats">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7BA;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavScan" helpers:Loc.Uid="NavScan" Content="Smart Scan" Tag="Scan">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE721;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavYara" helpers:Loc.Uid="NavYara" Content="YARA Engine" Tag="Yara">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D5;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavMultiEngineAv" helpers:Loc.Uid="NavMultiEngineAv" Content="Multi-Engine AV (ClamAV/YARA-X)" Tag="MultiEngineAv">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xEA18;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavProtection" helpers:Loc.Uid="NavProtection" Content="Real-Time Protection" Tag="Protection">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7EF;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavRansomware" helpers:Loc.Uid="NavRansomware" Content="Ransomware Defense" Tag="Ransomware">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xEA18;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavAdvancedDefense" helpers:Loc.Uid="NavAdvancedDefense" Content="Advanced Defense" Tag="AdvancedDefense">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE83D;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavAntiInfostealer" helpers:Loc.Uid="NavAntiInfostealer" Content="Anti-Infostealer" Tag="AntiInfostealer">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE72E;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavEmergency" helpers:Loc.Uid="NavEmergency" Content="Emergency Center" Tag="Emergency">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7BA;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavTerminal" helpers:Loc.Uid="NavTerminal" Content="Terminal (PowerShell)" Tag="Terminal">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE756;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
                         <NavigationViewItem x:Uid="NavAutonomous" helpers:Loc.Uid="NavAutonomous" Content="Autonomous Defense" Tag="Autonomous">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE945;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE945;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavAi" helpers:Loc.Uid="NavAi" Content="BECETTI AI" Tag="Ai">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE99A;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                    </NavigationViewItem.MenuItems>
+                </NavigationViewItem>
+                <NavigationViewItem x:Uid="NavGroupReports" helpers:Loc.Uid="NavGroupReports" Content="Reports" SelectsOnInvoked="False" IsExpanded="False">
+                    <NavigationViewItem.MenuItems>
+                        <NavigationViewItem x:Uid="NavReports" helpers:Loc.Uid="NavReports" Content="Smart Security Reports" Tag="Reports">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE9F9;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavKnowledge" helpers:Loc.Uid="NavKnowledge" Content="Knowledge Base" Tag="Knowledge">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE82D;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                    </NavigationViewItem.MenuItems>
+                </NavigationViewItem>
+                <NavigationViewItem x:Uid="NavGroupCloudSettings" helpers:Loc.Uid="NavGroupCloudSettings" Content="Settings" SelectsOnInvoked="False" IsExpanded="False">
+                    <NavigationViewItem.MenuItems>
+                        <NavigationViewItem x:Uid="NavSupport" helpers:Loc.Uid="NavSupport" Content="المساعد والدعم المباشر" Tag="Support">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE8F6;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavCloud" helpers:Loc.Uid="NavCloud" Content="Cloud Security" Tag="Cloud">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE753;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavCloudSync" helpers:Loc.Uid="NavCloudSync" Content="Cloud Sync" Tag="CloudSync">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE895;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavPlatformAgent" helpers:Loc.Uid="NavPlatformAgent" Content="SOC connection" Tag="PlatformAgent">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE968;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavGameMode" helpers:Loc.Uid="NavGameMode" Content="Game / Performance Mode" Tag="GameMode">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7FC;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
+                        <NavigationViewItem x:Uid="NavSettings" helpers:Loc.Uid="NavSettings" Content="Settings" Tag="Settings">
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
                         <NavigationViewItem x:Uid="NavContact" helpers:Loc.Uid="NavContact" Content="Contact Becetti" Tag="Contact">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE715;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE715;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
                         <NavigationViewItem x:Uid="NavAbout" helpers:Loc.Uid="NavAbout" Content="About BECETTI SECURITY" Tag="About">
-                            <NavigationViewItem.Icon><FontIcon Glyph="&#xE946;" /></NavigationViewItem.Icon>
-                        </NavigationViewItem>
+                                                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE946;" /></NavigationViewItem.Icon>
+                                                </NavigationViewItem>
                     </NavigationViewItem.MenuItems>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
