@@ -993,6 +993,7 @@ jobs:
 
           gh release create $tag `
             "packaging/output/$env:MSIX_FILENAME" `
+            "packaging/output/$env:MSIX_FILENAME.sha256" `
             packaging/output/BecettiTestCert.cer `
             packaging/output/INSTALL.txt `
             --repo $env:GITHUB_REPOSITORY `
