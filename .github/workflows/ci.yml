@@ -14,11 +14,17 @@ on:
     branches: ["**"]
     paths-ignore:
       - "docs/**"
-      - "**.md"
+      - "platform/docs/**"
+      - "README.md"
+      - "SECURITY.md"
+      - "store/**.md"
   pull_request:
     paths-ignore:
       - "docs/**"
-      - "**.md"
+      - "platform/docs/**"
+      - "README.md"
+      - "SECURITY.md"
+      - "store/**.md"
 
 jobs:
   build-and-test:
