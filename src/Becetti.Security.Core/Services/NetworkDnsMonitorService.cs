@@ -73,7 +73,7 @@ public sealed class NetworkDnsMonitorService : INetworkDnsMonitorService
                 AddDnsEntry(root, feeds, seen, list);
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("NetworkDnsMonitorService", ex); }
 
         return list
             .OrderByDescending(d => d.IsMalicious)
@@ -125,7 +125,7 @@ public sealed class NetworkDnsMonitorService : INetworkDnsMonitorService
                     memMb = Math.Round(proc.WorkingSet64 / (1024.0 * 1024.0), 1);
                     exePath = proc.MainModule?.FileName ?? string.Empty;
                 }
-                catch { }
+                catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("NetworkDnsMonitorService", ex); }
             }
 
             var topEndpoints = string.Join(", ",

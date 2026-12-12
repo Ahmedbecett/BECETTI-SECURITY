@@ -35,7 +35,7 @@ public sealed class LocalSiemService : ILocalSiemService
             "      if ($msg.Length -gt 500) { $msg = $msg.Substring(0,500) };" +
             "      $out += [pscustomobject]@{ LogName=$l; Id=$e.Id; Level=$e.LevelDisplayName; Provider=$e.ProviderName; Time=$e.TimeCreated.ToUniversalTime().ToString('o'); Message=$msg }" +
             "    }" +
-            "  } catch { }" +
+            "  } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("LocalSiemService", ex); }" +
             "};" +
             "$out | ConvertTo-Json -Compress -Depth 3";
 
@@ -76,7 +76,7 @@ public sealed class LocalSiemService : ILocalSiemService
                 TryAddEvent(root, list);
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("LocalSiemService", ex); }
 
         return list;
     }

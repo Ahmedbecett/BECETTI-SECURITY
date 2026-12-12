@@ -1147,7 +1147,7 @@ public sealed class YaraEngineService : IYaraEngineService
         {
             if (!preserveRecoveryFiles)
             {
-                try { if (Directory.Exists(stagingDir)) Directory.Delete(stagingDir, recursive: true); } catch { }
+                try { if (Directory.Exists(stagingDir)) Directory.Delete(stagingDir, recursive: true); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("YaraEngineService", ex); }
             }
         }
     }
@@ -1375,7 +1375,7 @@ public sealed class YaraEngineService : IYaraEngineService
         {
             using var proc = Process.GetProcessById(processId);
             procName = proc.ProcessName;
-            try { exePath = proc.MainModule?.FileName; } catch { }
+            try { exePath = proc.MainModule?.FileName; } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("YaraEngineService", ex); }
         }
         catch (Exception ex)
         {
@@ -1471,7 +1471,7 @@ public sealed class YaraEngineService : IYaraEngineService
                 int pid = proc.Id;
                 string name = proc.ProcessName;
                 string? exePath = null;
-                try { exePath = proc.MainModule?.FileName; } catch { }
+                try { exePath = proc.MainModule?.FileName; } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("YaraEngineService", ex); }
 
                 progress?.Report(new YaraScanProgress
                 {
@@ -1516,7 +1516,7 @@ public sealed class YaraEngineService : IYaraEngineService
         {
             foreach (var p in allProcs)
             {
-                try { p.Dispose(); } catch { }
+                try { p.Dispose(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("YaraEngineService", ex); }
             }
         }
 
@@ -2024,7 +2024,7 @@ public sealed class YaraEngineService : IYaraEngineService
         }
         finally
         {
-            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("YaraEngineService", ex); }
         }
     }
 
@@ -2424,7 +2424,7 @@ public sealed class YaraEngineService : IYaraEngineService
         }
         finally
         {
-            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("YaraEngineService", ex); }
         }
     }
 

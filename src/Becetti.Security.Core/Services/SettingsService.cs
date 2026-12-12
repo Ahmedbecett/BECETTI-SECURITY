@@ -374,7 +374,7 @@ public sealed class DpapiUserSecretStore : IUserSecretStore
         }
         finally
         {
-            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("SettingsService", ex); }
         }
     }
 }

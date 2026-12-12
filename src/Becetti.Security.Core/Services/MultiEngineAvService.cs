@@ -221,7 +221,7 @@ public sealed class MultiEngineAvService : IMultiEngineAvService
                 var installDir = Path.Combine(_enginesRoot, targetSubDir);
                 if (Directory.Exists(installDir))
                 {
-                    try { Directory.Delete(installDir, recursive: true); } catch { }
+                    try { Directory.Delete(installDir, recursive: true); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("MultiEngineAvService", ex); }
                 }
                 Directory.CreateDirectory(installDir);
                 ZipFile.ExtractToDirectory(tempZip, installDir, overwriteFiles: true);
@@ -231,7 +231,7 @@ public sealed class MultiEngineAvService : IMultiEngineAvService
             }
             finally
             {
-                try { if (File.Exists(tempZip)) File.Delete(tempZip); } catch { }
+                try { if (File.Exists(tempZip)) File.Delete(tempZip); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("MultiEngineAvService", ex); }
             }
 
             var statusRes = await GetEnginesStatusAsync(ct).ConfigureAwait(false);
@@ -608,7 +608,7 @@ public sealed class MultiEngineAvService : IMultiEngineAvService
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("MultiEngineAvService", ex); }
 
         string verdict = highRiskCount >= 3 ? "Suspicious" : "Clean";
         return (new SingleEngineVerdict
@@ -687,7 +687,7 @@ public sealed class MultiEngineAvService : IMultiEngineAvService
                 var full = Path.Combine(dir.Trim(), exeName);
                 if (File.Exists(full)) return full;
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("MultiEngineAvService", ex); }
         }
         return null;
     }

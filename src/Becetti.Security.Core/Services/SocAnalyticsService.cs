@@ -152,7 +152,7 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
                     .ToList();
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("SocAnalyticsService", ex); }
 
         // Threat feed
         int feedTotal = 0, c2 = 0, domains = 0, hashes = 0;
@@ -195,7 +195,7 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
                     .ToList();
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("SocAnalyticsService", ex); }
 
         // Persistence + MITRE
         int persistenceFindings = 0;
@@ -215,7 +215,7 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
                     .ToList();
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("SocAnalyticsService", ex); }
 
         // Full MITRE 24-technique coverage matrix (mapped by product + detection counts from persistence)
         var detectedById = mitreCounts.ToDictionary(x => x.Name, x => x.Value, StringComparer.OrdinalIgnoreCase);
@@ -236,7 +236,7 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
             var recent = await _events.ReadRecentAsync(500, ct).ConfigureAwait(false);
             if (recent is not null) events = recent.ToList();
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("SocAnalyticsService", ex); }
 
         var last24 = events.Where(e => (now - e.Timestamp).TotalHours <= 24).ToList();
         int detections24 = last24.Count(e => IsDetectionEvent(e.Type));
@@ -265,7 +265,7 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
                 yaraRules = engine.Value.ActiveRuleCount > 0 ? engine.Value.ActiveRuleCount : engine.Value.TotalRuleFiles;
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("SocAnalyticsService", ex); }
 
         // Anti-infostealer
         bool antiInfostealerActive = false;
@@ -278,7 +278,7 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
             antiInfostealerAlerts = snap.BlockedOrAlertedCount;
             antiInfostealerTargets = snap.ExistingTargetCount;
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("SocAnalyticsService", ex); }
 
         // Incident correlation
         int incidentStories = 0;
@@ -289,7 +289,7 @@ public sealed class SocAnalyticsService : ISocAnalyticsService
             incidentStories = stories.Count;
             incidentCriticalHigh = stories.Count(s => string.Equals(s.Severity, "Critical", StringComparison.OrdinalIgnoreCase) || string.Equals(s.Severity, "High", StringComparison.OrdinalIgnoreCase));
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("SocAnalyticsService", ex); }
 
         // AI / languages
         var settings = _settings.Current;

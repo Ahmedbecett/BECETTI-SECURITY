@@ -126,7 +126,7 @@ public sealed class RootCertAuditorService : IRootCertAuditorService
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("RootCertAuditorService", ex); }
     }
 
     private static string TrimCn(string? dn)

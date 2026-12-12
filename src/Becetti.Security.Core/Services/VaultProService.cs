@@ -122,7 +122,7 @@ public sealed class VaultProService : IVaultProService
         {
             if (tempZip is not null && File.Exists(tempZip))
             {
-                try { File.Delete(tempZip); } catch { }
+                try { File.Delete(tempZip); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("VaultProService", ex); }
             }
         }
     }
@@ -178,7 +178,7 @@ public sealed class VaultProService : IVaultProService
                 }
                 finally
                 {
-                    try { File.Delete(tmpZip); } catch { }
+                    try { File.Delete(tmpZip); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("VaultProService", ex); }
                 }
                 return OperationResult<string>.Ok(destinationFolder, $"Decrypted & extracted folder archive '{item.OriginalName}' to {destinationFolder}.");
             }
@@ -201,7 +201,7 @@ public sealed class VaultProService : IVaultProService
         var item = list.FirstOrDefault(i => string.Equals(i.Id, itemId, StringComparison.OrdinalIgnoreCase));
         if (item is null) return OperationResult.Fail("Vault item not found.");
 
-        try { if (File.Exists(item.VaultFilePath)) File.Delete(item.VaultFilePath); } catch { }
+        try { if (File.Exists(item.VaultFilePath)) File.Delete(item.VaultFilePath); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("VaultProService", ex); }
         list.Remove(item);
         await WriteIndexAsync(list, ct).ConfigureAwait(false);
         return OperationResult.Ok($"Removed '{item.OriginalName}' from Vault Pro.");

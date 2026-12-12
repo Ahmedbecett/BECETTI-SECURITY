@@ -322,7 +322,7 @@ public sealed class BrowserExtensionAuditorService : IBrowserExtensionAuditorSer
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("BrowserExtensionAuditorService", ex); }
         }
         return raw;
     }

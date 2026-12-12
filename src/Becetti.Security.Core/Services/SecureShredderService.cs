@@ -96,7 +96,7 @@ public sealed class SecureShredderService : ISecureShredderService
                     File.Move(fullPath, randomName);
                     pathToDelete = randomName;
                 }
-                catch { }
+                catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("SecureShredderService", ex); }
 
                 File.Delete(pathToDelete);
             }, ct).ConfigureAwait(false);

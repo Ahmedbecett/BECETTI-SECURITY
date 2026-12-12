@@ -71,7 +71,7 @@ public sealed class AntiInfostealerService : IAntiInfostealerService, IDisposabl
                     Add("Browser", "Firefox", Path.Combine(profile, "cookies.sqlite"));
                 }
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AntiInfostealerService", ex); }
         }
 
         // Crypto wallets
@@ -104,7 +104,7 @@ public sealed class AntiInfostealerService : IAntiInfostealerService, IDisposabl
                     profiles.Add(dir);
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AntiInfostealerService", ex); }
 
         foreach (var profile in profiles.Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -153,7 +153,7 @@ public sealed class AntiInfostealerService : IAntiInfostealerService, IDisposabl
                 foreach (var proc in GetLockingProcesses(target.Path))
                 {
                     try { TryHandleSuspiciousProcess(proc, target.Path, "Process holds an open handle to a sensitive browser/wallet data file.", whitelist, newAlerts); }
-                    finally { try { proc.Dispose(); } catch { } }
+                    finally { try { proc.Dispose(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AntiInfostealerService", ex); } }
                 }
             }
 
@@ -174,8 +174,8 @@ public sealed class AntiInfostealerService : IAntiInfostealerService, IDisposabl
                         TryHandleSuspiciousProcess(proc, existing.First().Path, $"Non-whitelisted process running from risky location: {exe}", whitelist, newAlerts);
                     }
                 }
-                catch { }
-                finally { try { proc.Dispose(); } catch { } }
+                catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AntiInfostealerService", ex); }
+                finally { try { proc.Dispose(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AntiInfostealerService", ex); } }
             }
 
             lock (_lock)
@@ -246,7 +246,7 @@ public sealed class AntiInfostealerService : IAntiInfostealerService, IDisposabl
                 ActionTaken = action
             });
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AntiInfostealerService", ex); }
     }
 
     public async Task<OperationResult> StartGuardAsync(CancellationToken ct = default)
@@ -278,7 +278,7 @@ public sealed class AntiInfostealerService : IAntiInfostealerService, IDisposabl
                     lock (_lock) _watchers.Add(watcher);
                     started++;
                 }
-                catch { }
+                catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AntiInfostealerService", ex); }
             }
 
             _settings.Current.AntiInfostealerGuardEnabled = true;
@@ -350,7 +350,7 @@ public sealed class AntiInfostealerService : IAntiInfostealerService, IDisposabl
                     foreach (var proc in GetLockingProcesses(e.FullPath))
                     {
                         try { TryHandleSuspiciousProcess(proc, e.FullPath, "Process accessed a sensitive browser/wallet data file during guard monitoring.", whitelist, newAlerts); }
-                        finally { try { proc.Dispose(); } catch { } }
+                        finally { try { proc.Dispose(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AntiInfostealerService", ex); } }
                     }
                 }
 
@@ -366,8 +366,8 @@ public sealed class AntiInfostealerService : IAntiInfostealerService, IDisposabl
                         if (IsRiskyLocation(exe))
                             TryHandleSuspiciousProcess(proc, e.FullPath, $"Suspicious non-whitelisted process running from risky location while sensitive data was accessed: {exe}", whitelist, newAlerts);
                     }
-                    catch { }
-                    finally { try { proc.Dispose(); } catch { } }
+                    catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AntiInfostealerService", ex); }
+                    finally { try { proc.Dispose(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AntiInfostealerService", ex); } }
                 }
 
                 if (newAlerts.Count > 0)
@@ -381,7 +381,7 @@ public sealed class AntiInfostealerService : IAntiInfostealerService, IDisposabl
                         await _events.RecordAsync("infostealer.alert", $"{alert.ActionTaken}: {alert.ProcessName} (PID {alert.ProcessId}) - {alert.Reason}", false, alert.TargetPath).ConfigureAwait(false);
                 }
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AntiInfostealerService", ex); }
         });
     }
 
@@ -457,7 +457,7 @@ public sealed class AntiInfostealerService : IAntiInfostealerService, IDisposabl
                         for (int i = 0; i < pnProcInfo; i++)
                         {
                             try { result.Add(Process.GetProcessById(processInfo[i].Process.dwProcessId)); }
-                            catch { }
+                            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AntiInfostealerService", ex); }
                         }
                     }
                 }
@@ -467,7 +467,7 @@ public sealed class AntiInfostealerService : IAntiInfostealerService, IDisposabl
                 RmEndSession(sessionHandle);
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AntiInfostealerService", ex); }
         return result;
     }
 
@@ -477,7 +477,7 @@ public sealed class AntiInfostealerService : IAntiInfostealerService, IDisposabl
         {
             foreach (var w in _watchers)
             {
-                try { w.EnableRaisingEvents = false; w.Dispose(); } catch { }
+                try { w.EnableRaisingEvents = false; w.Dispose(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AntiInfostealerService", ex); }
             }
             _watchers.Clear();
         }

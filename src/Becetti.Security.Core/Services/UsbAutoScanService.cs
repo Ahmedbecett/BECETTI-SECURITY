@@ -81,7 +81,7 @@ public sealed class UsbAutoScanService : IUsbAutoScanService
         {
             if (_cts is not null)
             {
-                try { _cts.Cancel(); } catch { }
+                try { _cts.Cancel(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("UsbAutoScanService", ex); }
                 _cts.Dispose();
                 _cts = null;
             }
@@ -100,7 +100,7 @@ public sealed class UsbAutoScanService : IUsbAutoScanService
             if (di.IsReady)
                 label = di.VolumeLabel;
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("UsbAutoScanService", ex); }
 
         var scan = await _yara.ScanAsync(driveRoot, progress: null, ct).ConfigureAwait(false);
         if (!scan.Success || scan.Value is null)

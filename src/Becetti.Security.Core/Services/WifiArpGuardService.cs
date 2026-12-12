@@ -238,7 +238,7 @@ public sealed class WifiArpGuardService : IWifiArpGuardService
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("WifiArpGuardService", ex); }
         return string.Empty;
     }
 

@@ -142,7 +142,7 @@ public sealed class IncidentEvidenceService : IIncidentEvidenceService
             try
             {
                 string? path = null;
-                try { path = p.MainModule?.FileName; } catch { }
+                try { path = p.MainModule?.FileName; } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("IncidentEvidenceService", ex); }
                 list.Add(new
                 {
                     p.Id,
@@ -151,7 +151,7 @@ public sealed class IncidentEvidenceService : IIncidentEvidenceService
                     WorkingSetMb = Math.Round(p.WorkingSet64 / (1024.0 * 1024.0), 2)
                 });
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("IncidentEvidenceService", ex); }
             finally { p.Dispose(); }
         }
         return list;

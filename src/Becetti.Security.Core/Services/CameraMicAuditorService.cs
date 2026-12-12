@@ -84,7 +84,7 @@ public sealed class CameraMicAuditorService : ICameraMicAuditorService
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("CameraMicAuditorService", ex); }
     }
 
     [SupportedOSPlatform("windows")]
@@ -118,7 +118,7 @@ public sealed class CameraMicAuditorService : ICameraMicAuditorService
                 LastUsedStop = stop
             });
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("CameraMicAuditorService", ex); }
     }
 
     private static DateTimeOffset? TryFromFileTime(long ft)

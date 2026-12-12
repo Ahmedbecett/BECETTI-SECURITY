@@ -105,11 +105,11 @@ public sealed class RansomwareCanaryService : IRansomwareCanaryService
 
                 if (File.Exists(canaryPath))
                 {
-                    try { File.SetAttributes(canaryPath, FileAttributes.Normal); } catch { }
+                    try { File.SetAttributes(canaryPath, FileAttributes.Normal); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("RansomwareCanaryService", ex); }
                 }
 
                 await File.WriteAllBytesAsync(canaryPath, payload, ct).ConfigureAwait(false);
-                try { File.SetAttributes(canaryPath, FileAttributes.Hidden); } catch { }
+                try { File.SetAttributes(canaryPath, FileAttributes.Hidden); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("RansomwareCanaryService", ex); }
 
                 var sha = Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant();
                 deployed.Add(new CanaryRecord(dir, canaryPath, sha));
@@ -196,7 +196,7 @@ public sealed class RansomwareCanaryService : IRansomwareCanaryService
                     w.Renamed -= OnCanaryRenamed;
                     w.Dispose();
                 }
-                catch { }
+                catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("RansomwareCanaryService", ex); }
             }
             _watchers.Clear();
             pathsToRemove = _canaries.Keys.ToList();
@@ -216,7 +216,7 @@ public sealed class RansomwareCanaryService : IRansomwareCanaryService
                         File.Delete(p);
                     }
                 }
-                catch { }
+                catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("RansomwareCanaryService", ex); }
             }
         }
     }

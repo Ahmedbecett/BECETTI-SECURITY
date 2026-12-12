@@ -130,7 +130,7 @@ public sealed class UnbackedMemoryHunterService : IUnbackedMemoryHunterService
                     finally
                     {
                         if (hProcess != IntPtr.Zero) CloseHandle(hProcess);
-                        try { proc.Dispose(); } catch { }
+                        try { proc.Dispose(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("UnbackedMemoryHunterService", ex); }
                     }
                 }
 
@@ -209,7 +209,7 @@ public sealed class UnbackedMemoryHunterService : IUnbackedMemoryHunterService
             if (QueryFullProcessImageName(hProcess, 0, sb, ref size))
                 return sb.ToString(0, size);
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("UnbackedMemoryHunterService", ex); }
         return string.Empty;
     }
 
@@ -237,7 +237,7 @@ public sealed class UnbackedMemoryHunterService : IUnbackedMemoryHunterService
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("UnbackedMemoryHunterService", ex); }
         return list;
     }
 

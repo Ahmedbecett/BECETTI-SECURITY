@@ -72,8 +72,8 @@ public sealed class ScanSchedulerService : IScanSchedulerService
         {
             IsRunning = false;
             NextRunUtc = null;
-            try { _cts?.Cancel(); } catch { }
-            try { _cts?.Dispose(); } catch { }
+            try { _cts?.Cancel(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ScanSchedulerService", ex); }
+            try { _cts?.Dispose(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ScanSchedulerService", ex); }
             _cts = null;
         }
     }
@@ -109,7 +109,7 @@ public sealed class ScanSchedulerService : IScanSchedulerService
             }
         }
         catch (OperationCanceledException) { }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ScanSchedulerService", ex); }
     }
 
     public async Task<OperationResult<ScheduledScanResult>> RunScheduledAuditNowAsync(CancellationToken ct = default)

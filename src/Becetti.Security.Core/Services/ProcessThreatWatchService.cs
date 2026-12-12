@@ -87,7 +87,7 @@ public sealed class ProcessThreatWatchService : IProcessThreatWatchService, IDis
                 _watcher.Stop();
                 _watcher.Dispose();
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ProcessThreatWatchService", ex); }
             finally
             {
                 _watcher = null;
@@ -129,7 +129,7 @@ public sealed class ProcessThreatWatchService : IProcessThreatWatchService, IDis
         }
         finally
         {
-            try { e.NewEvent.Dispose(); } catch { }
+            try { e.NewEvent.Dispose(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ProcessThreatWatchService", ex); }
         }
     }
 
@@ -257,7 +257,7 @@ public sealed class ProcessThreatWatchService : IProcessThreatWatchService, IDis
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ProcessThreatWatchService", ex); }
         return string.Empty;
     }
 
@@ -269,7 +269,7 @@ public sealed class ProcessThreatWatchService : IProcessThreatWatchService, IDis
             using var p = Process.GetProcessById((int)pid);
             return p.ProcessName + ".exe";
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ProcessThreatWatchService", ex); }
         return string.Empty;
     }
 
@@ -286,6 +286,6 @@ public sealed class ProcessThreatWatchService : IProcessThreatWatchService, IDis
 
     public void Dispose()
     {
-        try { Stop(); } catch { }
+        try { Stop(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ProcessThreatWatchService", ex); }
     }
 }

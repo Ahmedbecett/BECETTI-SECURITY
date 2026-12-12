@@ -188,7 +188,7 @@ public sealed class ScheduledYaraUpdateService : IScheduledYaraUpdateService
     {
         if (_cts is not null)
         {
-            try { _cts.Cancel(); } catch { }
+            try { _cts.Cancel(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ScheduledYaraUpdateService", ex); }
             _cts.Dispose();
             _cts = null;
         }

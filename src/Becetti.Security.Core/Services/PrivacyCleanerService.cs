@@ -137,7 +137,7 @@ public sealed class PrivacyCleanerService : IPrivacyCleanerService
                     bytes += new FileInfo(file).Length;
                     count++;
                 }
-                catch { }
+                catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("PrivacyCleanerService", ex); }
             }
         }
 

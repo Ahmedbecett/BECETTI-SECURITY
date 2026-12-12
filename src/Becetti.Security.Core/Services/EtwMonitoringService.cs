@@ -95,7 +95,7 @@ public sealed class EtwMonitoringService : IEtwMonitoringService
             }
             catch (Exception ex)
             {
-                try { session?.Dispose(); } catch { }
+                try { session?.Dispose(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("EtwMonitoringService", ex); }
                 _session = null;
                 _consumerTask = null;
                 _startedAt = null;
@@ -290,7 +290,7 @@ public sealed class EtwMonitoringService : IEtwMonitoringService
             _consumerTask = null;
             _startedAt = null;
         }
-        try { session?.Dispose(); } catch { }
+        try { session?.Dispose(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("EtwMonitoringService", ex); }
     }
 }
 

@@ -61,7 +61,7 @@ public sealed class UrlPhishingInspectorService : IUrlPhishingInspectorService
             punycodeHost = idn.GetAscii(unicodeHost);
             unicodeHost = idn.GetUnicode(punycodeHost);
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("UrlPhishingInspectorService", ex); }
 
         bool isHomograph = false;
         string homographReason = "No homograph/IDN spoofing detected.";

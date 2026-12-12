@@ -63,7 +63,7 @@ public sealed class AmsiScanService : IAmsiScanService
                         }
                         finally
                         {
-                            try { File.Delete(temp); } catch { }
+                            try { File.Delete(temp); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AmsiScanService", ex); }
                         }
                     }
                     catch (Exception ex)
@@ -199,8 +199,8 @@ public sealed class AmsiScanService : IAmsiScanService
         }
         finally
         {
-            try { if (session != IntPtr.Zero) AmsiCloseSession(context, session); } catch { }
-            try { if (context != IntPtr.Zero) AmsiUninitialize(context); } catch { }
+            try { if (session != IntPtr.Zero) AmsiCloseSession(context, session); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AmsiScanService", ex); }
+            try { if (context != IntPtr.Zero) AmsiUninitialize(context); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("AmsiScanService", ex); }
         }
     }
 

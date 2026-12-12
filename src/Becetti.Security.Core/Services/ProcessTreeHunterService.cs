@@ -162,7 +162,7 @@ public sealed class ProcessTreeHunterService : IProcessTreeHunterService
                 TryRead(doc.RootElement, list);
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ProcessTreeHunterService", ex); }
         return list;
     }
 

@@ -136,7 +136,7 @@ public sealed class RealTimeYaraGuardService : IRealTimeYaraGuardService
                 w.Renamed -= OnFileRenamed;
                 w.Dispose();
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("RealTimeYaraGuardService", ex); }
         }
         _watchers.Clear();
         _monitoredFolders.Clear();

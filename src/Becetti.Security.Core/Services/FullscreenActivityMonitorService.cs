@@ -68,7 +68,7 @@ public sealed class FullscreenActivityMonitorService : IFullscreenActivityMonito
             _cts = null;
         }
 
-        try { cts?.Cancel(); } catch { }
+        try { cts?.Cancel(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("FullscreenActivityMonitorService", ex); }
         cts?.Dispose();
         SetActivity(null);
     }
@@ -110,7 +110,7 @@ public sealed class FullscreenActivityMonitorService : IFullscreenActivityMonito
             args = new FullscreenActivityChangedEventArgs(active, _activeProcessName);
         }
 
-        try { handler?.Invoke(this, args); } catch { }
+        try { handler?.Invoke(this, args); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("FullscreenActivityMonitorService", ex); }
     }
 
     internal static string? TryGetFullscreenForegroundProcessName()

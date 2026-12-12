@@ -133,7 +133,7 @@ public sealed class ProcessDllInspectorService : IProcessDllInspectorService
                             continue;
 
                         long size = 0;
-                        try { size = new FileInfo(path).Length; } catch { }
+                        try { size = new FileInfo(path).Length; } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ProcessDllInspectorService", ex); }
 
                         results.Add(new ProcessDllInfo
                         {
@@ -149,10 +149,10 @@ public sealed class ProcessDllInspectorService : IProcessDllInspectorService
                         });
                     }
                 }
-                catch { }
+                catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ProcessDllInspectorService", ex); }
                 finally
                 {
-                    try { proc.Dispose(); } catch { }
+                    try { proc.Dispose(); } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ProcessDllInspectorService", ex); }
                 }
             }
         }, ct).ConfigureAwait(false);

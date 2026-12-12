@@ -247,7 +247,7 @@ public sealed class FileIntegrityMonitorService : IFileIntegrityMonitorService
                 fsw.Renamed += OnRenamedEvent;
                 _watchers.Add(fsw);
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("FileIntegrityMonitorService", ex); }
         }
 
         return OperationResult.Ok($"File Integrity Monitor watching {_tracked.Count} file(s) across {_watchers.Count} folder(s).");
@@ -262,7 +262,7 @@ public sealed class FileIntegrityMonitorService : IFileIntegrityMonitorService
                 w.EnableRaisingEvents = false;
                 w.Dispose();
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("FileIntegrityMonitorService", ex); }
         }
         _watchers.Clear();
         return OperationResult.Ok("File Integrity Monitor stopped.");
@@ -296,7 +296,7 @@ public sealed class FileIntegrityMonitorService : IFileIntegrityMonitorService
                 ActualSha256 = actual
             });
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("FileIntegrityMonitorService", ex); }
     }
 
     private void LoadUnlocked()
@@ -311,7 +311,7 @@ public sealed class FileIntegrityMonitorService : IFileIntegrityMonitorService
                 _tracked = list.ToDictionary(x => x.FilePath, StringComparer.OrdinalIgnoreCase);
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("FileIntegrityMonitorService", ex); }
     }
 
     private void SaveUnlocked()

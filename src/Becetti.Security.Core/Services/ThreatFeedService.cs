@@ -249,7 +249,7 @@ public sealed class ThreatFeedService : IThreatFeedService
             });
             File.WriteAllText(Path.Combine(_cacheDir, "meta.json"), meta);
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ThreatFeedService", ex); }
     }
 
     private void LoadCacheFromDisk()
@@ -276,7 +276,7 @@ public sealed class ThreatFeedService : IThreatFeedService
                 _sourcesLoaded = meta.Sources ?? new List<string>();
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("ThreatFeedService", ex); }
     }
 
     private sealed class CacheMetadata

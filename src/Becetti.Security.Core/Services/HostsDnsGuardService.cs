@@ -117,7 +117,7 @@ public sealed class HostsDnsGuardService : IHostsDnsGuardService
                 });
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("HostsDnsGuardService", ex); }
 
         var report = new HostsDnsAuditReport
         {
@@ -271,7 +271,7 @@ public sealed class HostsDnsGuardService : IHostsDnsGuardService
                 Message = $"System hosts file was modified! New SHA-256: {newHash[..12]}..."
             });
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("HostsDnsGuardService", ex); }
     }
 
     private static (bool Suspicious, string Reason) EvaluateMapping(string ip, string host)

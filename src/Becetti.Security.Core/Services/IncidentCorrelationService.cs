@@ -69,7 +69,7 @@ public sealed class IncidentCorrelationService : IIncidentCorrelationService
                     });
                 }
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("IncidentCorrelationService", ex); }
 
             // 2) Process watch alerts (real)
             try
@@ -92,7 +92,7 @@ public sealed class IncidentCorrelationService : IIncidentCorrelationService
                     });
                 }
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("IncidentCorrelationService", ex); }
 
             // 3) Anti-infostealer alerts (real)
             try
@@ -114,7 +114,7 @@ public sealed class IncidentCorrelationService : IIncidentCorrelationService
                     });
                 }
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("IncidentCorrelationService", ex); }
 
             // 4) Correlate network connections for suspicious processes (real)
             try
@@ -149,7 +149,7 @@ public sealed class IncidentCorrelationService : IIncidentCorrelationService
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("IncidentCorrelationService", ex); }
 
             var stories = Correlate(evidence);
             lock (_lock) _lastStories = stories;

@@ -59,7 +59,7 @@ public sealed class LanDiscoveryService : ILanDiscoveryService
                         lock (pingResponders) pingResponders.Add(ip);
                     }
                 }
-                catch { }
+                catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("LanDiscoveryService", ex); }
             });
             await Task.WhenAll(tasks).ConfigureAwait(false);
         }
@@ -91,7 +91,7 @@ public sealed class LanDiscoveryService : ILanDiscoveryService
                     };
                 }
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("LanDiscoveryService", ex); }
         });
         await Task.WhenAll(dnsTasks).ConfigureAwait(false);
 
@@ -215,7 +215,7 @@ public sealed class LanDiscoveryService : ILanDiscoveryService
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("LanDiscoveryService", ex); }
         return null;
     }
 

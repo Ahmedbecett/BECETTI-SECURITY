@@ -268,7 +268,7 @@ public sealed class DomainHostingIntelService : IDomainHostingIntelService
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("DomainHostingIntelService", ex); }
         return (list, ad);
     }
 
@@ -437,7 +437,7 @@ public sealed class DomainHostingIntelService : IDomainHostingIntelService
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("DomainHostingIntelService", ex); }
 
         // Check HTTP -> HTTPS redirect
         bool redirectsToHttps = false;
@@ -450,7 +450,7 @@ public sealed class DomainHostingIntelService : IDomainHostingIntelService
             redirectsToHttps = (int)hResp.StatusCode is >= 300 and < 400 &&
                                loc.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("DomainHostingIntelService", ex); }
 
         // Inspect HTTPS response security headers & hosting stack
         int statusCode = 0;
@@ -498,7 +498,7 @@ public sealed class DomainHostingIntelService : IDomainHostingIntelService
                 });
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("DomainHostingIntelService", ex); }
 
         int score = 0;
         if (sslOk) score += 30;
@@ -691,7 +691,7 @@ public sealed class DomainHostingIntelService : IDomainHostingIntelService
             if (!string.IsNullOrWhiteSpace(hostEntry.HostName) && hostEntry.HostName != ipAddress)
                 ptr = hostEntry.HostName;
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("DomainHostingIntelService", ex); }
 
         // GeoIP / ASN / Hosting Org via ipwho.is (free HTTPS JSON, zero API key)
         string country = "Unknown", city = "", asn = "Unknown", org = "Unknown", isp = "Unknown";
@@ -714,7 +714,7 @@ public sealed class DomainHostingIntelService : IDomainHostingIntelService
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("DomainHostingIntelService", ex); }
 
         // Live DNSBL Blacklist checks (IPv4 reversed octets)
         var dnsblResults = new List<DnsblCheckResult>();
@@ -839,7 +839,7 @@ public sealed class DomainHostingIntelService : IDomainHostingIntelService
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("DomainHostingIntelService", ex); }
         return list.OrderBy(s => s.Subdomain, StringComparer.OrdinalIgnoreCase).ToList();
     }
 

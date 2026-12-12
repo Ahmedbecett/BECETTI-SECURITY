@@ -250,6 +250,6 @@ public sealed class SigmaRuleScannerService : ISigmaRuleScannerService
                 if (parsed is not null) _customRules.Add(parsed);
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("SigmaRuleScannerService", ex); }
     }
 }

@@ -150,7 +150,7 @@ public sealed class PersistenceHunterService : IPersistenceHunterService
                 userinitNormal ? "Standard Windows Userinit." : "Additional or non-standard executable chained into Userinit.",
                 canDisable: false));
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("PersistenceHunterService", ex); }
     }
 
     [SupportedOSPlatform("windows")]
@@ -183,7 +183,7 @@ public sealed class PersistenceHunterService : IPersistenceHunterService
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("PersistenceHunterService", ex); }
     }
 
     [SupportedOSPlatform("windows")]
@@ -217,10 +217,10 @@ public sealed class PersistenceHunterService : IPersistenceHunterService
                             : $"IFEO Debugger hijack attached to '{subName}'.",
                         canDisable: false));
                 }
-                catch { }
+                catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("PersistenceHunterService", ex); }
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("PersistenceHunterService", ex); }
     }
 
     [SupportedOSPlatform("windows")]
@@ -261,10 +261,10 @@ public sealed class PersistenceHunterService : IPersistenceHunterService
                         defaultReason: null,
                         canDisable: false));
                 }
-                catch { }
+                catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("PersistenceHunterService", ex); }
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("PersistenceHunterService", ex); }
     }
 
     private async Task InspectScheduledTasksAsync(List<PersistenceEntry> entries, CancellationToken ct)
@@ -327,7 +327,7 @@ public sealed class PersistenceHunterService : IPersistenceHunterService
                     canDisable: true));
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("PersistenceHunterService", ex); }
     }
 
     private PersistenceEntry BuildEntry(
