@@ -35,7 +35,7 @@ public sealed class LocalSiemService : ILocalSiemService
             "      if ($msg.Length -gt 500) { $msg = $msg.Substring(0,500) };" +
             "      $out += [pscustomobject]@{ LogName=$l; Id=$e.Id; Level=$e.LevelDisplayName; Provider=$e.ProviderName; Time=$e.TimeCreated.ToUniversalTime().ToString('o'); Message=$msg }" +
             "    }" +
-            "  } catch (Exception ex) { Becetti.Security.Core.Diagnostics.CoreLog.Warn("LocalSiemService", ex); }" +
+            "  } catch { }" +
             "};" +
             "$out | ConvertTo-Json -Compress -Depth 3";
 
