@@ -27,6 +27,19 @@ on:
       - "store/**.md"
 
 jobs:
+  # Fast static gate: every resw `Uid.Property` key must be a real property of
+  # the element type carrying that x:Uid, and every language must define the
+  # same keys. The HeaderSearch crash ("Unable to resolve property
+  # 'PlaceholderText'") was exactly a violation of this contract - this job
+  # makes that class of startup crash impossible to reintroduce silently.
+  xaml-l10n-validation:
+    name: XAML x:Uid / resw validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Validate x:Uid property resolution + language parity
+        run: python3 scripts/validate-xaml-l10n.py
+
   build-and-test:
     runs-on: windows-latest
     steps:
@@ -378,7 +391,7 @@ jobs:
     # certificate + its SHA-256/SHA-1 fingerprint are published as a GitHub
     # Release so they have a stable, verifiable download URL. This is a TEST
     # package for sideloading, not a Store-ready submission.
-    needs: build-and-test
+    needs: [build-and-test, xaml-l10n-validation]
     # Branch validation must not create public test releases or replace latest;
     # work branches still publish per-SHA test packages (idempotent,
     # --latest=false) because they are the user's test-delivery channel.
@@ -797,6 +810,19 @@ jobs:
               $pkg | Format-List Name,Version,Status,InstallLocation | Out-String | Write-Host
               Write-Host "::endgroup::"
               Write-Host "::error::The app installed but its process died (or never started) within 25 s of launch. This is the 'Install succeeds, nothing appears' failure - do not ship this package."
+              exit 1
+            }
+
+            # "Process alive" alone is not proof of a clean start: the startup
+            # failure dialog (MessageBoxW) pumps a message loop and keeps the
+            # process alive. The app writes launch-error-*.txt exactly when
+            # startup threw - treat its presence as a failed launch.
+            $crashLogs = Get-ChildItem "$env:LOCALAPPDATA\BecettiSecurity\logs" -Filter "launch-error-*.txt" -ErrorAction SilentlyContinue
+            if ($crashLogs) {
+              Write-Host "::group::Startup crash logs (app launched its error dialog instead of the window)"
+              $crashLogs | ForEach-Object { Write-Host "=== $($_.FullName) ==="; Get-Content $_.FullName }
+              Write-Host "::endgroup::"
+              Write-Host "::error::The process is alive but STARTUP FAILED - a launch crash log was written (visible-error dialog is the only UI running). Do not ship this package."
               exit 1
             }
 

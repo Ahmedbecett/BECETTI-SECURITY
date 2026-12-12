@@ -110,7 +110,7 @@
             </Border>
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel>
-                    <TextBlock x:Uid="NavContact" helpers:Loc.Uid="NavContact" Text="Contact Becetti" Style="{StaticResource ValueStyle}" />
+                    <TextBlock x:Uid="SettingsContactLabel" helpers:Loc.Uid="SettingsContactLabel" Text="Contact Becetti" Style="{StaticResource ValueStyle}" />
                     <TextBlock x:Uid="SettingsContactHint" helpers:Loc.Uid="SettingsContactHint" Text="Address used to prefill the support draft on the Contact Becetti page."
                                Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,12" TextWrapping="Wrap" />
                     <TextBox x:Uid="SettingsSupportEmail" helpers:Loc.Uid="SettingsSupportEmail" Header="Support email address"
