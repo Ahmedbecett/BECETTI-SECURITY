@@ -117,7 +117,9 @@ public sealed partial class MainWindow : Window
         var shellVersion = typeof(MainWindow).Assembly.GetName().Version;
         FooterVersionText.Text = $"BECETTI SECURITY v{shellVersion?.ToString(3) ?? "1.3.0"}";
 
-        ConfigureTitleBar();
+        // Optional chrome: a failure here must not cost the user the whole window.
+        try { ConfigureTitleBar(); }
+        catch (Exception ex) { App.LogSwallowed("MainWindow.ConfigureTitleBar", ex); }
         NavView.ItemInvoked += OnNavigationInvoked;
 
         _localization = App.Services.GetRequiredService<LocalizationService>();
@@ -153,15 +155,48 @@ public sealed partial class MainWindow : Window
         _ = RefreshHeaderStatusAsync();
 
         CommandPaletteList.ItemsSource = _filteredPaletteItems;
-        ConfigureSystemTray();
+        // The tray icon is convenience, not the product: never let its failure
+        // (locked icon cache, shell quirks) take the main window down with it.
+        try { ConfigureSystemTray(); }
+        catch (Exception ex) { App.LogSwallowed("MainWindow.ConfigureSystemTray", ex); }
 
-        ApplyShellLocalization();
+        try { ApplyShellLocalization(); }
+        catch (Exception ex) { App.LogSwallowed("MainWindow.ApplyShellLocalization", ex); }
         _localization.LanguageChanged += (_, _) =>
         {
             DispatcherQueue.TryEnqueue(ApplyShellLocalization);
         };
 
-        ContentFrame.Navigate(typeof(DashboardPage));
+        // The dashboard is the shell's first page and is constructed synchronously
+        // here. If ANY part of it throws (a template, a chart, a service), the
+        // window must still open: an inline error with working navigation is
+        // actionable; a silent startup failure ("nothing appears after Install")
+        // is not.
+        try
+        {
+            ContentFrame.Navigate(typeof(DashboardPage));
+        }
+        catch (Exception ex)
+        {
+            App.LogSwallowed("MainWindow.NavigateDashboard", ex);
+            try
+            {
+                ContentFrame.Content = new Microsoft.UI.Xaml.Controls.TextBlock
+                {
+                    Text = "The dashboard could not be loaded.\n\n" +
+                           ex.GetBaseException().Message +
+                           "\n\nAll other pages remain available from the navigation menu.",
+                    TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
+                    Margin = new Microsoft.UI.Xaml.Thickness(32),
+                    FontSize = 15
+                };
+            }
+            catch
+            {
+                // Even the fallback failed; the open window still exposes the
+                // navigation menu, and the crash log names the real fault.
+            }
+        }
         _ = LoadFooterStatusAsync();
 
         AdBannerSurface.Loaded += (_, _) => _mgAds?.UpdateBannerLayout();

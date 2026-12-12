@@ -707,6 +707,28 @@ jobs:
               }
               Write-Host "Verified MSIX asset: $($entry.FullName) ($($entry.Length) bytes)"
             }
+
+            # Self-contained proof: the .NET 8 runtime and Windows App Runtime 1.8
+            # must travel INSIDE the package. A package missing these installs fine
+            # on a dev machine (where the frameworks happen to exist) and then dies
+            # with "side-by-side configuration is incorrect" on a clean machine -
+            # exactly the "press Install, nothing appears" failure mode. Name-level
+            # match (any folder) so layout refactors cannot silently drop them.
+            $runtimeDlls = @(
+              "coreclr.dll",            # .NET 8 runtime
+              "clrjit.dll",             # .NET 8 JIT
+              "System.Private.CoreLib.dll",
+              "Microsoft.winui.dll",    # WinUI 3
+              "Microsoft.WindowsAppRuntime.dll"
+            )
+            foreach ($dll in $runtimeDlls) {
+              $entry = $zip.Entries | Where-Object { $_.Name -ieq $dll }
+              if (-not $entry) {
+                Write-Host "::error::Self-contained runtime '$dll' is missing from the MSIX. The package would install but fail to launch on machines without the shared frameworks."
+                exit 1
+              }
+              Write-Host "Verified self-contained runtime: $($entry.FullName) ($($entry.Length) bytes)"
+            }
           } finally {
             $zip.Dispose()
           }
@@ -722,6 +744,73 @@ jobs:
             & $signtool verify /pa /v "packaging\output\$($env:MSIX_FILENAME)"
           } else {
             Write-Host "signtool.exe not found at expected SDK path - skipping chain verification (non-fatal)."
+          }
+
+      - name: Smoke test - install the MSIX and launch the real app
+        shell: pwsh
+        run: |
+          # The only proof that "the app appears after Install" is to install and
+          # launch it on a clean Windows. If the process dies during startup the
+          # build fails HERE - with the Windows Application Error event and any
+          # app crash log attached - instead of shipping a package that installs
+          # and then shows nothing. This is the root-level regression gate for the
+          # "press Install, nothing appears" failure mode.
+          $msixPath = (Resolve-Path "packaging\output\$($env:MSIX_FILENAME)").Path
+          $cerPath  = "packaging\output\BecettiTestCert.cer"
+
+          # 1. Trust the test certificate exactly like INSTALL.txt instructs.
+          Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+
+          try {
+            # 2. Install the exact artifact this job publishes.
+            Add-AppxPackage -Path $msixPath -ErrorAction Stop
+            $pkg = Get-AppxPackage -Name "Ahmedbecetti.BECETTISECURITY"
+            if (-not $pkg) { Write-Host "::error::Add-AppxPackage reported success but the package is not registered."; exit 1 }
+            Write-Host "Installed: $($pkg.PackageFullName) (family $($pkg.PackageFamilyName), status $($pkg.Status))"
+
+            # 3. Launch through the real shell entry - the exact same activation
+            #    path the Start menu uses after a manual install.
+            Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!App"
+            Write-Host "Launch requested; watching the process for 25 seconds..."
+
+            # 4. The process must come up and stay alive. A startup crash kills it
+            #    within seconds and leaves an Application Error (1000) event.
+            $deadline = (Get-Date).AddSeconds(25)
+            $alive = $false
+            while ((Get-Date) -lt $deadline) {
+              Start-Sleep -Seconds 3
+              $proc = Get-Process -Name "Becetti.Security.App" -ErrorAction SilentlyContinue
+              if ($proc) { $alive = $true; Write-Host "Process alive (PID $($proc.Id -join ', '))."; break }
+            }
+
+            if (-not $alive) {
+              Write-Host "::group::Startup failure diagnostics"
+              Write-Host "--- Windows crash / WER events (last 5 minutes) ---"
+              Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue |
+                Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting|Application Hang|\.NET Runtime' } |
+                ForEach-Object { Write-Host "[$($_.ProviderName)] $($_.Message)" }
+              Write-Host "--- App launch crash logs (visible-failure log added for this exact problem) ---"
+              Get-ChildItem "$env:LOCALAPPDATA\BecettiSecurity\logs" -Filter "launch-error-*.txt" -ErrorAction SilentlyContinue |
+                ForEach-Object { Write-Host "=== $($_.FullName) ==="; Get-Content $_.FullName }
+              Write-Host "--- Package status ---"
+              $pkg | Format-List Name,Version,Status,InstallLocation | Out-String | Write-Host
+              Write-Host "::endgroup::"
+              Write-Host "::error::The app installed but its process died (or never started) within 25 s of launch. This is the 'Install succeeds, nothing appears' failure - do not ship this package."
+              exit 1
+            }
+
+            Write-Host "SMOKE TEST PASSED: the package installs and the app process stays alive after launch."
+          }
+          finally {
+            # 5. Always leave the runner clean.
+            Get-AppxPackage -Name "Ahmedbecetti.BECETTISECURITY" -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue
+            Get-ChildItem Cert:\LocalMachine\Root -ErrorAction SilentlyContinue |
+              Where-Object { $_.Subject -eq 'CN=A5D5DC31-4A15-4059-8030-D96C51054596' } |
+              Remove-Item -Force -ErrorAction SilentlyContinue
+            Get-ChildItem Cert:\LocalMachine\TrustedPeople -ErrorAction SilentlyContinue |
+              Where-Object { $_.Subject -eq 'CN=A5D5DC31-4A15-4059-8030-D96C51054596' } |
+              Remove-Item -Force -ErrorAction SilentlyContinue
           }
 
       - name: Upload publish log (diagnostics)
@@ -878,6 +967,47 @@ jobs:
           process.
           "@ | Out-File -FilePath packaging\output\INSTALL.txt -Encoding utf8
 
+          # One-click installer: eliminates the two failure modes real testers hit
+          # most - an older build still registered ("already installed" trap) and
+          # a forgotten certificate trust (0x800B010A). Admin NOT required: the
+          # certificate goes to the CurrentUser stores and MSIX installs per user.
+          @'
+          # BECETTI SECURITY - one-click test install (sideload MSIX)
+          # Right-click this file -> "Run with PowerShell", or run:  powershell -ExecutionPolicy Bypass -File install.ps1
+          # It (1) removes any older BECETTI SECURITY install first, (2) trusts the test
+          # certificate from this release, (3) installs the .msix, (4) launches the app.
+          $ErrorActionPreference = 'Stop'
+          $identityName = 'Ahmedbecetti.BECETTISECURITY'
+
+          $msix = Get-ChildItem -Path $PSScriptRoot -Filter 'BECETTI-SECURITY_*_x64.msix' -ErrorAction SilentlyContinue |
+          Sort-Object LastWriteTime | Select-Object -Last 1
+          $cer  = Join-Path $PSScriptRoot 'BecettiTestCert.cer'
+          if (-not $msix) { Write-Host 'No BECETTI-SECURITY_*.msix found next to this script. Download the .msix from the same release.'; exit 1 }
+          if (-not (Test-Path $cer)) { Write-Host 'BecettiTestCert.cer is missing next to this script. Download it from the same release.'; exit 1 }
+
+          Write-Host "Package : $($msix.Name)"
+          Write-Host "Cert    : BecettiTestCert.cer"
+          $sha256 = (Get-FileHash -Algorithm SHA256 $cer).Hash
+          Write-Host "Certificate SHA-256 (compare with the release notes): $sha256"
+
+          Write-Host 'Removing any older BECETTI SECURITY install (the "already installed" trap)...'
+          Get-AppxPackage -Name $identityName -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue
+
+          Write-Host 'Trusting the test certificate (current user)...'
+          Import-Certificate -FilePath $cer -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
+          Import-Certificate -FilePath $cer -CertStoreLocation Cert:\CurrentUser\TrustedPeople | Out-Null
+
+          Write-Host 'Installing...'
+          Add-AppxPackage -Path $msix.FullName -ErrorAction Stop
+
+          $pkg = Get-AppxPackage -Name $identityName
+          if (-not $pkg) { Write-Host 'Install reported success but the package is not registered.'; exit 1 }
+          Write-Host "Installed: $($pkg.PackageFullName)"
+          Write-Host 'Launching BECETTI SECURITY...'
+          Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!App"
+          Write-Host 'Done. If no window appears within ~15 seconds, send the files in %LOCALAPPDATA%\BecettiSecurity\logs with your bug report.'
+          '@ | Out-File -FilePath packaging\output\install.ps1 -Encoding utf8
+
       - name: Upload the signed test MSIX as a workflow artifact
         uses: actions/upload-artifact@v7
         with:
@@ -886,6 +1016,7 @@ jobs:
             packaging/output/BECETTI-SECURITY_*_x64.msix
             packaging/output/BecettiTestCert.cer
             packaging/output/INSTALL.txt
+            packaging/output/install.ps1
           if-no-files-found: error
           retention-days: 30
 
@@ -912,6 +1043,7 @@ jobs:
             "packaging/output/${MSIX_FILENAME}.sha256" \
             packaging/output/BecettiTestCert.cer \
             packaging/output/INSTALL.txt \
+            packaging/output/install.ps1 \
             --repo "$GITHUB_REPOSITORY" \
             --title "BECETTI SECURITY - signed test MSIX ($tag)" \
             --notes "Package version: ${PACKAGE_VERSION} (unique per build - if Windows shows \"already installed\" with Reinstall/Launch for an OLDER downloaded copy, that one predates this per-build versioning; uninstall it first). Publisher identity: CN=A5D5DC31-4A15-4059-8030-D96C51054596 (verified Microsoft Partner Center Windows Publisher ID). Signed with a self-signed TEST certificate - NOT a Microsoft-issued or CA-trusted certificate, and not the certificate Microsoft uses when it re-signs a package during real Store certification. Certificate SHA-256 fingerprint: ${CERT_SHA256} / SHA-1 thumbprint: ${CERT_SHA1} (verify with 'certutil -hashfile BecettiTestCert.cer SHA256' before trusting it). MSIX SHA-256: ${MSIX_SHA256} (the .msix.sha256 sidecar asset carries the same digest; the 1.2.0+ in-app updater verifies the download against it before installing). Self-contained build: bundles its own .NET 8 and Windows App Runtime 1.8, so no separate runtime install is needed on the target machine (only the one-time certificate trust step still applies). Built from commit ${GITHUB_SHA}. See INSTALL.txt in the release assets for install steps and the 0x800B010A fix. Not a Microsoft Store submission artifact." \

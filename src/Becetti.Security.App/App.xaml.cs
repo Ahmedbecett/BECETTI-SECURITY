@@ -59,9 +59,66 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
+            // A silent launch failure is indistinguishable from "the app does not
+            // work": the process starts, no window ever appears, and the user has
+            // nothing to report. Write a crash log first (so a support report can
+            // name the fault), then show the failure in a Win32 message box that
+            // works even when the WinUI window itself never came up.
             System.Diagnostics.Debug.WriteLine($"[BECETTI LaunchError] {ex}");
+            var logPath = WriteLaunchCrashLog(ex);
+            ShowLaunchFailureDialog(ex, logPath);
         }
     }
+
+    /// <summary>
+    /// Writes the full startup exception to %LOCALAPPDATA%\BecettiSecurity\logs
+    /// (or %TEMP% when even that is unavailable) and returns the file path.
+    /// Never throws.
+    /// </summary>
+    private static string WriteLaunchCrashLog(Exception ex)
+    {
+        try
+        {
+            var dir = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "BecettiSecurity", "logs");
+            try { System.IO.Directory.CreateDirectory(dir); }
+            catch { dir = System.IO.Path.GetTempPath(); }
+            var path = System.IO.Path.Combine(dir, $"launch-error-{DateTime.UtcNow:yyyyMMdd-HHmmss}.txt");
+            System.IO.File.WriteAllText(path,
+                $"BECETTI SECURITY startup failure{Environment.NewLine}" +
+                $"UTC: {DateTime.UtcNow:O}{Environment.NewLine}" +
+                $"Version: {typeof(App).Assembly.GetName().Version}{Environment.NewLine}" +
+                $"OS: {Environment.OSVersion}{Environment.NewLine}{Environment.NewLine}" +
+                ex);
+            return path;
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    private static void ShowLaunchFailureDialog(Exception ex, string logPath)
+    {
+        try
+        {
+            var text =
+                "BECETTI SECURITY could not start.\n\n" +
+                $"Reason: {ex.GetBaseException().Message}\n\n" +
+                (string.IsNullOrEmpty(logPath)
+                    ? "The crash log could not be written."
+                    : $"Full crash log:\n{logPath}\n\nPlease send this file with your bug report.");
+            _ = MessageBoxW(IntPtr.Zero, text, "BECETTI SECURITY - startup failure", 0x10 /* MB_ICONERROR */);
+        }
+        catch
+        {
+            // Nothing more can be done; the crash log already exists.
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
 
     private async Task InitializeAndLaunchAsync()
     {
