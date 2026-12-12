@@ -59,6 +59,30 @@
             </ItemsControl>
         </ScrollViewer>
 
+        <!-- ================= Results tabs with counts (lookup-console style) ================= -->
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                      Visibility="{x:Bind HasTabs, Mode=OneWay}">
+            <ItemsControl ItemsSource="{x:Bind Model.Tabs, Mode=OneWay}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="6" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:EngineTab">
+                        <Border CornerRadius="8,8,0,0" Padding="12,6" Loaded="Tab_Loaded">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{x:Bind Label}" FontSize="11" FontWeight="SemiBold" />
+                                <Border CornerRadius="999" Padding="6,1" Loaded="TabCountBg_Loaded">
+                                    <TextBlock Text="{x:Bind Count}" FontSize="10" FontWeight="Bold" />
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
         <!-- ================= KPI strip (big values + deltas + sparklines) ================= -->
         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
                       Visibility="{x:Bind HasKpis, Mode=OneWay}">
@@ -196,7 +220,7 @@
                         BorderBrush="{StaticResource GlowBorderBrush}" BorderThickness="1"
                         CornerRadius="10" Padding="16" Visibility="{x:Bind HasGauges, Mode=OneWay}">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="System Health" FontSize="12.5" FontWeight="SemiBold"
+                        <TextBlock Text="{x:Bind Model.GaugesTitle, Mode=OneWay}" FontSize="12.5" FontWeight="SemiBold"
                                    Foreground="{StaticResource TextSecondaryBrush}" />
                         <ItemsControl ItemsSource="{x:Bind Model.Gauges, Mode=OneWay}">
                             <ItemsControl.ItemsPanel>
@@ -276,6 +300,133 @@
                 </StackPanel>
             </Border>
         </Grid>
+
+        <!-- ================= Extra donut cards (EDR style grid) ================= -->
+        <Grid ColumnSpacing="12" Visibility="{x:Bind HasDonuts, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ScrollViewer Grid.Column="0" Grid.ColumnSpan="3"
+                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{x:Bind Model.Donuts, Mode=OneWay}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="0" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:EngineDonut">
+                        <Border Background="{StaticResource CardBackgroundBrush}"
+                                BorderBrush="{StaticResource GlowBorderBrush}" BorderThickness="1"
+                                CornerRadius="10" Padding="14" Width="330" Margin="0,0,12,0">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="{x:Bind CenterLabel}" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <Grid Width="120" Height="120">
+                                        <Canvas Loaded="DonutCanvas_Loaded" />
+                                        <TextBlock Text="{x:Bind CenterValue}" FontSize="16" FontWeight="Bold"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                    </Grid>
+                                    <ItemsControl VerticalAlignment="Center"
+                                                  ItemsSource="{x:Bind Slices}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:EngineSlice">
+                                                <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,2">
+                                                    <Ellipse Width="7" Height="7" Loaded="SliceDot_Loaded" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{x:Bind Label}" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                    <TextBlock Text="{x:Bind PercentText}" FontSize="10" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource TextPrimaryBrush}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- ================= Attack-chain flow (analyst-console style) ================= -->
+        <Border Background="{StaticResource CardBackgroundBrush}"
+                BorderBrush="{StaticResource GlowBorderBrush}" BorderThickness="1"
+                CornerRadius="10" Padding="16" Visibility="{x:Bind HasFlow, Mode=OneWay}">
+            <StackPanel Spacing="10">
+                <TextBlock Text="Attack Chain Overview" FontSize="12.5" FontWeight="SemiBold"
+                           Foreground="{StaticResource TextSecondaryBrush}" />
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <ItemsControl ItemsSource="{x:Bind Model.FlowSteps, Mode=OneWay}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EngineFlowStep">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <Border Background="{StaticResource PanelBackgroundBrush}"
+                                                BorderBrush="{StaticResource SubtleBorderColor}" BorderThickness="1"
+                                                CornerRadius="10" Padding="12" MinWidth="150">
+                                            <StackPanel Spacing="5" HorizontalAlignment="Center">
+                                                <Border Width="30" Height="30" CornerRadius="15"
+                                                        Background="{StaticResource CardBackgroundBrush}">
+                                                    <FontIcon Glyph="{x:Bind IconGlyph}" FontSize="14"
+                                                              Foreground="{StaticResource ElectricBlueBrush}" />
+                                                </Border>
+                                                <TextBlock Text="{x:Bind Title}" FontSize="10.5" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                                           HorizontalAlignment="Center" />
+                                                <TextBlock Text="{x:Bind Subtitle}" FontSize="9"
+                                                           Foreground="{StaticResource TextMutedBrush}"
+                                                           HorizontalAlignment="Center" />
+                                                <Border CornerRadius="999" Padding="6,1" Loaded="FlowFlag_Loaded">
+                                                    <TextBlock Text="{x:Bind Flag}" FontSize="8.5" FontWeight="Bold" />
+                                                </Border>
+                                            </StackPanel>
+                                        </Border>
+                                        <FontIcon Glyph="&#xE76C;" FontSize="13" VerticalAlignment="Center"
+                                                  Foreground="{StaticResource TextMutedBrush}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </StackPanel>
+        </Border>
+
+        <!-- ================= AI insight card (recommendations only) ================= -->
+        <Border Background="{StaticResource CardBackgroundBrush}"
+                BorderBrush="{StaticResource GlowBorderBrush}" BorderThickness="1"
+                CornerRadius="10" Padding="16" Visibility="{x:Bind HasAiCard, Mode=OneWay}">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Width="38" Height="38" CornerRadius="10"
+                        Background="{StaticResource PanelBackgroundBrush}">
+                    <FontIcon Glyph="&#xE945;" FontSize="17" Foreground="{StaticResource ElectricBlueBrush}" />
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind Model.AiCard.Title, Mode=OneWay}" FontSize="12" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="{x:Bind Model.AiCard.Text, Mode=OneWay}" FontSize="10.5"
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="2" Content="{x:Bind Model.AiCard.ActionText, Mode=OneWay}"
+                        Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Center"
+                        Visibility="{x:Bind HasAiAction, Mode=OneWay}" />
+            </Grid>
+        </Border>
 
         <!-- ================= Tools grid + score ================= -->
         <Grid ColumnSpacing="12" Visibility="{x:Bind HasToolsOrScore, Mode=OneWay}">
@@ -362,5 +513,19 @@
                 <TextBlock x:Name="TableEmptyText" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
             </StackPanel>
         </Border>
+
+        <!-- ================= Additional records tables ================= -->
+        <ItemsControl ItemsSource="{x:Bind Model.ExtraTables, Mode=OneWay}"
+                      Visibility="{x:Bind HasExtraTables, Mode=OneWay}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:EngineTable">
+                    <Border Background="{StaticResource CardBackgroundBrush}"
+                            BorderBrush="{StaticResource GlowBorderBrush}" BorderThickness="1"
+                            CornerRadius="10" Padding="16" Margin="0,0,0,12">
+                        <StackPanel Spacing="8" Loaded="ExtraTable_Loaded" />
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
     </StackPanel>
 </UserControl>

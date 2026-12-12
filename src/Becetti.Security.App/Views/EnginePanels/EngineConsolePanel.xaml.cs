@@ -33,6 +33,12 @@ public sealed partial class EngineConsolePanel : UserControl
     public bool HasScore => Model.Score is not null;
     public bool HasScoreAction => Model.Score is { ActionText.Length: > 0 };
     public bool HasToolsOrScore => HasTools || HasScore;
+    public bool HasTabs => Model.Tabs.Count > 0;
+    public bool HasDonuts => Model.Donuts.Count > 0;
+    public bool HasFlow => Model.FlowSteps.Count > 0;
+    public bool HasAiCard => Model.AiCard is { Text.Length: > 0 };
+    public bool HasAiAction => Model.AiCard is { ActionText.Length: > 0 };
+    public bool HasExtraTables => Model.ExtraTables.Count > 0;
 
     public EngineConsolePanel()
     {
@@ -250,6 +256,156 @@ public sealed partial class EngineConsolePanel : UserControl
     }
 
     private void ScoreActionButton_Click(object sender, RoutedEventArgs e) => ActionRequested?.Invoke(this, EventArgs.Empty);
+
+    // ------------------------------------------------------------------ archetype slots
+
+    private void Tab_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Border b && b.DataContext is EngineTab tab)
+        {
+            b.Background = tab.Selected
+                ? BrushOf("ElectricBlueBrush")
+                : BrushOf("CardBackgroundBrush", "PanelBackgroundBrush");
+            b.BorderBrush = tab.Selected ? BrushOf("ElectricBlueBrush") : BrushOf("SubtleBorderColor", "GlowBorderBrush");
+            b.BorderThickness = new Thickness(1);
+            if (b.Content is StackPanel sp && sp.Children.Count > 0 && sp.Children[0] is TextBlock t)
+                t.Foreground = tab.Selected ? BrushOf("TextPrimaryBrush") : BrushOf("TextSecondaryBrush");
+        }
+    }
+
+    private void TabCountBg_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Border b && b.DataContext is EngineTab tab)
+        {
+            var brush = (SolidColorBrush)BrushOf(tab.Selected ? "TextPrimaryBrush" : "ElectricBlueBrush");
+            b.Background = new SolidColorBrush(brush.Color) { Opacity = tab.Selected ? 0.25 : 0.16 };
+            if (b.Child is TextBlock t)
+                t.Foreground = tab.Selected ? BrushOf("TextPrimaryBrush") : BrushOf("ElectricBlueBrush");
+        }
+    }
+
+    private void DonutCanvas_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Canvas c && c.DataContext is EngineDonut donut)
+            PaintMiniDonut(c, donut);
+    }
+
+    private static void PaintMiniDonut(Canvas c, EngineDonut donut)
+    {
+        c.Children.Clear();
+        const double size = 120, thickness = 15;
+        double total = donut.Slices.Sum(s => Math.Max(0, s.Value));
+        if (total <= 0)
+            return;
+        double units = Math.PI * (size - thickness) / thickness;
+        double cum = 0;
+        foreach (var slice in donut.Slices)
+        {
+            double frac = Math.Max(0, slice.Value) / total;
+            if (frac <= 0)
+                continue;
+            var e = new Ellipse
+            {
+                Width = size,
+                Height = size,
+                Stroke = BrushOf(slice.BrushKey),
+                StrokeThickness = thickness,
+            };
+            double dash = Math.Max(0.001, frac * units);
+            e.StrokeDashArray = new DoubleCollection { dash, Math.Max(0.001, units - dash) };
+            e.RenderTransform = new RotateTransform { Angle = -90 + cum * 360, CenterX = size / 2, CenterY = size / 2 };
+            c.Children.Add(e);
+            cum += frac;
+        }
+    }
+
+    private void FlowFlag_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Border b && b.DataContext is EngineFlowStep step)
+        {
+            if (string.IsNullOrEmpty(step.Flag))
+            {
+                b.Visibility = Visibility.Collapsed;
+                return;
+            }
+            var brush = (SolidColorBrush)KindBrush("critical");
+            b.Background = new SolidColorBrush(brush.Color) { Opacity = 0.18 };
+            if (b.Child is TextBlock t)
+                t.Foreground = brush;
+        }
+    }
+
+    private void ExtraTable_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not StackPanel host || host.DataContext is not EngineTable table)
+            return;
+        host.Children.Clear();
+        BuildTableInto(host, table);
+    }
+
+    /// <summary>Builds a header grid + row borders for a table (shared by main + extra tables).</summary>
+    private void BuildTableInto(StackPanel host, EngineTable table)
+    {
+        var header = new Grid();
+        for (int c = 0; c < table.Headers.Count; c++)
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (int c = 0; c < table.Headers.Count; c++)
+        {
+            var t = new TextBlock
+            {
+                Text = table.Headers[c],
+                FontSize = 10,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = BrushOf("TextMutedBrush", "TextSecondaryBrush"),
+                Margin = new Thickness(0, 0, 10, 0),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            Grid.SetColumn(t, c);
+            header.Children.Add(t);
+        }
+        host.Children.Add(header);
+
+        if (table.Rows.Count == 0)
+        {
+            host.Children.Add(new TextBlock
+            {
+                Text = table.EmptyText,
+                FontSize = 11,
+                Foreground = BrushOf("TextMutedBrush", "TextSecondaryBrush"),
+            });
+            return;
+        }
+
+        foreach (var row in table.Rows)
+        {
+            var grid = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+            for (int c = 0; c < table.Headers.Count; c++)
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (int c = 0; c < table.Headers.Count; c++)
+            {
+                string text = c < row.Cells.Count ? row.Cells[c] : string.Empty;
+                string? kind = c < row.CellKinds.Count ? row.CellKinds[c] : null;
+                var t = new TextBlock
+                {
+                    Text = text,
+                    FontSize = 10.5,
+                    Foreground = kind is null ? BrushOf("TextSecondaryBrush", "TextPrimaryBrush") : KindBrush(kind),
+                    FontWeight = kind is null ? Microsoft.UI.Text.FontWeights.Normal : Microsoft.UI.Text.FontWeights.SemiBold,
+                    Margin = new Thickness(0, 0, 10, 0),
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                };
+                Grid.SetColumn(t, c);
+                grid.Children.Add(t);
+            }
+            host.Children.Add(new Border
+            {
+                Background = BrushOf("PanelBackgroundBrush", "CardBackgroundBrush"),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(10, 4, 10, 4),
+                Child = grid,
+            });
+        }
+    }
 
     // ------------------------------------------------------------------ painters
 

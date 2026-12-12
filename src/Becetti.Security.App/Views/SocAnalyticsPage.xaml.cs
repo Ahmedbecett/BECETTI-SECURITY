@@ -103,6 +103,63 @@ public sealed partial class SocAnalyticsPage : Page
                     Ratio = b.BarHeight,
                     BrushKey = "AccentGreenBrush",
                 }).ToList(),
+                // Analyst-console archetype (reference "صور مشروع"): severity +
+                // incident-status donuts, attack-chain flow from the REAL MITRE
+                // map, and an AI insights card built from the measured numbers.
+                Donuts = new[]
+                {
+                    feedTotal > 0 ? new EngineDonut
+                    {
+                        CenterLabel = "Alerts by Severity",
+                        CenterValue = feedTotal.ToString(),
+                        Slices = feedSlices,
+                    } : new EngineDonut { CenterLabel = "Alerts by Severity", CenterValue = "No Data", Slices = Array.Empty<EngineSlice>() },
+                    new EngineDonut
+                    {
+                        CenterLabel = "Incident Status",
+                        CenterValue = mitre.Count.ToString(),
+                        Slices = new[]
+                        {
+                            new EngineSlice { Label = "Covered", Value = covered, BrushKey = "AccentGreenBrush", PercentText = $"{covered * 100.0 / Math.Max(1, mitre.Count):F0}%" },
+                            new EngineSlice { Label = "Uncovered", Value = Math.Max(0, mitre.Count - covered), BrushKey = "CriticalBrush", PercentText = $"{Math.Max(0, mitre.Count - covered) * 100.0 / Math.Max(1, mitre.Count):F0}%" },
+                        },
+                    },
+                    new EngineDonut
+                    {
+                        CenterLabel = "Assets at Risk",
+                        CenterValue = endpoints.Count.ToString(),
+                        Slices = endpoints.Take(5).Select((m, i) => new EngineSlice
+                        {
+                            Label = m.Name,
+                            Value = m.Value,
+                            BrushKey = i switch { 0 => "CriticalBrush", 1 => "MajorBrush", 2 => "WarningBrush", 3 => "PrimaryBlueBrush", _ => "InfoBrush" },
+                            PercentText = $"{m.Value * 100.0 / Math.Max(1, endpoints.Sum(x => x.Value)):F0}%",
+                        }).ToList(),
+                    },
+                },
+                FlowSteps = new[]
+                {
+                    "Initial Access", "Execution", "Persistence", "Privilege Escalation", "Lateral Movement", "Exfiltration",
+                }.Select(stage =>
+                {
+                    var match = mitre.FirstOrDefault(m => m.Tactic.Contains(stage, StringComparison.OrdinalIgnoreCase)
+                        || stage.Contains(m.Tactic, StringComparison.OrdinalIgnoreCase));
+                    return new EngineFlowStep
+                    {
+                        Title = stage,
+                        Subtitle = match is null ? "No technique mapped" : match.TechniqueId + " " + match.TechniqueName,
+                        Flag = match is null ? string.Empty : (match.DetectionCount > 0 ? "detected" : string.Empty),
+                    };
+                }).ToList(),
+                AiCard = new EngineAiCard
+                {
+                    Title = "AI Analyst Insights",
+                    Text = $"Telemetry measured: {activityTotal} activity events across {activity.Count} buckets, {feedTotal} feed indicators, {covered}/{mitre.Count} MITRE techniques covered. "
+                         + (covered < mitre.Count
+                             ? $"Recommendation: extend detection coverage to the {mitre.Count - covered} uncovered technique(s) listed in the table."
+                             : "Recommendation: maintain the current detection coverage and keep rules updated."),
+                    ActionText = covered < mitre.Count ? "View uncovered techniques" : string.Empty,
+                },
                 Table = new EngineTable
                 {
                     Headers = new[] { "Technique", "Name", "Tactic", "Detections" },

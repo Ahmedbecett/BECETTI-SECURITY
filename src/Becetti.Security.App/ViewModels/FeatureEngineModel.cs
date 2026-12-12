@@ -149,10 +149,53 @@ public sealed class FeatureEngineModel
     public EngineTrend? Trend { get; init; }
     public IReadOnlyList<EngineBar> Bars { get; init; } = Array.Empty<EngineBar>();
     public IReadOnlyList<EngineGaugeColumn> Gauges { get; init; } = Array.Empty<EngineGaugeColumn>();
+    /// <summary>Title of the gauge-columns card (default "System Health").</summary>
+    public string GaugesTitle { get; init; } = "System Health";
+
     /// <summary>Heat-strip cells, 0..1 intensity, painted as a grid (security-events style).</summary>
     public IReadOnlyList<double> HeatCells { get; init; } = Array.Empty<double>();
     public IReadOnlyList<EngineFeedItem> Feed { get; init; } = Array.Empty<EngineFeedItem>();
     public EngineTable? Table { get; init; }
     public IReadOnlyList<EngineTool> Tools { get; init; } = Array.Empty<EngineTool>();
     public EngineScore? Score { get; init; }
+
+    // ---- archetype slots (reference designs A/C/D/E) ----
+
+    /// <summary>Results tabs with counts (lookup-console style: Overview | URLs 286 | …).</summary>
+    public IReadOnlyList<EngineTab> Tabs { get; init; } = Array.Empty<EngineTab>();
+
+    /// <summary>Extra donut cards arranged in a grid (EDR style: hosts-by-OS, EPxRT, severity).</summary>
+    public IReadOnlyList<EngineDonut> Donuts { get; init; } = Array.Empty<EngineDonut>();
+
+    /// <summary>Attack-chain flow boxes with arrows (analyst-console style).</summary>
+    public IReadOnlyList<EngineFlowStep> FlowSteps { get; init; } = Array.Empty<EngineFlowStep>();
+
+    /// <summary>AI insight card — analytical recommendation only, never a claim of proof.</summary>
+    public EngineAiCard? AiCard { get; init; }
+
+    /// <summary>Additional records tables rendered under the primary table.</summary>
+    public IReadOnlyList<EngineTable> ExtraTables { get; init; } = Array.Empty<EngineTable>();
+}
+
+public sealed class EngineTab
+{
+    public string Label { get; init; } = string.Empty;
+    public string Count { get; init; } = string.Empty;
+    public bool Selected { get; init; }
+}
+
+public sealed class EngineFlowStep
+{
+    public string IconGlyph { get; init; } = "\uE73E";
+    public string Title { get; init; } = string.Empty;
+    public string Subtitle { get; init; } = string.Empty;
+    /// <summary>optional red-flag chip (e.g. "active"), or empty</summary>
+    public string Flag { get; init; } = string.Empty;
+}
+
+public sealed class EngineAiCard
+{
+    public string Title { get; init; } = "AI Analyst Insights";
+    public string Text { get; init; } = string.Empty;
+    public string ActionText { get; init; } = string.Empty;
 }

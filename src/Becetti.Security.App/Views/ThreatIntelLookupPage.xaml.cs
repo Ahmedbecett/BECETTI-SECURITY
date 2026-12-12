@@ -66,11 +66,31 @@ public sealed partial class ThreatIntelLookupPage : Page
             if (known > 0) slices.Add(new EngineSlice { Label = "Known/Benign", Value = known, BrushKey = "AccentGreenBrush", PercentText = $"{known * 100.0 / Math.Max(1, rows.Count):F0}%" });
             if (unknown > 0) slices.Add(new EngineSlice { Label = "Unknown", Value = unknown, BrushKey = "InfoBrush", PercentText = $"{unknown * 100.0 / Math.Max(1, rows.Count):F0}%" });
 
+            // Lookup-console archetype (reference "صور مشروع"): results tabs with
+            // real counts by IOC type (hash/url/ip/domain classification of the
+            // actual queries) + verdict tabs.
+            int hashes = rows.Count(r => IsHashQuery(r.Query));
+            int urls = rows.Count(r => r.Query.Contains("://", StringComparison.Ordinal) || r.Query.StartsWith("www.", StringComparison.OrdinalIgnoreCase));
+            int ips = rows.Count(r => System.Text.RegularExpressions.Regex.IsMatch(r.Query.Trim(), @"^\d{1,3}(\.\d{1,3}){3}$"));
+            int domains = rows.Count - hashes - urls - ips;
+
             EnginePanel.Apply(new FeatureEngineModel
             {
                 Title = "Threat Intel Lookup — Console Engine",
                 Subtitle = "Query verdict analytics computed from the real lookup history (local + MalwareBazaar via the secure intermediary). Unknown verdicts are never treated as clean.",
                 BadgeText = rows.Count > 0 ? $"Lookups {rows.Count}" : "No lookups yet",
+                Tabs = new[]
+                {
+                    new EngineTab { Label = "Overview", Count = rows.Count.ToString(), Selected = true },
+                    new EngineTab { Label = "Hashes", Count = hashes.ToString() },
+                    new EngineTab { Label = "URLs", Count = urls.ToString() },
+                    new EngineTab { Label = "IPs", Count = ips.ToString() },
+                    new EngineTab { Label = "Domains", Count = domains.ToString() },
+                    new EngineTab { Label = "Malicious", Count = malicious.ToString() },
+                    new EngineTab { Label = "Suspicious", Count = suspicious.ToString() },
+                    new EngineTab { Label = "Known/Benign", Count = known.ToString() },
+                    new EngineTab { Label = "Unknown", Count = unknown.ToString() },
+                },
                 Pills = new[]
                 {
                     new EnginePill { Label = "Malicious", Count = malicious.ToString(), Selected = true, AccentKey = "CriticalBrush" },
@@ -114,5 +134,14 @@ public sealed partial class ThreatIntelLookupPage : Page
             });
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Lookup refresh failed: " + ex.Message); }
+    }
+
+    /// <summary>SHA-256/SHA-1/MD5-shaped query → hash IOC (documented heuristic).</summary>
+    private static bool IsHashQuery(string q)
+    {
+        q = q.Trim();
+        return System.Text.RegularExpressions.Regex.IsMatch(q, @"^[a-fA-F0-9]{32}$")
+            || System.Text.RegularExpressions.Regex.IsMatch(q, @"^[a-fA-F0-9]{40}$")
+            || System.Text.RegularExpressions.Regex.IsMatch(q, @"^[a-fA-F0-9]{64}$");
     }
 }

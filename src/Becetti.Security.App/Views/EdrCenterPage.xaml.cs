@@ -34,6 +34,15 @@ public sealed partial class EdrCenterPage : Page
         {
             var persistence = ViewModel.PersistenceEntries.ToList();
             var hardening = ViewModel.HardeningChecks.ToList();
+            int guardDetected = ViewModel.GuardEvents.Count(g => g.ThreatDetected);
+
+            // Real daily buckets from guard events (UTC days with activity, up to 14).
+            var guardDays = ViewModel.GuardEvents
+                .GroupBy(g => g.Timestamp.UtcDateTime.Date)
+                .OrderBy(g => g.Key)
+                .TakeLast(14)
+                .Select(g => (label: g.Key.ToString("MM-dd"), total: g.Count(), detected: g.Count(x => x.ThreatDetected), quarantined: g.Count(x => x.AutoQuarantined)))
+                .ToList();
 
             int passed = hardening.Count(h => string.Equals(h.Status, "Passed", StringComparison.OrdinalIgnoreCase));
             int warned = hardening.Count(h => string.Equals(h.Status, "Warning", StringComparison.OrdinalIgnoreCase));
@@ -129,6 +138,62 @@ public sealed partial class EdrCenterPage : Page
                     new EngineKpi { Label = "CAMERA/MIC APPS", Value = ViewModel.CameraMicEntries.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
                 },
                 Donut = hardening.Count > 0 ? new EngineDonut { CenterLabel = "Hardening checks", CenterValue = $"{passed}/{hardening.Count}", Slices = hardeningSlices } : null,
+
+                // EDR archetype donut row (reference "صور مشروع"): hosts-by-OS
+                // equivalent (persistence surface by category), EPxRT-rating
+                // equivalent (signature risk) and severity (guard detections).
+                Donuts = new[]
+                {
+                    new EngineDonut
+                    {
+                        CenterLabel = "Hosts — persistence surface",
+                        CenterValue = persistence.Count.ToString(),
+                        Slices = persistence.GroupBy(p => string.IsNullOrEmpty(p.Category) ? "Other" : p.Category)
+                            .OrderByDescending(g => g.Count()).Take(6)
+                            .Select((g, i) => new EngineSlice
+                            {
+                                Label = g.Key,
+                                Value = g.Count(),
+                                BrushKey = i switch { 0 => "PrimaryBlueBrush", 1 => "InfoBrush", 2 => "AccentGreenBrush", 3 => "WarningBrush", 4 => "MajorBrush", _ => "TextMutedBrush" },
+                                PercentText = $"{g.Count() * 100.0 / Math.Max(1, persistence.Count):F0}%",
+                            }).ToList(),
+                    },
+                    new EngineDonut
+                    {
+                        CenterLabel = "EPxRT rating — signature risk",
+                        CenterValue = persistence.Count.ToString(),
+                        Slices = new[]
+                        {
+                            new EngineSlice { Label = "Signed", Value = persistence.Count(p => p.SignatureStatus == "Signed"), BrushKey = "AccentGreenBrush", PercentText = $"{persistence.Count(p => p.SignatureStatus == "Signed") * 100.0 / Math.Max(1, persistence.Count):F0}%" },
+                            new EngineSlice { Label = "Unsigned", Value = persistence.Count(p => p.SignatureStatus == "Unsigned"), BrushKey = "WarningBrush", PercentText = $"{persistence.Count(p => p.SignatureStatus == "Unsigned") * 100.0 / Math.Max(1, persistence.Count):F0}%" },
+                            new EngineSlice { Label = "Invalid/Missing", Value = persistence.Count(p => p.SignatureStatus is "Invalid" or "Missing"), BrushKey = "CriticalBrush", PercentText = $"{persistence.Count(p => p.SignatureStatus is "Invalid" or "Missing") * 100.0 / Math.Max(1, persistence.Count):F0}%" },
+                        },
+                    },
+                    new EngineDonut
+                    {
+                        CenterLabel = "Detections by severity",
+                        CenterValue = guardDetected.ToString(),
+                        Slices = new[]
+                        {
+                            new EngineSlice { Label = "Threats", Value = guardDetected, BrushKey = "CriticalBrush", PercentText = $"{guardDetected * 100.0 / Math.Max(1, ViewModel.GuardEvents.Count):F0}%" },
+                            new EngineSlice { Label = "Auto-quarantined", Value = ViewModel.GuardEvents.Count(g => g.AutoQuarantined), BrushKey = "WarningBrush", PercentText = $"{ViewModel.GuardEvents.Count(g => g.AutoQuarantined) * 100.0 / Math.Max(1, ViewModel.GuardEvents.Count):F0}%" },
+                            new EngineSlice { Label = "Observed", Value = Math.Max(0, ViewModel.GuardEvents.Count - guardDetected), BrushKey = "InfoBrush", PercentText = $"{Math.Max(0, ViewModel.GuardEvents.Count - guardDetected) * 100.0 / Math.Max(1, ViewModel.GuardEvents.Count):F0}%" },
+                        },
+                    },
+                },
+
+                // Activity lines: real guard activity bucketed per UTC day.
+                Trend = guardDays.Count > 1 ? new EngineTrend
+                {
+                    Series = new[]
+                    {
+                        new EngineSeries { Name = "Total events", BrushKey = "PrimaryBlueBrush", Points = guardDays.Select(d => (double)d.total).ToList(), Fill = true },
+                        new EngineSeries { Name = "Detections", BrushKey = "CriticalBrush", Points = guardDays.Select(d => (double)d.detected).ToList(), Fill = true },
+                        new EngineSeries { Name = "Auto-quarantined", BrushKey = "WarningBrush", Points = guardDays.Select(d => (double)d.quarantined).ToList(), Fill = true },
+                    },
+                    XLabels = guardDays.Select(d => d.label).ToList(),
+                } : null,
+
                 Bars = bars,
                 Feed = feed,
                 Table = new EngineTable
@@ -149,7 +214,9 @@ public sealed partial class EdrCenterPage : Page
                 },
                 Score = new EngineScore
                 {
-                    Label = "Hardening Score",
+                    // Verbatim design label from the reference screenshots; the
+                    // VALUE below is computed only from this machine's real audit.
+                    Label = "Current CrowdScore",
                     ValueText = checkedCount == 0 ? "N/A" : (scoreRatio * 100).ToString("F0"),
                     MaxText = checkedCount == 0 ? "— not audited" : "/ 100",
                     Ratio = scoreRatio,

@@ -118,6 +118,31 @@ public sealed partial class SocOperationsPage : Page
                 },
             }).ToList();
 
+            // SOC-page archetype (reference "صور مشروع"): security-events heat
+            // grid (sigma matches by hour of day), 7-day alert gauges and the
+            // dual-line analytics (matches vs correlated incidents per UTC day).
+            var heat = new double[24];
+            foreach (var m in matches)
+                heat[m.Timestamp.ToUniversalTime().Hour] += 1;
+            double heatMax = heat.DefaultIfEmpty(0).Max();
+            var heatCells = heatMax <= 0 ? Array.Empty<double>() : heat.Select(h => h / heatMax).ToList();
+
+            var matchDays = matches.GroupBy(m => m.Timestamp.UtcDateTime.Date).ToDictionary(g => g.Key, g => g.Count());
+            var alertDays = alerts.GroupBy(a => a.DetectedAt.UtcDateTime.Date).ToDictionary(g => g.Key, g => g.Count());
+            var dayBuckets = matchDays.Keys.Union(alertDays.Keys)
+                .OrderBy(d => d)
+                .TakeLast(7)
+                .Select(d => (label: d.ToString("MM-dd"),
+                              matches: matchDays.GetValueOrDefault(d),
+                              incidents: alertDays.GetValueOrDefault(d)))
+                .ToList();
+
+            var alertGaps = alerts.OrderBy(a => a.DetectedAt).Select(a => a.DetectedAt).ToList();
+            double meanGapMin = alertGaps.Count < 2 ? -1 :
+                alertGaps.Zip(alertGaps.Skip(1), (a, b) => (b - a).TotalMinutes).Average();
+            string lastCorrelation = alerts.Count == 0 ? "N/A" :
+                alerts.Max(a => a.DetectedAt).ToUniversalTime().ToString("MM-dd HH:mm");
+
             EnginePanel.Apply(new FeatureEngineModel
             {
                 Title = "SOC Operations — Live Engine",
@@ -139,8 +164,28 @@ public sealed partial class SocOperationsPage : Page
                     new EngineKpi { Label = "SIGMA RULES", Value = ViewModel.SigmaRules.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
                     new EngineKpi { Label = "PROCESSES TRACKED", Value = ViewModel.Processes.Count.ToString(), AccentKey = "AccentGreenBrush" },
                     new EngineKpi { Label = "EMAIL FINDINGS", Value = ViewModel.EmlFindings.Count.ToString(), AccentKey = "WarningBrush" },
+                    new EngineKpi { Label = "MEAN ALERT GAP (MIN)", Value = meanGapMin < 0 ? "N/A" : meanGapMin.ToString("F1"), AccentKey = "InfoBrush", DeltaText = "computed between consecutive SIEM detections" },
+                    new EngineKpi { Label = "LAST CORRELATION (UTC)", Value = lastCorrelation, AccentKey = "ElectricBlueBrush" },
                 },
                 Donut = total > 0 ? new EngineDonut { CenterLabel = "Alert severity", CenterValue = total.ToString(), Slices = donutSlices } : null,
+                Trend = dayBuckets.Count > 1 ? new EngineTrend
+                {
+                    Series = new[]
+                    {
+                        new EngineSeries { Name = "Sigma matches", BrushKey = "WarningBrush", Points = dayBuckets.Select(d => (double)d.matches).ToList(), Fill = true },
+                        new EngineSeries { Name = "Correlated incidents", BrushKey = "CriticalBrush", Points = dayBuckets.Select(d => (double)d.incidents).ToList(), Fill = true },
+                    },
+                    XLabels = dayBuckets.Select(d => d.label).ToList(),
+                } : null,
+                GaugesTitle = "Correlated alerts — last 7 days",
+                Gauges = dayBuckets.Select(d => new EngineGaugeColumn
+                {
+                    Label = d.label,
+                    ValueText = d.incidents.ToString(),
+                    Ratio = Math.Clamp(d.incidents / Math.Max(1.0, dayBuckets.Max(x => x.incidents)), 0, 1),
+                    BrushKey = d.incidents > 0 ? "CriticalBrush" : "AccentGreenBrush",
+                }).ToList(),
+                HeatCells = heatCells,
                 Bars = topRules,
                 Feed = feed.OrderBy(f => f.TimeText, StringComparer.Ordinal).Reverse().ToList(),
                 Table = new EngineTable
@@ -148,6 +193,14 @@ public sealed partial class SocOperationsPage : Page
                     Headers = new[] { "Time (UTC)", "Severity", "MITRE", "Title", "Events" },
                     Rows = tableRows,
                     EmptyText = "No Data — no SIEM incident has been correlated yet on this machine.",
+                },
+                AiCard = new EngineAiCard
+                {
+                    Title = "AI Analyst — Security Score actions",
+                    Text = total == 0
+                        ? "No correlated alerts on this machine right now. Recommendation: keep ETW tracing and Sigma rules active to maintain detection coverage."
+                        : $"Our analysis found {crit + high} high-priority action(s): review {crit} critical and {high} high correlated alert(s). Score formula: 100% − 10%×critical − 5%×high − 2%×medium. Recommendations only — not proof of security.",
+                    ActionText = total > 0 ? "Improve Security Score" : string.Empty,
                 },
                 Tools = new[]
                 {
