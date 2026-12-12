@@ -380,8 +380,13 @@ jobs:
     # report is uploaded as an artifact on every run, pass or fail. This
     # closes the "no dependency scan exists in the pipeline" gap from the
     # 2026-12 audit with an executed check instead of a manual read.
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Runs on windows-latest: the App project targets net8.0-windows10.0.x and
+    # cannot even restore on Linux (NETSDK1100 Windows-targeting restriction).
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v5
 
@@ -394,7 +399,7 @@ jobs:
         run: |
           mkdir -p dep-audit
           : > dep-audit/nuget-vulnerable.txt
-          for p in $(find src tests -name '*.csproj' | sort); do
+          for p in $(find src tests -name '*.csproj' | sort | tr '\\' '/'); do
             echo "=== $p ===" | tee -a dep-audit/nuget-vulnerable.txt
             dotnet restore "$p" > /dev/null
             dotnet list "$p" package --vulnerable --include-transitive 2>&1 | tee -a dep-audit/nuget-vulnerable.txt
@@ -414,7 +419,7 @@ jobs:
 
       - name: Fail on CRITICAL NuGet advisories
         run: |
-          if grep -E "^\s*>\s+\S+\s+Critical\s" dep-audit/nuget-vulnerable.txt; then
+          if grep -E "^[[:space:]]*>[[:space:]]+\\S+.*\\bCritical\\b" dep-audit/nuget-vulnerable.txt; then
             echo "::error::Critical NuGet advisory found — see the dependency-audit-report artifact"
             exit 1
           fi
