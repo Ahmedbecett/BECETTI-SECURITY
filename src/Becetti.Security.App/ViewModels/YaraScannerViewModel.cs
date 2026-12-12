@@ -733,7 +733,7 @@ public sealed class YaraScannerViewModel : ViewModelBase
             }
             finally
             {
-                try { if (File.Exists(tempRule)) File.Delete(tempRule); } catch { }
+                try { if (File.Exists(tempRule)) File.Delete(tempRule); } catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("YaraScannerViewModel", ex); }
             }
         }
         finally
@@ -769,7 +769,7 @@ public sealed class YaraScannerViewModel : ViewModelBase
             }
             finally
             {
-                try { if (File.Exists(tempRule)) File.Delete(tempRule); } catch { }
+                try { if (File.Exists(tempRule)) File.Delete(tempRule); } catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("YaraScannerViewModel", ex); }
             }
         }
         finally

@@ -438,7 +438,7 @@ public sealed class AdvancedDefenseViewModel : ViewModelBase
 
     private void CancelProcessScan()
     {
-        try { _procScanCts?.Cancel(); } catch { }
+        try { _procScanCts?.Cancel(); } catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("AdvancedDefenseViewModel", ex); }
     }
 
     public async Task AnalyzeForensicsAsync()

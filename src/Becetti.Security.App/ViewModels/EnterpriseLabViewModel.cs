@@ -76,7 +76,7 @@ public sealed class EnterpriseLabViewModel : ViewModelBase
                 // marshal through dispatcher in view? easiest to add on UI thread via enqueue in view; we store and refresh on command.
                 // For now keep a simple buffer; the view refresh button will show it.
             }
-            catch { }
+            catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("EnterpriseLabViewModel", ex); }
         };
     }
 

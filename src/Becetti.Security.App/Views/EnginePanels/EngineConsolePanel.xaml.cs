@@ -52,6 +52,12 @@ public sealed partial class EngineConsolePanel : UserControl
 
     // ------------------------------------------------------------------ brushes
 
+    /// <summary>
+    /// Resolves a brush by resource key with a documented, deliberate cosmetic
+    /// fallback chain (key → fallback key → SteelBlue). A missing brush key must
+    /// never crash rendering; the fallback is intentional best-effort for theme
+    /// resources only (audit 2026-12: documented, not hidden).
+    /// </summary>
     private static Brush BrushOf(string key, string fallbackKey = "PrimaryBlueBrush")
     {
         try

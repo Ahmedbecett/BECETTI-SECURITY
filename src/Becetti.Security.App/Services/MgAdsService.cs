@@ -230,7 +230,7 @@ public sealed class MgAdsService
         _stopped = true;
         _ready = false;
         BannerActiveChanged?.Invoke(false);
-        try { Send("SHUTDOWN"); } catch { }
+        try { Send("SHUTDOWN"); } catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("MgAdsService", ex); }
 
         try
         {
@@ -240,12 +240,12 @@ public sealed class MgAdsService
                     _process.Kill(entireProcessTree: true);
             }
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("MgAdsService", ex); }
 
-        try { _reader?.Dispose(); } catch { }
-        try { _writer?.Dispose(); } catch { }
-        try { _pipe?.Dispose(); } catch { }
-        try { _process?.Dispose(); } catch { }
+        try { _reader?.Dispose(); } catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("MgAdsService", ex); }
+        try { _writer?.Dispose(); } catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("MgAdsService", ex); }
+        try { _pipe?.Dispose(); } catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("MgAdsService", ex); }
+        try { _process?.Dispose(); } catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("MgAdsService", ex); }
         _process = null;
         _pipe = null;
         _reader = null;

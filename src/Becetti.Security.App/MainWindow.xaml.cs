@@ -264,7 +264,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     public void StopMgAds()
     {
-        try { _mgAds?.Stop(); } catch { }
+        try { _mgAds?.Stop(); } catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("MainWindow", ex); }
         _mgAds = null;
         _mgAdsStarted = false;
         AdBannerHost.Visibility = Visibility.Collapsed;
@@ -374,8 +374,8 @@ public sealed partial class MainWindow : Window
         {
             _mgAds?.Stop();
             _tray.Dispose();
-            try { App.Services.GetRequiredService<IEtwMonitoringService>().Dispose(); } catch { }
-            try { App.Services.GetRequiredService<IFullscreenActivityMonitorService>().Dispose(); } catch { }
+            try { App.Services.GetRequiredService<IEtwMonitoringService>().Dispose(); } catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("MainWindow", ex); }
+            try { App.Services.GetRequiredService<IFullscreenActivityMonitorService>().Dispose(); } catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("MainWindow", ex); }
         }
     }
 

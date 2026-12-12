@@ -203,14 +203,14 @@ public sealed class PowerShellConsoleViewModel : ViewModelBase
 
             using (_cts.Token.Register(() =>
                    {
-                       try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+                       try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("PowerShellConsoleViewModel", ex); }
                    }))
             {
                 await process.WaitForExitAsync(_cts.Token).ConfigureAwait(true);
             }
 
             // Ensure async output events flush
-            try { process.WaitForExit(); } catch { }
+            try { process.WaitForExit(); } catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("PowerShellConsoleViewModel", ex); }
 
             var exitCode = process.ExitCode;
             ExitCodeText = $"Exit code: {exitCode}";
@@ -232,7 +232,7 @@ public sealed class PowerShellConsoleViewModel : ViewModelBase
         }
         finally
         {
-            try { _currentProcess?.Dispose(); } catch { }
+            try { _currentProcess?.Dispose(); } catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("PowerShellConsoleViewModel", ex); }
             _currentProcess = null;
             IsRunning = false;
         }
@@ -278,7 +278,7 @@ public sealed class PowerShellConsoleViewModel : ViewModelBase
         {
             _cts?.Cancel();
         }
-        catch { }
+        catch (Exception ex) { Becetti.Security.App.Helpers.AppLog.Warning("PowerShellConsoleViewModel", ex); }
 
         await Task.CompletedTask;
     }

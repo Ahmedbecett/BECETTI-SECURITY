@@ -373,6 +373,60 @@ jobs:
       - name: Audit SQL, permissions, rules and schema
         run: npm run check
 
+  dependency-audit:
+    # Scans every NuGet package graph (src + tests) and the platform npm tree
+    # for known advisories. Fails the pipeline — and therefore blocks MSIX
+    # publishing (see package-msix.needs) — on CRITICAL advisories. The full
+    # report is uploaded as an artifact on every run, pass or fail. This
+    # closes the "no dependency scan exists in the pipeline" gap from the
+    # 2026-12 audit with an executed check instead of a manual read.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: NuGet vulnerable-package scan (all projects, incl. transitive)
+        run: |
+          mkdir -p dep-audit
+          : > dep-audit/nuget-vulnerable.txt
+          for p in $(find src tests -name '*.csproj' | sort); do
+            echo "=== $p ===" | tee -a dep-audit/nuget-vulnerable.txt
+            dotnet restore "$p" > /dev/null
+            dotnet list "$p" package --vulnerable --include-transitive 2>&1 | tee -a dep-audit/nuget-vulnerable.txt
+          done
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+
+      - name: npm audit (full report, non-gating) + critical gate
+        run: |
+          cd platform
+          npm install --no-audit --no-fund
+          npm audit 2>&1 | tee ../dep-audit/npm-audit.txt || true
+          npm audit --audit-level=critical
+
+      - name: Fail on CRITICAL NuGet advisories
+        run: |
+          if grep -E "^\s*>\s+\S+\s+Critical\s" dep-audit/nuget-vulnerable.txt; then
+            echo "::error::Critical NuGet advisory found — see the dependency-audit-report artifact"
+            exit 1
+          fi
+          echo "No critical NuGet advisories."
+
+      - name: Upload dependency audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit-report
+          path: dep-audit/
+
   package-msix:
     # Builds a real, installable MSIX of the WinUI 3 app. Package.appxmanifest's
     # Publisher is the verified Microsoft Partner Center Windows Publisher ID
@@ -391,7 +445,7 @@ jobs:
     # certificate + its SHA-256/SHA-1 fingerprint are published as a GitHub
     # Release so they have a stable, verifiable download URL. This is a TEST
     # package for sideloading, not a Store-ready submission.
-    needs: [build-and-test, xaml-l10n-validation]
+    needs: [build-and-test, xaml-l10n-validation, dependency-audit]
     # Branch validation must not create public test releases or replace latest;
     # work branches still publish per-SHA test packages (idempotent,
     # --latest=false) because they are the user's test-delivery channel.
