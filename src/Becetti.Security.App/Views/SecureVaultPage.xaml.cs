@@ -17,6 +17,9 @@ public sealed partial class SecureVaultPage : Page
     {
         InitializeComponent();
         ViewModel = App.Services.GetRequiredService<SecureVaultViewModel>();
+
+        Loaded += (_, _) => RefreshEnginePanel();
+        ViewModel.PropertyChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshEnginePanel);
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -68,5 +71,38 @@ public sealed partial class SecureVaultPage : Page
         ViewModel.StatusMessage = result.Message;
         if (!result.Success)
             ViewModel.ErrorMessage = result.Message;
+    }
+
+
+    /// <summary>Vault engine: inventory analytics over the REAL vault records.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var items = ViewModel.Items.ToList();
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Secure Vault — Live Engine",
+                Subtitle = "Vault inventory analytics computed from the real vault records only (contents never leave the device).",
+                BadgeText = $"Vault items {items.Count}",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "VAULT ITEMS", Value = items.Count.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "ADDED (7 DAYS)", Value = items.Count(i => i.AddedUtc >= DateTimeOffset.UtcNow.AddDays(-7)).ToString(), AccentKey = "ElectricBlueBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "File", "Size", "Added (UTC)" },
+                    Rows = items.OrderByDescending(i => i.AddedUtc).Take(12).Select(i => new EngineTableRow
+                    {
+                        Cells = new[] { i.OriginalFileName, string.IsNullOrEmpty(i.SizeLabel) ? "N/A" : i.SizeLabel, i.AddedUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm") },
+                        CellKinds = new string?[] { null, null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — vault items appear here once files are stored.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Vault refresh failed: " + ex.Message); }
     }
 }

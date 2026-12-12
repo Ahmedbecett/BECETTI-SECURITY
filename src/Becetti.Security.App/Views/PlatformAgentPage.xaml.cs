@@ -22,6 +22,9 @@ public sealed partial class PlatformAgentPage : Page
     {
         InitializeComponent();
         ViewModel = App.Services.GetRequiredService<PlatformAgentViewModel>();
+
+        Loaded += (_, _) => RefreshEnginePanel();
+        ViewModel.PropertyChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshEnginePanel);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -32,5 +35,32 @@ public sealed partial class PlatformAgentPage : Page
         // the page was open: enrollment, consent and queue depth all change while
         // the user is elsewhere in the app.
         ViewModel.Refresh();
+    }
+
+
+    /// <summary>Platform agent engine: pending-action analytics (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var pending = ViewModel.PendingActions.ToList();
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Platform Agent — Live Engine",
+                Subtitle = "Pending action analytics computed from the real agent queue only.",
+                BadgeText = $"Pending {pending.Count}",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "PENDING ACTIONS", Value = pending.Count.ToString(), AccentKey = "WarningBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Action" },
+                    Rows = pending.Take(12).Select(a => new EngineTableRow { Cells = new[] { a }, CellKinds = new string?[] { null } }).ToList(),
+                    EmptyText = "No Data — the agent queue is empty.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] PlatformAgent refresh failed: " + ex.Message); }
     }
 }

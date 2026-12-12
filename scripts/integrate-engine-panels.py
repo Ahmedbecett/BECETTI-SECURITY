@@ -1083,6 +1083,746 @@ METHODS["AntiInfostealerPage"] = r'''
 '''
 
 
+# ---------------- wave 3: defense posture / assets / privacy ----------------
+METHODS["ProactiveDefensePage"] = r'''
+    /// <summary>Proactive defense engine: extension/ARP/DLL analytics (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var arp = ViewModel.ArpEntries.ToList();
+            var dlls = ViewModel.LoadedDlls.ToList();
+            int suspiciousArp = arp.Count(a => a.IsSuspiciousDuplicate);
+            int unsignedDlls = dlls.Count(d => !string.Equals(d.SignatureStatus, "Signed", StringComparison.OrdinalIgnoreCase));
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Proactive Defense — Live Engine",
+                Subtitle = "Extension, package, ARP and DLL analytics computed from the real posture scans only.",
+                BadgeText = $"ARP {arp.Count} · DLLs {dlls.Count}",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Extensions", Count = ViewModel.Extensions.Count.ToString(), Selected = true, AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Outdated", Count = ViewModel.OutdatedPackages.Count.ToString(), AccentKey = "WarningBrush" },
+                    new EnginePill { Label = "ARP Alerts", Count = ViewModel.WifiArpAlerts.Count.ToString(), AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "Loaded DLLs", Count = dlls.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "BROWSER EXTENSIONS", Value = ViewModel.Extensions.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "OUTDATED PACKAGES", Value = ViewModel.OutdatedPackages.Count.ToString(), AccentKey = "WarningBrush" },
+                    new EngineKpi { Label = "ARP ENTRIES", Value = arp.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "SUSPICIOUS ARP", Value = suspiciousArp.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "LOADED DLLS", Value = dlls.Count.ToString(), AccentKey = "InfoBrush" },
+                    new EngineKpi { Label = "UNSIGNED DLLS", Value = unsignedDlls.ToString(), AccentKey = "MajorBrush" },
+                },
+                Feed = dlls.Where(d => !string.Equals(d.SignatureStatus, "Signed", StringComparison.OrdinalIgnoreCase)).Take(6)
+                    .Select(d => new EngineFeedItem { Title = d.ModuleName, Subtitle = d.ProcessName + " · " + d.SignatureStatus, Badge = d.SignatureStatus, BadgeKind = "high", TimeText = string.Empty, IconGlyph = "\uE730" })
+                    .ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Module", "Process", "Signature", "Publisher", "Path" },
+                    Rows = dlls.Take(12).Select(d => new EngineTableRow
+                    {
+                        Cells = new[] { d.ModuleName, d.ProcessName, d.SignatureStatus, string.IsNullOrEmpty(d.Publisher) ? "—" : d.Publisher, string.IsNullOrEmpty(d.FilePath) ? "—" : (d.FilePath.Length > 50 ? d.FilePath[..50] + "…" : d.FilePath) },
+                        CellKinds = new string?[] { null, null, string.Equals(d.SignatureStatus, "Signed", StringComparison.OrdinalIgnoreCase) ? "ok" : "high", null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — run the posture scans to collect real entries.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Extension Audit", Category = "Browser", Status = $"{ViewModel.Extensions.Count} extension(s)", StatusKind = "info", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "Package Freshness", Category = "Updates", Status = $"{ViewModel.OutdatedPackages.Count} outdated", StatusKind = ViewModel.OutdatedPackages.Count > 0 ? "warn" : "ok", AccentKey = "WarningBrush" },
+                    new EngineTool { Name = "ARP Guard", Category = "Network", Status = $"{suspiciousArp} suspicious", StatusKind = suspiciousArp > 0 ? "warn" : "ok", AccentKey = "CriticalBrush" },
+                    new EngineTool { Name = "DLL Inspector", Category = "Memory", Status = $"{unsignedDlls} unsigned", StatusKind = unsignedDlls > 0 ? "warn" : "ok", AccentKey = "PrimaryBlueBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] ProactiveDefense refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["SoftwareManagerPage"] = r'''
+    /// <summary>Software inventory engine: publisher/update analytics (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var apps = ViewModel.Apps.ToList();
+            var publishers = apps.Select(a => a.Publisher ?? "Unknown").Distinct().Count();
+            int removable = apps.Count(a => a.CanUninstall);
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Software Inventory — Live Engine",
+                Subtitle = "Inventory analytics computed from the real installed-programs table only.",
+                BadgeText = $"Applications {apps.Count}",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Applications", Count = apps.Count.ToString(), Selected = true, AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Publishers", Count = publishers.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EnginePill { Label = "Removable", Count = removable.ToString(), AccentKey = "AccentGreenBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "APPLICATIONS", Value = apps.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "PUBLISHERS", Value = publishers.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "REMOVABLE", Value = removable.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "DATED (LAST 30D)", Value = apps.Count(a => a.InstallDate >= DateTimeOffset.UtcNow.AddDays(-30)).ToString(), AccentKey = "WarningBrush" },
+                },
+                Bars = apps.GroupBy(a => a.Publisher ?? "Unknown")
+                    .Select(g => new EngineBar { Label = g.Key, ValueText = g.Count().ToString(), Ratio = (double)g.Count() / Math.Max(1, apps.Count), BrushKey = "PrimaryBlueBrush" })
+                    .OrderByDescending(b => int.Parse(b.ValueText)).Take(6).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Name", "Version", "Publisher", "Installed", "Removable" },
+                    Rows = apps.Take(12).Select(a => new EngineTableRow
+                    {
+                        Cells = new[] { a.Name, a.Version ?? "N/A", a.Publisher ?? "Unknown", a.InstallDate is null ? "N/A" : a.InstallDate.Value.ToUniversalTime().ToString("yyyy-MM-dd"), a.CanUninstall ? "Yes" : "No" },
+                        CellKinds = new string?[] { null, null, null, null, a.CanUninstall ? "ok" : null },
+                    }).ToList(),
+                    EmptyText = "No Data — the inventory scan has not run yet.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Software refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["StartupManagerPage"] = r'''
+    /// <summary>Startup engine: autorun analytics over the REAL startup entries.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var items = ViewModel.Items.ToList();
+            int enabled = items.Count(i => i.IsEnabled);
+            int elevated = items.Count(i => i.RequiresElevationToChange);
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Startup Manager — Live Engine",
+                Subtitle = "Autorun analytics computed from the real startup entries only.",
+                BadgeText = $"Startup entries {items.Count}",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Entries", Count = items.Count.ToString(), Selected = true, AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Enabled", Count = enabled.ToString(), AccentKey = "WarningBrush" },
+                    new EnginePill { Label = "Disabled", Count = (items.Count - enabled).ToString(), AccentKey = "AccentGreenBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "STARTUP ENTRIES", Value = items.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "ENABLED", Value = enabled.ToString(), AccentKey = "WarningBrush" },
+                    new EngineKpi { Label = "DISABLED", Value = (items.Count - enabled).ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "ELEVATION NEEDED", Value = elevated.ToString(), AccentKey = "CriticalBrush" },
+                },
+                Bars = items.GroupBy(i => i.LocationDisplay)
+                    .Select(g => new EngineBar { Label = g.Key, ValueText = g.Count().ToString(), Ratio = (double)g.Count() / Math.Max(1, items.Count), BrushKey = "PrimaryBlueBrush" })
+                    .OrderByDescending(b => int.Parse(b.ValueText)).Take(6).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Name", "Location", "Enabled", "Elevation", "Command" },
+                    Rows = items.Take(12).Select(i => new EngineTableRow
+                    {
+                        Cells = new[] { i.Name, i.LocationDisplay, i.IsEnabled ? "Yes" : "No", i.RequiresElevationToChange ? "Required" : "—", i.Command.Length > 50 ? i.Command[..50] + "…" : i.Command },
+                        CellKinds = new string?[] { null, null, i.IsEnabled ? "warn" : "ok", i.RequiresElevationToChange ? "high" : null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — no startup entry has been collected yet.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Startup refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["DriverMonitorPage"] = r'''
+    /// <summary>Driver engine: inventory analytics over the REAL driver table.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var drivers = ViewModel.Drivers.ToList();
+            int old = drivers.Count(d => d.DriverDate is not null && d.DriverDate.Value < DateTimeOffset.UtcNow.AddYears(-3));
+            var classes = drivers.Select(d => d.DeviceClass ?? "Unknown").Distinct().Count();
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Driver Monitor — Live Engine",
+                Subtitle = "Driver inventory analytics computed from the real driver table only.",
+                BadgeText = $"Drivers {drivers.Count}",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Drivers", Count = drivers.Count.ToString(), Selected = true, AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Older Than 3Y", Count = old.ToString(), AccentKey = "WarningBrush" },
+                    new EnginePill { Label = "Device Classes", Count = classes.ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "DRIVERS", Value = drivers.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "DEVICE CLASSES", Value = classes.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "OLDER THAN 3Y", Value = old.ToString(), AccentKey = "WarningBrush" },
+                    new EngineKpi { Label = "UNDATED", Value = drivers.Count(d => d.DriverDate is null).ToString(), AccentKey = "InfoBrush" },
+                },
+                Bars = drivers.GroupBy(d => d.DeviceClass ?? "Unknown")
+                    .Select(g => new EngineBar { Label = g.Key, ValueText = g.Count().ToString(), Ratio = (double)g.Count() / Math.Max(1, drivers.Count), BrushKey = "PrimaryBlueBrush" })
+                    .OrderByDescending(b => int.Parse(b.ValueText)).Take(6).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Device", "Class", "Manufacturer", "Version", "Date" },
+                    Rows = drivers.Take(12).Select(d => new EngineTableRow
+                    {
+                        Cells = new[] { d.DeviceName, d.DeviceClass ?? "Unknown", d.Manufacturer ?? "—", d.DriverVersion ?? "N/A", d.DriverDate is null ? "N/A" : d.DriverDate.Value.ToUniversalTime().ToString("yyyy-MM-dd") },
+                        CellKinds = new string?[] { null, null, null, null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — the driver scan has not run yet.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Driver refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["UsbProtectionPage"] = r'''
+    /// <summary>USB engine: drive analytics over the REAL removable media list.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var drives = ViewModel.Drives.ToList();
+            int ready = drives.Count(d => d.IsReady);
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "USB Protection — Live Engine",
+                Subtitle = "Removable-media analytics computed from the real drive list only.",
+                BadgeText = $"Drives {drives.Count}",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Detected", Count = drives.Count.ToString(), Selected = true, AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Ready", Count = ready.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EnginePill { Label = "Not Ready", Count = (drives.Count - ready).ToString(), AccentKey = "WarningBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "DRIVES DETECTED", Value = drives.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "READY", Value = ready.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "FILE SYSTEMS", Value = drives.Select(d => d.FileSystem ?? "Unknown").Distinct().Count().ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Root", "Volume Label", "File System", "Ready" },
+                    Rows = drives.Take(12).Select(d => new EngineTableRow
+                    {
+                        Cells = new[] { d.RootPath, d.VolumeLabel ?? "—", d.FileSystem ?? "N/A", d.IsReady ? "Yes" : "No" },
+                        CellKinds = new string?[] { null, null, null, d.IsReady ? "ok" : "warn" },
+                    }).ToList(),
+                    EmptyText = "No Data — no removable drive has been detected.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Auto-Scan", Category = "Media", Status = "On insertion", StatusKind = "ok", AccentKey = "AccentGreenBrush" },
+                    new EngineTool { Name = "Drive Inventory", Category = "Records", Status = $"{drives.Count} drive(s)", StatusKind = "info", AccentKey = "ElectricBlueBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] USB refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["PrivacyPage"] = r'''
+    /// <summary>Privacy engine: permission-state analytics over the REAL audit.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var perms = ViewModel.Permissions.ToList();
+            int allowed = perms.Count(p => p.Allowed == true);
+            int denied = perms.Count(p => p.Allowed == false);
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Privacy — Live Engine",
+                Subtitle = "Permission-state analytics computed from the real privacy audit only.",
+                BadgeText = $"Permissions {perms.Count}",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Allowed", Count = allowed.ToString(), Selected = true, AccentKey = "WarningBrush" },
+                    new EnginePill { Label = "Denied", Count = denied.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EnginePill { Label = "Recommendations", Count = ViewModel.Recommendations.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "PERMISSIONS", Value = perms.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "ALLOWED", Value = allowed.ToString(), AccentKey = "WarningBrush" },
+                    new EngineKpi { Label = "DENIED", Value = denied.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "RECOMMENDATIONS", Value = ViewModel.Recommendations.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Permission", "State" },
+                    Rows = perms.Take(12).Select(p => new EngineTableRow
+                    {
+                        Cells = new[] { p.Name, string.IsNullOrEmpty(p.StateText) ? (p.Allowed == true ? "Allowed" : p.Allowed == false ? "Denied" : "Unknown") : p.StateText },
+                        CellKinds = new string?[] { null, p.Allowed == true ? "high" : p.Allowed == false ? "ok" : null },
+                    }).ToList(),
+                    EmptyText = "No Data — run the privacy audit to collect real permission states.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Privacy refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["BrowserSecurityPage"] = r'''
+    /// <summary>Browser engine: inventory analytics over the REAL browser scan.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var browsers = ViewModel.Browsers.ToList();
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Browser Security — Live Engine",
+                Subtitle = "Browser inventory analytics computed from the real scan only.",
+                BadgeText = $"Browsers {browsers.Count}",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "BROWSERS FOUND", Value = browsers.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "PUBLISHERS", Value = browsers.Select(b => b.Publisher ?? "Unknown").Distinct().Count().ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Browser", "Version", "Publisher" },
+                    Rows = browsers.Select(b => new EngineTableRow
+                    {
+                        Cells = new[] { b.Name, b.Version ?? "N/A", b.Publisher ?? "Unknown" },
+                        CellKinds = new string?[] { null, null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — the browser scan has not run yet.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Browser refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["EnterpriseLabPage"] = r'''
+    /// <summary>Enterprise lab engine: watch-alert analytics (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var alerts = ViewModel.WatchAlerts.ToList();
+            int crit = alerts.Count(a => string.Equals(a.Severity, "Critical", StringComparison.OrdinalIgnoreCase));
+            int high = alerts.Count(a => string.Equals(a.Severity, "High", StringComparison.OrdinalIgnoreCase));
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Enterprise Lab — Live Engine",
+                Subtitle = "Process-watch and memory analytics computed from the real lab telemetry only.",
+                BadgeText = alerts.Count > 0 ? $"Alerts {alerts.Count}" : "No watch alerts",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Critical", Count = crit.ToString(), Selected = true, AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "High", Count = high.ToString(), AccentKey = "MajorBrush" },
+                    new EnginePill { Label = "Memory Findings", Count = ViewModel.MemoryFindings.Count.ToString(), AccentKey = "WarningBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "WATCH ALERTS", Value = alerts.Count.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "MEMORY FINDINGS", Value = ViewModel.MemoryFindings.Count.ToString(), AccentKey = "WarningBrush" },
+                    new EngineKpi { Label = "CRITICAL", Value = crit.ToString(), AccentKey = "CriticalBrush" },
+                },
+                Feed = alerts.OrderByDescending(a => a.DetectedAt).Take(8).Select(a => new EngineFeedItem
+                {
+                    Title = a.ProcessName,
+                    Subtitle = string.IsNullOrEmpty(a.Technique) ? (a.ParentName ?? "—") : a.Technique,
+                    Badge = a.Severity,
+                    BadgeKind = a.Severity.ToLowerInvariant() switch { "critical" => "critical", "high" => "high", "medium" => "medium", _ => "low" },
+                    TimeText = a.DetectedAt.ToUniversalTime().ToString("MM-dd HH:mm 'UTC'"),
+                    IconGlyph = "\uE730",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Time (UTC)", "Process", "Parent", "Severity", "Technique" },
+                    Rows = alerts.OrderByDescending(a => a.DetectedAt).Take(12).Select(a => new EngineTableRow
+                    {
+                        Cells = new[] { a.DetectedAt.ToUniversalTime().ToString("MM-dd HH:mm"), a.ProcessName, a.ParentName ?? "—", a.Severity, string.IsNullOrEmpty(a.Technique) ? "—" : a.Technique },
+                        CellKinds = new string?[] { null, null, null, a.Severity.ToLowerInvariant() switch { "critical" => "critical", "high" => "high", "medium" => "medium", _ => "low" }, null },
+                    }).ToList(),
+                    EmptyText = "No Data — the lab watch records alerts as real process behavior is observed.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] EnterpriseLab refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["IpReputationPage"] = r'''
+    /// <summary>IP reputation engine: check analytics over the REAL lookup history.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var history = ViewModel.History.ToList();
+            int clean = history.Count(h => h.IsClean);
+            int flagged = history.Count - clean;
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "IP Reputation — Live Engine",
+                Subtitle = "Reputation-check analytics computed from the real lookup history only.",
+                BadgeText = $"Checks {history.Count}",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Checks", Count = history.Count.ToString(), Selected = true, AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Clean", Count = clean.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EnginePill { Label = "Flagged", Count = flagged.ToString(), AccentKey = "CriticalBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "CHECKS", Value = history.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "CLEAN", Value = clean.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "FLAGGED", Value = flagged.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "AVG ABUSE SCORE", Value = history.Count == 0 ? "N/A" : history.Average(h => h.AbuseConfidenceScore).ToString("F0"), AccentKey = "WarningBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Time (UTC)", "IP Address", "Abuse Confidence", "Clean" },
+                    Rows = history.OrderByDescending(h => h.Timestamp).Take(12).Select(h => new EngineTableRow
+                    {
+                        Cells = new[] { h.Timestamp.ToUniversalTime().ToString("yyyy-MM-dd HH:mm"), h.IpAddress, h.AbuseConfidenceScore + "%", h.IsClean ? "Yes" : "No" },
+                        CellKinds = new string?[] { null, null, h.AbuseConfidenceScore >= 50 ? "critical" : h.AbuseConfidenceScore > 0 ? "high" : "ok", h.IsClean ? "ok" : "high" },
+                    }).ToList(),
+                    EmptyText = "No Data — run an IP check to collect real records.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] IpReputation refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["SecureVaultPage"] = r'''
+    /// <summary>Vault engine: inventory analytics over the REAL vault records.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var items = ViewModel.Items.ToList();
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Secure Vault — Live Engine",
+                Subtitle = "Vault inventory analytics computed from the real vault records only (contents never leave the device).",
+                BadgeText = $"Vault items {items.Count}",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "VAULT ITEMS", Value = items.Count.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "ADDED (7 DAYS)", Value = items.Count(i => i.AddedUtc >= DateTimeOffset.UtcNow.AddDays(-7)).ToString(), AccentKey = "ElectricBlueBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "File", "Size", "Added (UTC)" },
+                    Rows = items.OrderByDescending(i => i.AddedUtc).Take(12).Select(i => new EngineTableRow
+                    {
+                        Cells = new[] { i.OriginalFileName, string.IsNullOrEmpty(i.SizeLabel) ? "N/A" : i.SizeLabel, i.AddedUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm") },
+                        CellKinds = new string?[] { null, null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — vault items appear here once files are stored.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Vault refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["ParentalControlPage"] = r'''
+    /// <summary>Parental-control engine: blocklist analytics over REAL entries.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var domains = ViewModel.BlockedDomains.ToList();
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Parental Control — Live Engine",
+                Subtitle = "Blocklist analytics computed from the real blocked-domain list only.",
+                BadgeText = $"Blocked domains {domains.Count}",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "BLOCKED DOMAINS", Value = domains.Count.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "ADDED (7 DAYS)", Value = domains.Count(d => d.AddedUtc >= DateTimeOffset.UtcNow.AddDays(-7)).ToString(), AccentKey = "ElectricBlueBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Domain", "Added (UTC)" },
+                    Rows = domains.OrderByDescending(d => d.AddedUtc).Take(12).Select(d => new EngineTableRow
+                    {
+                        Cells = new[] { d.Domain, d.AddedUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm") },
+                        CellKinds = new string?[] { null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — add domains to build the real blocklist.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] ParentalControl refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["AutonomousDefensePage"] = r'''
+    /// <summary>Autonomous defense engine: mesh IoC analytics (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var iocs = ViewModel.MeshIoCs.ToList();
+            int crit = iocs.Count(i => string.Equals(i.Severity, "Critical", StringComparison.OrdinalIgnoreCase));
+            int high = iocs.Count(i => string.Equals(i.Severity, "High", StringComparison.OrdinalIgnoreCase));
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Autonomous Defense — Live Engine",
+                Subtitle = "Mesh IoC exchange analytics computed from the real mesh records only.",
+                BadgeText = iocs.Count > 0 ? $"IoCs {iocs.Count}" : "No mesh IoCs",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Critical", Count = crit.ToString(), Selected = true, AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "High", Count = high.ToString(), AccentKey = "MajorBrush" },
+                    new EnginePill { Label = "Peers", Count = iocs.Select(i => i.SourcePeer).Distinct().Count().ToString(), AccentKey = "ElectricBlueBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "MESH IOCS", Value = iocs.Count.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "SOURCE PEERS", Value = iocs.Select(i => i.SourcePeer).Distinct().Count().ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "RULES", Value = iocs.Select(i => i.RuleId).Distinct().Count().ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Feed = iocs.OrderByDescending(i => i.ReceivedUtc).Take(8).Select(i => new EngineFeedItem
+                {
+                    Title = i.RuleId,
+                    Subtitle = i.Sha256.Length > 16 ? i.Sha256[..16] + "…" : i.Sha256,
+                    Badge = i.Severity,
+                    BadgeKind = i.Severity.ToLowerInvariant() switch { "critical" => "critical", "high" => "high", "medium" => "medium", _ => "low" },
+                    TimeText = i.ReceivedUtc.ToUniversalTime().ToString("MM-dd HH:mm 'UTC'"),
+                    IconGlyph = "\uE968",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Received (UTC)", "Rule", "Severity", "Peer", "SHA-256" },
+                    Rows = iocs.OrderByDescending(i => i.ReceivedUtc).Take(12).Select(i => new EngineTableRow
+                    {
+                        Cells = new[] { i.ReceivedUtc.ToUniversalTime().ToString("MM-dd HH:mm"), i.RuleId, i.Severity, i.SourcePeer, i.Sha256.Length > 16 ? i.Sha256[..16] + "…" : i.Sha256 },
+                        CellKinds = new string?[] { null, null, i.Severity.ToLowerInvariant() switch { "critical" => "critical", "high" => "high", "medium" => "medium", _ => "low" }, null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — mesh IoCs appear as peers exchange real indicators.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Autonomous refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["CloudPage"] = r'''
+    /// <summary>Cloud engine: fleet/workspace analytics over REAL cloud records.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var devices = ViewModel.Devices.ToList();
+            var workspaces = ViewModel.Workspaces.ToList();
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Cloud — Live Engine",
+                Subtitle = "Fleet and workspace analytics computed from the real cloud records only.",
+                BadgeText = $"Devices {devices.Count} · Workspaces {workspaces.Count}",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "FLEET DEVICES", Value = devices.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "WORKSPACES", Value = workspaces.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "PLATFORMS", Value = devices.Select(d => d.Platform ?? "Unknown").Distinct().Count().ToString(), AccentKey = "AccentGreenBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Device", "Platform", "App Version", "Last Seen (UTC)" },
+                    Rows = devices.OrderByDescending(d => d.LastSeenAt).Take(12).Select(d => new EngineTableRow
+                    {
+                        Cells = new[] { d.DeviceName, d.Platform ?? "Unknown", d.AppVersion ?? "N/A", d.LastSeenAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm") },
+                        CellKinds = new string?[] { null, null, null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — devices appear after they sync with the cloud service.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Cloud refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["DomainHostingPage"] = r'''
+    /// <summary>Domain/hosting engine: DNS, header, blacklist and port analytics (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var dns = ViewModel.DnsRecords.ToList();
+            var headers = ViewModel.SecurityHeaders.ToList();
+            var dnsbl = ViewModel.DnsblResults.ToList();
+            var ports = ViewModel.PortProbes.ToList();
+            int headersPresent = headers.Count(h => h.Present);
+            int listed = dnsbl.Count(d => d.IsListed);
+            int openPorts = ports.Count(p => p.IsOpen);
+            int propagationOk = ViewModel.PropagationChecks.Count(p => p.Succeeded);
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Domain & Hosting — Live Engine",
+                Subtitle = "DNS, security-header, blacklist and port analytics computed from the real domain audit only.",
+                BadgeText = $"Checks {dns.Count + headers.Count + dnsbl.Count + ports.Count}",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "DNS Records", Count = dns.Count.ToString(), Selected = true, AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Headers Present", Count = $"{headersPresent}/{headers.Count}", AccentKey = "AccentGreenBrush" },
+                    new EnginePill { Label = "DNSBL Listed", Count = listed.ToString(), AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "Open Ports", Count = openPorts.ToString(), AccentKey = "WarningBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "DNS RECORDS", Value = dns.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "SECURITY HEADERS", Value = $"{headersPresent}/{headers.Count}", AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "DNSBL LISTED", Value = listed.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "OPEN PORTS", Value = openPorts.ToString(), AccentKey = "WarningBrush" },
+                    new EngineKpi { Label = "SUBDOMAINS", Value = ViewModel.Subdomains.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "PROPAGATION OK", Value = $"{propagationOk}/{ViewModel.PropagationChecks.Count}", AccentKey = "InfoBrush" },
+                },
+                Feed = ports.Where(p => p.IsOpen).Take(4).Select(p => new EngineFeedItem { Title = "Port " + p.Port + " (" + p.ServiceName + ") open", Subtitle = p.ExposureNote, Badge = "Open", BadgeKind = "high", TimeText = string.Empty, IconGlyph = "\uE968" })
+                    .Concat(dnsbl.Where(d => d.IsListed).Take(4).Select(d => new EngineFeedItem { Title = "Listed on " + d.BlacklistZone, Subtitle = d.ResponseCode, Badge = "Listed", BadgeKind = "critical", TimeText = string.Empty, IconGlyph = "\uE730" }))
+                    .ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Header", "Present", "Recommendation" },
+                    Rows = headers.Take(12).Select(h => new EngineTableRow
+                    {
+                        Cells = new[] { h.HeaderName, h.Present ? "Yes" : "No", string.IsNullOrEmpty(h.Recommendation) ? "—" : h.Recommendation },
+                        CellKinds = new string?[] { null, h.Present ? "ok" : "high", null },
+                    }).ToList(),
+                    EmptyText = "No Data — run the domain audit to collect real checks.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] DomainHosting refresh failed: " + ex.Message); }
+    }
+'''
+
+# ---------------- wave 4: light consoles ----------------
+METHODS["FileShredderPage"] = r'''
+    /// <summary>Shredder engine: session analytics over the REAL shred log.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var log = ViewModel.SessionLog.ToList();
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "File Shredder — Live Engine",
+                Subtitle = "Session activity computed from the real shredder log only.",
+                BadgeText = $"Log lines {log.Count}",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "SESSION LOG LINES", Value = log.Count.ToString(), AccentKey = "CriticalBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Activity" },
+                    Rows = log.Take(12).Select(l => new EngineTableRow { Cells = new[] { l }, CellKinds = new string?[] { null } }).ToList(),
+                    EmptyText = "No Data — shredder activity is recorded per real operation.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Shredder refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["PowerShellConsolePage"] = r'''
+    /// <summary>Terminal engine: command-history analytics (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var history = ViewModel.CommandHistory.ToList();
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "PowerShell Console — Live Engine",
+                Subtitle = "Command activity computed from the real console history only.",
+                BadgeText = $"Commands {history.Count}",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "COMMANDS RUN", Value = history.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Command" },
+                    Rows = history.Take(12).Select(c => new EngineTableRow { Cells = new[] { c.Length > 90 ? c[..90] + "…" : c }, CellKinds = new string?[] { null } }).ToList(),
+                    EmptyText = "No Data — commands appear here as they are executed.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Terminal refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["KnowledgeBasePage"] = r'''
+    /// <summary>Knowledge engine: article analytics over the REAL article list.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var articles = ViewModel.Articles.ToList();
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Knowledge Base — Live Engine",
+                Subtitle = "Article inventory computed from the real knowledge base only.",
+                BadgeText = $"Articles {articles.Count}",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "ARTICLES", Value = articles.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Knowledge refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["PlatformAgentPage"] = r'''
+    /// <summary>Platform agent engine: pending-action analytics (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var pending = ViewModel.PendingActions.ToList();
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Platform Agent — Live Engine",
+                Subtitle = "Pending action analytics computed from the real agent queue only.",
+                BadgeText = $"Pending {pending.Count}",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "PENDING ACTIONS", Value = pending.Count.ToString(), AccentKey = "WarningBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Action" },
+                    Rows = pending.Take(12).Select(a => new EngineTableRow { Cells = new[] { a }, CellKinds = new string?[] { null } }).ToList(),
+                    EmptyText = "No Data — the agent queue is empty.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] PlatformAgent refresh failed: " + ex.Message); }
+    }
+'''
+
+
 def main() -> int:
     changed = []
     for page, method in METHODS.items():

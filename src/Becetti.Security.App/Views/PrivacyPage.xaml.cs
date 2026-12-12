@@ -22,6 +22,9 @@ public sealed partial class PrivacyPage : Page
     {
         InitializeComponent();
         ViewModel = App.Services.GetRequiredService<PrivacyViewModel>();
+
+        Loaded += (_, _) => RefreshEnginePanel();
+        ViewModel.PropertyChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshEnginePanel);
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -181,5 +184,48 @@ public sealed partial class PrivacyPage : Page
             BorderThickness = new Thickness(2),
             Child = panel
         };
+    }
+
+
+    /// <summary>Privacy engine: permission-state analytics over the REAL audit.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var perms = ViewModel.Permissions.ToList();
+            int allowed = perms.Count(p => p.Allowed == true);
+            int denied = perms.Count(p => p.Allowed == false);
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Privacy — Live Engine",
+                Subtitle = "Permission-state analytics computed from the real privacy audit only.",
+                BadgeText = $"Permissions {perms.Count}",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Allowed", Count = allowed.ToString(), Selected = true, AccentKey = "WarningBrush" },
+                    new EnginePill { Label = "Denied", Count = denied.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EnginePill { Label = "Recommendations", Count = ViewModel.Recommendations.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "PERMISSIONS", Value = perms.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "ALLOWED", Value = allowed.ToString(), AccentKey = "WarningBrush" },
+                    new EngineKpi { Label = "DENIED", Value = denied.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "RECOMMENDATIONS", Value = ViewModel.Recommendations.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Permission", "State" },
+                    Rows = perms.Take(12).Select(p => new EngineTableRow
+                    {
+                        Cells = new[] { p.Name, string.IsNullOrEmpty(p.StateText) ? (p.Allowed == true ? "Allowed" : p.Allowed == false ? "Denied" : "Unknown") : p.StateText },
+                        CellKinds = new string?[] { null, p.Allowed == true ? "high" : p.Allowed == false ? "ok" : null },
+                    }).ToList(),
+                    EmptyText = "No Data — run the privacy audit to collect real permission states.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Privacy refresh failed: " + ex.Message); }
     }
 }

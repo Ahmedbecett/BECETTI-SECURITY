@@ -15,6 +15,9 @@ public sealed partial class PowerShellConsolePage : Page
     {
         InitializeComponent();
         ViewModel = App.Services.GetRequiredService<PowerShellConsoleViewModel>();
+
+        Loaded += (_, _) => RefreshEnginePanel();
+        ViewModel.PropertyChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshEnginePanel);
         DataContext = ViewModel;
         OutputBox.TextChanged += OutputBox_TextChanged;
     }
@@ -75,5 +78,32 @@ public sealed partial class PowerShellConsolePage : Page
             if (found is not null) return found;
         }
         return null;
+    }
+
+
+    /// <summary>Terminal engine: command-history analytics (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var history = ViewModel.CommandHistory.ToList();
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "PowerShell Console — Live Engine",
+                Subtitle = "Command activity computed from the real console history only.",
+                BadgeText = $"Commands {history.Count}",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "COMMANDS RUN", Value = history.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Command" },
+                    Rows = history.Take(12).Select(c => new EngineTableRow { Cells = new[] { c.Length > 90 ? c[..90] + "…" : c }, CellKinds = new string?[] { null } }).ToList(),
+                    EmptyText = "No Data — commands appear here as they are executed.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Terminal refresh failed: " + ex.Message); }
     }
 }

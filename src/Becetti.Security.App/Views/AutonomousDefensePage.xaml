@@ -2,6 +2,7 @@
     x:Class="Becetti.Security.App.Views.AutonomousDefensePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:panels="using:Becetti.Security.App.Views.EnginePanels"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:Becetti.Security.Core.Models"
@@ -12,6 +13,8 @@
         <StackPanel Padding="32" MaxWidth="900">
             <TextBlock x:Uid="TitleAutonomous" helpers:Loc.Uid="TitleAutonomous" Text="Autonomous Defense" Style="{StaticResource PageTitleStyle}" />
             <TextBlock x:Uid="SubtitleAutonomous" helpers:Loc.Uid="SubtitleAutonomous" Text="Self-healing rollback, behavioural biometrics, TPM-bound identity, incident-response packs and the decentralised threat mesh." Style="{StaticResource SectionSubtitleStyle}" TextWrapping="Wrap" />
+            <!-- Live engine console: real data from this page's services. -->
+            <panels:EngineConsolePanel x:Name="EnginePanel" />
             <InfoBar Title="Error" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" Severity="Error" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" IsClosable="False" Margin="0,0,0,16" />
             <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" Width="32" Height="32" Margin="0,0,0,16" />
 

@@ -15,6 +15,9 @@ public sealed partial class FileShredderPage : Page
     {
         InitializeComponent();
         ViewModel = App.Services.GetRequiredService<FileShredderViewModel>();
+
+        Loaded += (_, _) => RefreshEnginePanel();
+        ViewModel.PropertyChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshEnginePanel);
     }
 
     private async void BrowseButton_Click(object sender, RoutedEventArgs e)
@@ -32,5 +35,32 @@ public sealed partial class FileShredderPage : Page
         var file = await picker.PickSingleFileAsync();
         if (file is not null)
             ViewModel.SelectedFilePath = file.Path;
+    }
+
+
+    /// <summary>Shredder engine: session analytics over the REAL shred log.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var log = ViewModel.SessionLog.ToList();
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "File Shredder — Live Engine",
+                Subtitle = "Session activity computed from the real shredder log only.",
+                BadgeText = $"Log lines {log.Count}",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "SESSION LOG LINES", Value = log.Count.ToString(), AccentKey = "CriticalBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Activity" },
+                    Rows = log.Take(12).Select(l => new EngineTableRow { Cells = new[] { l }, CellKinds = new string?[] { null } }).ToList(),
+                    EmptyText = "No Data — shredder activity is recorded per real operation.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Shredder refresh failed: " + ex.Message); }
     }
 }
