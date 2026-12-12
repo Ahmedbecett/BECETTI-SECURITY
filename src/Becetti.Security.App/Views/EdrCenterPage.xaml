@@ -5,6 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:Becetti.Security.Core.Models"
+    xmlns:panels="using:Becetti.Security.App.Views.EnginePanels"
     xmlns:helpers="using:Becetti.Security.App.Helpers"
     mc:Ignorable="d">
 
@@ -18,6 +19,10 @@
                            Text="Deep Persistence Hunter, Hosts &amp; DNS Guard, Camera/Mic Auditor, Script/LOLBins Decoder, URL Phishing Inspector, File Integrity Monitor, Windows Hardening &amp; Forensic Evidence Bundle."
                            Style="{StaticResource SectionSubtitleStyle}" TextWrapping="Wrap" />
             </StackPanel>
+
+            <!-- Live EDR engine console: hardening/persistence analytics computed
+                 from this machine's real audits (N/A when no audit has run). -->
+            <panels:EngineConsolePanel x:Name="EnginePanel" />
 
             <InfoBar Title="Error" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" Severity="Error" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" IsClosable="False" />
             <InfoBar Title="Status" Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" Severity="Success" IsOpen="{x:Bind ViewModel.HasStatus, Mode=OneWay}" IsClosable="False" />

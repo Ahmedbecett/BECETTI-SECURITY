@@ -421,12 +421,16 @@
             <Frame x:Name="ContentFrame" />
         </NavigationView>
 
-        <!-- MG Ads 728x90 banner strip. The dark side panels keep the shell
-             visually balanced; the SDK's owned window is positioned exactly
-             over AdBannerSurface (the 728x90 dark rectangle in the middle). -->
+        <!-- MG Ads 728x90 banner strip. Hidden by default: the strip only
+             appears while the ad host is actually drawing a banner (see
+             MgAdsService.BannerActiveChanged). A permanent empty "ADVERTISE-
+             MENT" band when no ad exists is a broken look. The dark side
+             panels keep the shell visually balanced; the SDK's owned window
+             is positioned exactly over AdBannerSurface. -->
         <Border x:Name="AdBannerHost"
                 Grid.Row="1"
                 Height="96"
+                Visibility="Collapsed"
                 Background="{StaticResource FooterBackgroundBrush}"
                 BorderBrush="{StaticResource ShellDividerBrush}"
                 BorderThickness="0,1,0,0"

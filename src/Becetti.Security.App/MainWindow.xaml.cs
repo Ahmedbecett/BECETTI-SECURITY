@@ -202,6 +202,16 @@ public sealed partial class MainWindow : Window
         AdBannerSurface.Loaded += (_, _) => _mgAds?.UpdateBannerLayout();
         AdBannerSurface.SizeChanged += (_, _) => _mgAds?.UpdateBannerLayout();
 
+        // The ad host draws in SCREEN coordinates over AdBannerSurface. Without
+        // re-syncing on every window move/size/state change the ad window stays
+        // floating at its old position ("the ads are broken"). Same for DPI.
+        AppWindow.Changed += (_, args) =>
+        {
+            if (args.DidPositionChange || args.DidSizeChange || args.DidPresentChange)
+                _mgAds?.UpdateBannerLayout();
+        };
+        Activated += (_, _) => _mgAds?.UpdateBannerLayout();
+
         if (!_settings.Current.OnboardingCompleted)
         {
             ShowOnboardingWizard();
@@ -224,6 +234,19 @@ public sealed partial class MainWindow : Window
         _mgAdsStarted = true;
         _mgAds = new MgAdsService(this, AdBannerSurface);
         _mgAds.Log += message => System.Diagnostics.Debug.WriteLine("[MG Ads] " + message);
+
+        // The banner strip is visible ONLY while a real ad is on screen. On any
+        // failure (host missing, config missing, pipe error, host exit) the
+        // strip collapses instead of leaving a dead empty band in the shell.
+        _mgAds.BannerActiveChanged += active => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_mgAds is null)
+                return;
+            AdBannerHost.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            if (active)
+                _mgAds.UpdateBannerLayout();
+        });
+
         await _mgAds.StartAsync().ConfigureAwait(true);
 
         if (_settings.Current.OnboardingCompleted)
@@ -244,6 +267,7 @@ public sealed partial class MainWindow : Window
         try { _mgAds?.Stop(); } catch { }
         _mgAds = null;
         _mgAdsStarted = false;
+        AdBannerHost.Visibility = Visibility.Collapsed;
     }
 
     private void ConfigureTitleBar()

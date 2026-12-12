@@ -18,7 +18,156 @@ public sealed partial class EdrCenterPage : Page
         ViewModel = App.Services.GetRequiredService<EdrCenterViewModel>();
         InitializeComponent();
         DataContext = ViewModel;
+        Loaded += (_, _) => RefreshEnginePanel();
+        ViewModel.PropertyChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshEnginePanel);
     }
+
+    /// <summary>
+    /// Builds the engine console from this page's REAL audit collections
+    /// (persistence hunt, hardening checks, FIM, guards). No decorative numbers:
+    /// counts are collection sizes and the score uses the formula stated in the
+    /// insight text.
+    /// </summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var persistence = ViewModel.PersistenceEntries.ToList();
+            var hardening = ViewModel.HardeningChecks.ToList();
+
+            int passed = hardening.Count(h => string.Equals(h.Status, "Passed", StringComparison.OrdinalIgnoreCase));
+            int warned = hardening.Count(h => string.Equals(h.Status, "Warning", StringComparison.OrdinalIgnoreCase));
+            int failed = hardening.Count(h => string.Equals(h.Status, "Failed", StringComparison.OrdinalIgnoreCase));
+            int unavailable = hardening.Count - passed - warned - failed;
+            int checkedCount = passed + warned + failed;
+            double scoreRatio = checkedCount == 0 ? 0 : (double)passed / checkedCount;
+
+            var hardeningSlices = new List<EngineSlice>();
+            if (hardening.Count > 0)
+            {
+                if (passed > 0) hardeningSlices.Add(new EngineSlice { Label = "Passed", Value = passed, BrushKey = "AccentGreenBrush", PercentText = $"{passed * 100.0 / hardening.Count:F0}%" });
+                if (warned > 0) hardeningSlices.Add(new EngineSlice { Label = "Warning", Value = warned, BrushKey = "WarningBrush", PercentText = $"{warned * 100.0 / hardening.Count:F0}%" });
+                if (failed > 0) hardeningSlices.Add(new EngineSlice { Label = "Failed", Value = failed, BrushKey = "CriticalBrush", PercentText = $"{failed * 100.0 / hardening.Count:F0}%" });
+                if (unavailable > 0) hardeningSlices.Add(new EngineSlice { Label = "Unavailable", Value = unavailable, BrushKey = "TextMutedBrush", PercentText = $"{unavailable * 100.0 / hardening.Count:F0}%" });
+            }
+
+            var bars = persistence
+                .GroupBy(p => string.IsNullOrEmpty(p.Category) ? "Other" : p.Category)
+                .Select(g => new EngineBar
+                {
+                    Label = g.Key,
+                    ValueText = g.Count().ToString(),
+                    Ratio = persistence.Count == 0 ? 0 : (double)g.Count() / persistence.Count,
+                    BrushKey = "PrimaryBlueBrush",
+                })
+                .OrderByDescending(b => int.Parse(b.ValueText))
+                .Take(6)
+                .ToList();
+
+            var feed = new List<EngineFeedItem>();
+            foreach (var p in persistence.Where(p =>
+                         p.SignatureStatus is "Unsigned" or "Invalid" or "Missing")
+                         .Take(6))
+            {
+                feed.Add(new EngineFeedItem
+                {
+                    Title = p.Name,
+                    Subtitle = $"{p.Category} · {p.SignatureStatus}",
+                    Badge = p.SignatureStatus,
+                    BadgeKind = p.SignatureStatus == "Unsigned" ? "high" : "critical",
+                    TimeText = string.Empty,
+                    IconGlyph = "\uE730",
+                });
+            }
+            foreach (var h in hardening.Where(h => string.Equals(h.Status, "Failed", StringComparison.OrdinalIgnoreCase)).Take(6))
+            {
+                feed.Add(new EngineFeedItem
+                {
+                    Title = h.Title,
+                    Subtitle = $"{h.Category} · current: {h.CurrentValue}",
+                    Badge = "Failed",
+                    BadgeKind = "critical",
+                    TimeText = string.Empty,
+                    IconGlyph = "\uE7BA",
+                });
+            }
+
+            var tableRows = persistence
+                .OrderByDescending(p => p.SignatureStatus is "Unsigned" or "Invalid" or "Missing")
+                .Take(12)
+                .Select(p => new EngineTableRow
+                {
+                    Cells = new[] { p.Category, p.Name, p.SignatureStatus, p.Publisher ?? "—", Truncate(p.Command, 60) },
+                    CellKinds = new string?[]
+                    {
+                        null, null,
+                        p.SignatureStatus switch { "Signed" => "ok", "Unsigned" => "high", "Invalid" or "Missing" => "critical", _ => null },
+                        null, null,
+                    },
+                }).ToList();
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "EDR & Hardening — Live Engine",
+                Subtitle = "Persistence surface, hardening posture and integrity state computed from this machine's real audits only.",
+                BadgeText = hardening.Count > 0 ? $"Hardening {passed}/{hardening.Count} passed" : "No audit run yet",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Passed", Count = passed.ToString(), Selected = true, AccentKey = "AccentGreenBrush" },
+                    new EnginePill { Label = "Warning", Count = warned.ToString(), AccentKey = "WarningBrush" },
+                    new EnginePill { Label = "Failed", Count = failed.ToString(), AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "Persistence", Count = persistence.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "URL Findings", Count = ViewModel.UrlFindings.Count.ToString(), AccentKey = "InfoBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "PERSISTENCE ENTRIES", Value = persistence.Count.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "HOSTS MAPPINGS", Value = ViewModel.HostsMappings.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "SCRIPT FINDINGS", Value = ViewModel.ScriptFindings.Count.ToString(), AccentKey = "MajorBrush" },
+                    new EngineKpi { Label = "URL FINDINGS", Value = ViewModel.UrlFindings.Count.ToString(), AccentKey = "WarningBrush" },
+                    new EngineKpi { Label = "FIM ITEMS", Value = ViewModel.FimItems.Count.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "CAMERA/MIC APPS", Value = ViewModel.CameraMicEntries.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Donut = hardening.Count > 0 ? new EngineDonut { CenterLabel = "Hardening checks", CenterValue = $"{passed}/{hardening.Count}", Slices = hardeningSlices } : null,
+                Bars = bars,
+                Feed = feed,
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Category", "Name", "Signature", "Publisher", "Command" },
+                    Rows = tableRows,
+                    EmptyText = "No Data — run the Deep Persistence Hunter to collect real entries.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Persistence Hunter", Category = "Autoruns", Status = $"{persistence.Count} entr(y/ies)", StatusKind = persistence.Count > 0 ? "info" : "off", AccentKey = "CriticalBrush" },
+                    new EngineTool { Name = "Hosts/DNS Guard", Category = "Network", Status = ViewModel.HostsGuardWatching ? "Watching" : "Stopped", StatusKind = ViewModel.HostsGuardWatching ? "ok" : "off", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "File Integrity", Category = "FIM", Status = ViewModel.FimWatching ? "Watching" : "Stopped", StatusKind = ViewModel.FimWatching ? "ok" : "off", AccentKey = "AccentGreenBrush" },
+                    new EngineTool { Name = "Camera/Mic Audit", Category = "Privacy", Status = $"{ViewModel.CameraMicEntries.Count} accessor(s)", StatusKind = "info", AccentKey = "InfoBrush" },
+                    new EngineTool { Name = "Script/LOLBins Decoder", Category = "Analysis", Status = $"{ViewModel.ScriptFindings.Count} finding(s)", StatusKind = "info", AccentKey = "MajorBrush" },
+                    new EngineTool { Name = "URL Inspector", Category = "Phishing", Status = $"{ViewModel.UrlFindings.Count} finding(s)", StatusKind = "info", AccentKey = "WarningBrush" },
+                    new EngineTool { Name = "Hardening Auditor", Category = "Posture", Status = checkedCount > 0 ? $"{passed}/{checkedCount} passed" : "Not audited", StatusKind = failed > 0 ? "warn" : checkedCount > 0 ? "ok" : "off", AccentKey = "PrimaryBlueBrush" },
+                },
+                Score = new EngineScore
+                {
+                    Label = "Hardening Score",
+                    ValueText = checkedCount == 0 ? "N/A" : (scoreRatio * 100).ToString("F0"),
+                    MaxText = checkedCount == 0 ? "— not audited" : "/ 100",
+                    Ratio = scoreRatio,
+                    InsightText = checkedCount == 0
+                        ? "No Data — run the Windows Hardening audit for a real score."
+                        : $"Computed as passed/checked = {passed}/{checkedCount}. {failed} failed check(s) and {warned} warning(s) are listed in the feed. Recommendation only — not proof of security.",
+                    ActionText = failed > 0 ? "Review failed checks" : string.Empty,
+                },
+            });
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine("[EnginePanel] EdrCenter refresh failed: " + ex.Message);
+        }
+    }
+
+    private static string Truncate(string value, int max)
+        => string.IsNullOrEmpty(value) ? "—" : value.Length <= max ? value : value[..max] + "…";
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {

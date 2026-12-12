@@ -43,6 +43,14 @@ public sealed class MgAdsService
 
     public bool IsReady => _ready;
 
+    /// <summary>
+    /// Raised with true when the ad host is actually drawing a banner over the
+    /// surface, and with false when the host stops, fails or exits. The shell
+    /// uses this to HIDE the entire banner strip unless a real ad is visible -
+    /// a permanent empty "ADVERTISEMENT" band is a broken look, not a feature.
+    /// </summary>
+    public event Action<bool>? BannerActiveChanged;
+
     /// <summary>Diagnostics for the About/diagnostic log; never user-visible.</summary>
     public event Action<string>? Log;
 
@@ -120,6 +128,7 @@ public sealed class MgAdsService
             _process.Exited += (_, _) =>
             {
                 _ready = false;
+                BannerActiveChanged?.Invoke(false);
                 LogLine("host process exited (code " + SafeExitCode() + ")");
             };
 
@@ -220,6 +229,7 @@ public sealed class MgAdsService
 
         _stopped = true;
         _ready = false;
+        BannerActiveChanged?.Invoke(false);
         try { Send("SHUTDOWN"); } catch { }
 
         try
@@ -284,6 +294,7 @@ public sealed class MgAdsService
                 LogLine("SDK READY");
                 Send("SHOWBANNER");
                 _queue.TryEnqueue(UpdateBannerLayout);
+                BannerActiveChanged?.Invoke(true);
                 if (_splashPending)
                     Send("SHOWSPLASH");
                 break;

@@ -6,6 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:Becetti.Security.App.ViewModels"
     xmlns:models="using:Becetti.Security.Core.Models"
+    xmlns:panels="using:Becetti.Security.App.Views.EnginePanels"
     mc:Ignorable="d">
 
     <ScrollViewer Background="{StaticResource AppBackgroundBrush}">
@@ -25,6 +26,10 @@
                     <Button Content="Refresh" Command="{x:Bind ViewModel.RefreshCommand}" Style="{StaticResource PrimaryButtonStyle}" />
                 </StackPanel>
             </Grid>
+
+            <!-- SOC Analyst engine console: threat-activity trend, feed donut,
+                 remote endpoints, process buckets, MITRE coverage — all real. -->
+            <panels:EngineConsolePanel x:Name="EnginePanel" />
 
             <InfoBar Title="Error" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" Severity="Error" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" IsClosable="False" />
             <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" Width="28" Height="28" />
