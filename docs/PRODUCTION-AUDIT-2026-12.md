@@ -281,7 +281,7 @@ compiled, DI-registered in `App.xaml.cs`, and resolved by its page:
 | 10 | UI navigation tests | ⚠️ static only | VM-wiring check for all pages (script); runtime nav needs Windows (P2) |
 | 11 | Localization tests | ✅ | CI `xaml-l10n-validation` |
 | 12 | Performance tests | ⚠️ partial | streaming allocation test + sweep timing; full perf pass needs Windows (P2) |
-| 13 | Dependency security audit | 🔄 added to CI this round | §13 |
+| 13 | Dependency security audit | ✅ | CI `dependency-audit` (NuGet incl. transitive + npm), green at `4054030`, gates `package-msix` |
 | 14 | MSIX packaging tests | ✅ | CI `package-msix` green |
 | 15 | Install/uninstall tests | ✅ | CI smoke + signed MSIX releases |
 | 16 | Upgrade tests | ⚠️ manual so far | same-identity upgrade verified by users; automated upgrade test planned (P2) |
@@ -293,7 +293,7 @@ Current checks (all green at `3f440af`): `build-and-test` · `build-store-packag
 `xaml-l10n-validation` · install/launch smoke (in build job).
 
 Added/improving this round:
-* **dependency audit job** (dotnet list package --vulnerable + npm audit) — fail on criticals.
+* **dependency-audit job** ✅ (`4054030`): NuGet vulnerable scan (all projects, transitive) + npm audit; CRITICAL advisories fail the pipeline and block `package-msix` (needs). Report artifact uploaded every run. First run: clean.
 * YARA rule-file integrity check in CI (P1).
 * Test result artifacts (TRX) retention (P1).
 
@@ -320,8 +320,8 @@ This file + `README.md` (honest statuses), `CHANGELOG.md`, `SECURITY.md`,
 | **P0** | Engine-coverage completion (every feature has a real engine) | ✅ done (50 pages) |
 | **P0** | Startup-crash root cause + banner/ads defects | ✅ done (`d3b6bd4`, `c462246`) |
 | **P0** | Engine matrix fresh sweep + CATALOG reconciliation | ✅ done (this round) |
-| **P1** | Remaining empty `catch { }` (12 App + ~150 Core sites) → log-or-typed | 🔄 next |
-| **P1** | Dependency audit CI job + SBOM artifact | 🔄 this round |
+| **P1** | Remaining empty `catch { }` → log-or-typed | ✅ App layer done (17 sites logged, `6a6f8e2`); Core services queue next |
+| **P1** | Dependency audit CI job | ✅ done (`4054030`) — gates MSIX on CRITICAL advisories; report artifact every run; first run clean |
 | **P1** | API controller-by-controller review | 🔄 |
 | **P1** | YARA rule-integrity CI check | queued |
 | **P2** | Runtime UI navigation automation (Windows) | needs Windows host |
@@ -333,7 +333,7 @@ This file + `README.md` (honest statuses), `CHANGELOG.md`, `SECURITY.md`,
 
 1. Runtime UI automation, WACK, and full Windows performance passes need a Windows
    host — this environment has none; the signed MSIX + CI smoke are the standing proof.
-2. ~150 empty catches in Core services remain documented-but-unlogged (P1).
+2. ~150 empty catches in Core services remain documented-but-unlogged (P1 queue).
 3. Engine rows marked `planned` (46) are explicitly not delivered features.
 4. Host engines whose dependencies are absent (`not_installed`) produce **no verdict**
    — never a fake "clean".
@@ -344,3 +344,5 @@ This file + `README.md` (honest statuses), `CHANGELOG.md`, `SECURITY.md`,
 |---|---|---|
 | soc/CATALOG.md | regenerated from a live sweep (70/34/46, 66 executed) | command in §6 |
 | This document | created | — |
+| empty catches (App) | 17 silent sites → AppLog.Warning | `6a6f8e2` |
+| CI dependency audit | new gating job, clean first run | `4054030` |
