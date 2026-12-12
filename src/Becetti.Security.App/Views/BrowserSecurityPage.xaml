@@ -23,9 +23,10 @@
                     <TextBlock x:Uid="SmartScreenLabel" helpers:Loc.Uid="SmartScreenLabel" Text="SmartScreen" Style="{StaticResource ValueStyle}" />
                     <TextBlock Text="{x:Bind ViewModel.SmartScreenSummary, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
                 </StackPanel>
+            </Border>
+
             <!-- Live engine console: real data from this page's services. -->
             <panels:EngineConsolePanel x:Name="EnginePanel" />
-            </Border>
 
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel>

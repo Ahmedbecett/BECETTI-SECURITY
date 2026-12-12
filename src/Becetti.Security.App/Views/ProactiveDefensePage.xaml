@@ -28,8 +28,6 @@
                            Text="Browser extension risk auditor, Winget patch manager, Wi-Fi/ARP MITM guard, Process DLL inspector, DoD shredder, k-Anonymity breach check &amp; executive PDF reports."
                            Style="{StaticResource SectionSubtitleStyle}" TextWrapping="Wrap"/>
             </StackPanel>
-            <!-- Live engine console: real data from this page's services. -->
-            <panels:EngineConsolePanel x:Name="EnginePanel" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                 <ProgressRing IsActive="{Binding IsBusy}" Width="22" Height="22"/>
                 <Button x:Uid="ProactiveGenerateReportTopBtn" helpers:Loc.Uid="ProactiveGenerateReportTopBtn"
@@ -41,6 +39,8 @@
 
         <!-- Status / Error Banners -->
         <StackPanel Grid.Row="1" Spacing="8">
+            <!-- Live engine console: real data from this page's services. -->
+            <panels:EngineConsolePanel x:Name="EnginePanel" />
             <InfoBar IsOpen="{Binding HasStatus}" Severity="Informational" Title="Status" Message="{Binding StatusMessage}"/>
             <InfoBar IsOpen="{Binding HasError}" Severity="Error" Title="Action Required" Message="{Binding ErrorMessage}"/>
         </StackPanel>

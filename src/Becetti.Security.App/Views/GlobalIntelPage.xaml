@@ -28,8 +28,6 @@
                            Text="Live abuse.ch C2/Malware IOC feeds, outbound GeoIP connection radar, MITRE ATT&amp;CK Enterprise matrix, Windows anti-telemetry hardener &amp; GitHub Releases auto-updater."
                            Style="{StaticResource SectionSubtitleStyle}" TextWrapping="Wrap"/>
             </StackPanel>
-            <!-- Live engine console: real data from this page's services. -->
-            <panels:EngineConsolePanel x:Name="EnginePanel" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                 <ProgressRing IsActive="{Binding IsBusy}" Width="22" Height="22"/>
                 <Button Content="Sync Global Feeds" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SyncFeedsCommand}"/>
@@ -38,6 +36,8 @@
 
         <!-- Status / Error -->
         <StackPanel Grid.Row="1" Spacing="8">
+            <!-- Live engine console: real data from this page's services. -->
+            <panels:EngineConsolePanel x:Name="EnginePanel" />
             <InfoBar IsOpen="{Binding HasStatus}" Severity="Informational" Title="Status" Message="{Binding StatusMessage}"/>
             <InfoBar IsOpen="{Binding HasError}" Severity="Error" Title="Alert" Message="{Binding ErrorMessage}"/>
         </StackPanel>

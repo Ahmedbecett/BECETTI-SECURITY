@@ -22,14 +22,15 @@
                                    Style="{StaticResource SectionSubtitleStyle}"
                                    TextWrapping="Wrap" />
                     </StackPanel>
-            <!-- Live engine console: real data from this page's services. -->
-            <panels:EngineConsolePanel x:Name="EnginePanel" />
                     <ProgressRing Grid.Column="1"
                                   IsActive="{Binding IsBusy}"
                                   Width="32" Height="32"
                                   VerticalAlignment="Center" />
                 </Grid>
             </Border>
+
+            <!-- Live engine console: real data from this page's services. -->
+            <panels:EngineConsolePanel x:Name="EnginePanel" />
 
             <InfoBar IsOpen="{Binding HasStatus}" Severity="Success" Message="{Binding StatusMessage}" IsClosable="True" />
             <InfoBar IsOpen="{Binding HasError}" Severity="Error" Message="{Binding ErrorMessage}" IsClosable="True" />

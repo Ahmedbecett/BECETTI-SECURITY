@@ -29,9 +29,10 @@
                     <TextBlock x:Uid="FirewallProfilesLabel" helpers:Loc.Uid="FirewallProfilesLabel" Text="Firewall Profiles" Style="{StaticResource ValueStyle}" />
                     <TextBlock Text="{x:Bind ViewModel.FirewallText, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
                 </StackPanel>
+            </Border>
+
             <!-- Live engine console: real data from this page's services. -->
             <panels:EngineConsolePanel x:Name="EnginePanel" />
-            </Border>
 
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="10">

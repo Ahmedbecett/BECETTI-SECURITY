@@ -24,9 +24,9 @@
                 Text="Embedded console inside BECETTI SECURITY (PowerShell / CMD). Run diagnostic and security commands directly, like a Kali-style terminal."
                 Style="{StaticResource SectionSubtitleStyle}"
                 TextWrapping="Wrap" />
-        </StackPanel>
             <!-- Live engine console: real data from this page's services. -->
             <panels:EngineConsolePanel x:Name="EnginePanel" />
+        </StackPanel>
 
         <InfoBar Grid.Row="1"
                  Title="Error"

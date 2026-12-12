@@ -21,10 +21,11 @@
                     <TextBlock Text="Correlates real telemetry (process watch, anti-infostealer, event log, live network) into incident stories with containment actions."
                                Style="{StaticResource SectionSubtitleStyle}" TextWrapping="Wrap" />
                 </StackPanel>
-            <!-- Live engine console: real data from this page's services. -->
-            <panels:EngineConsolePanel x:Name="EnginePanel" />
                 <Button Grid.Column="1" Content="Build / Refresh stories" Command="{x:Bind ViewModel.RefreshCommand}" Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Top" />
             </Grid>
+
+            <!-- Live engine console: real data from this page's services. -->
+            <panels:EngineConsolePanel x:Name="EnginePanel" />
 
             <InfoBar Title="Error" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" Severity="Error" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" IsClosable="False" />
             <InfoBar Title="Status" Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" Severity="Success" IsOpen="{x:Bind ViewModel.HasStatus, Mode=OneWay}" IsClosable="False" />

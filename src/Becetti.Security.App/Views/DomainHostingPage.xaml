@@ -23,8 +23,6 @@
                                        Style="{StaticResource SectionSubtitleStyle}"
                                        TextWrapping="Wrap" />
                         </StackPanel>
-            <!-- Live engine console: real data from this page's services. -->
-            <panels:EngineConsolePanel x:Name="EnginePanel" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                             <TextBlock Text="{Binding OverallGrade}" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" />
                             <ProgressRing IsActive="{Binding IsBusy}" Width="30" Height="30" />
@@ -55,6 +53,9 @@
                     <TextBlock Text="{Binding OverallSummary}" FontWeight="SemiBold" TextWrapping="Wrap" Opacity="0.92" />
                 </StackPanel>
             </Border>
+
+            <!-- Live engine console: real data from this page's services. -->
+            <panels:EngineConsolePanel x:Name="EnginePanel" />
 
             <InfoBar IsOpen="{Binding HasStatus}" Severity="Success" Message="{Binding StatusMessage}" IsClosable="True" />
             <InfoBar IsOpen="{Binding HasError}" Severity="Error" Message="{Binding ErrorMessage}" IsClosable="True" />
