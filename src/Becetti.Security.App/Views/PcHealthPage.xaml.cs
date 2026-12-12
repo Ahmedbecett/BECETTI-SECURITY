@@ -47,8 +47,8 @@ public sealed partial class PcHealthPage : Page
                     new EngineKpi { Label = "MEMORY", Value = string.IsNullOrEmpty(ViewModel.MemoryText) ? "N/A" : ViewModel.MemoryText, AccentKey = "PrimaryBlueBrush" },
                     new EngineKpi { Label = "LOW-SPACE DISKS", Value = lowSpace.ToString(), AccentKey = lowSpace > 0 ? "CriticalBrush" : "AccentGreenBrush" },
                     new EngineKpi { Label = "SECURITY SERVICES", Value = $"{secRunning}/{secServices}", AccentKey = secRunning == secServices ? "AccentGreenBrush" : "WarningBrush" },
-                    new EngineKpi { Label = "APP VERSION", Value = ViewModel.Snapshot.CurrentVersion, AccentKey = "InfoBrush" },
-                    new EngineKpi { Label = "UPDATE", Value = ViewModel.Snapshot.UpdateAvailable ? "Available" : "Up to date", AccentKey = ViewModel.Snapshot.UpdateAvailable ? "WarningBrush" : "AccentGreenBrush" },
+                    new EngineKpi { Label = "LAST CHECKED (UTC)", Value = ViewModel.Snapshot.CheckedAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm"), AccentKey = "InfoBrush" },
+                    new EngineKpi { Label = "DISKS", Value = disks.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
                 },
                 Gauges = disks.Take(8).Select(d => new EngineGaugeColumn
                 {
