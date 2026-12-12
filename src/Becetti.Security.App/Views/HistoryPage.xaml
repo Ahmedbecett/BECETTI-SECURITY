@@ -2,6 +2,7 @@
     x:Class="Becetti.Security.App.Views.HistoryPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:panels="using:Becetti.Security.App.Views.EnginePanels"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:Becetti.Security.Core.Models"
@@ -13,6 +14,8 @@
                 <TextBlock x:Uid="TitleHistory" helpers:Loc.Uid="TitleHistory" Text="Security History &amp; Activity Timeline" Style="{StaticResource PageTitleStyle}" />
                 <TextBlock x:Uid="SubtitleHistory" helpers:Loc.Uid="SubtitleHistory" Text="Real local event timeline with 7-day activity telemetry, severity filters, and instant search." Style="{StaticResource SectionSubtitleStyle}" TextWrapping="Wrap" />
             </StackPanel>
+            <!-- Live engine console: real data from this page's services. -->
+            <panels:EngineConsolePanel x:Name="EnginePanel" />
 
             <InfoBar Title="Error" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" Severity="Error" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" IsClosable="False" />
             <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" Width="28" Height="28" />

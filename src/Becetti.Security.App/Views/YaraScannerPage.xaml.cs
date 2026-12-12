@@ -18,6 +18,9 @@ public sealed partial class YaraScannerPage : Page
     {
         InitializeComponent();
         ViewModel = App.Services.GetRequiredService<YaraScannerViewModel>();
+
+        Loaded += (_, _) => RefreshEnginePanel();
+        ViewModel.PropertyChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshEnginePanel);
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -240,5 +243,78 @@ public sealed partial class YaraScannerPage : Page
     {
         if (App.MainWindow is not null)
             InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainWindow));
+    }
+
+
+    /// <summary>YARA engine: rule/match analytics over the real rule sets and scan output.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var matches = ViewModel.Matches.ToList();
+            int crit = matches.Count(m => string.Equals(m.Severity, "Critical", StringComparison.OrdinalIgnoreCase));
+            int high = matches.Count(m => string.Equals(m.Severity, "High", StringComparison.OrdinalIgnoreCase));
+            int med = matches.Count(m => string.Equals(m.Severity, "Medium", StringComparison.OrdinalIgnoreCase));
+            int low = matches.Count - crit - high - med;
+
+            var slices = new List<EngineSlice>();
+            if (crit > 0) slices.Add(new EngineSlice { Label = "Critical", Value = crit, BrushKey = "CriticalBrush", PercentText = $"{crit * 100.0 / Math.Max(1, matches.Count):F0}%" });
+            if (high > 0) slices.Add(new EngineSlice { Label = "High", Value = high, BrushKey = "MajorBrush", PercentText = $"{high * 100.0 / Math.Max(1, matches.Count):F0}%" });
+            if (med > 0) slices.Add(new EngineSlice { Label = "Medium", Value = med, BrushKey = "WarningBrush", PercentText = $"{med * 100.0 / Math.Max(1, matches.Count):F0}%" });
+            if (low > 0) slices.Add(new EngineSlice { Label = "Low", Value = low, BrushKey = "InfoBrush", PercentText = $"{low * 100.0 / Math.Max(1, matches.Count):F0}%" });
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "YARA Engine — Live Console",
+                Subtitle = "Rule inventory, match severity and scan health computed from the real YARA service state.",
+                BadgeText = matches.Count > 0 ? $"Matches {matches.Count}" : "No matches",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Rule Files", Count = ViewModel.RuleFiles.Count.ToString(), Selected = true, AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Matches", Count = matches.Count.ToString(), AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "Scan Errors", Count = ViewModel.ScanErrors.Count.ToString(), AccentKey = "WarningBrush" },
+                    new EnginePill { Label = "FP Exclusions", Count = ViewModel.FalsePositiveExclusions.Count.ToString(), AccentKey = "AccentGreenBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "RULE FILES", Value = ViewModel.RuleFiles.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "MATCHES", Value = matches.Count.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "SCAN ERRORS", Value = ViewModel.ScanErrors.Count.ToString(), AccentKey = "WarningBrush" },
+                    new EngineKpi { Label = "FP EXCLUSIONS", Value = ViewModel.FalsePositiveExclusions.Count.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "TRUSTED REPOS", Value = ViewModel.TrustedRepositories.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Donut = matches.Count > 0 ? new EngineDonut { CenterLabel = "Match severity", CenterValue = matches.Count.ToString(), Slices = slices } : null,
+                Bars = matches.GroupBy(m => string.IsNullOrEmpty(m.Category) ? "Uncategorized" : m.Category)
+                    .Select(g => new EngineBar { Label = g.Key, ValueText = g.Count().ToString(), Ratio = (double)g.Count() / Math.Max(1, matches.Count), BrushKey = "MajorBrush" })
+                    .OrderByDescending(b => int.Parse(b.ValueText)).Take(6).ToList(),
+                Feed = matches.Take(8).Select(m => new EngineFeedItem
+                {
+                    Title = m.RuleName,
+                    Subtitle = System.IO.Path.GetFileName(m.FilePath),
+                    Badge = m.Severity,
+                    BadgeKind = m.Severity.ToLowerInvariant() switch { "critical" => "critical", "high" => "high", "medium" => "medium", _ => "low" },
+                    TimeText = string.Empty,
+                    IconGlyph = "\uE945",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Rule", "Severity", "Category", "File", "Reference" },
+                    Rows = matches.Take(12).Select(m => new EngineTableRow
+                    {
+                        Cells = new[] { m.RuleName, m.Severity, string.IsNullOrEmpty(m.Category) ? "—" : m.Category, System.IO.Path.GetFileName(m.FilePath), string.IsNullOrEmpty(m.Reference) ? "—" : m.Reference },
+                        CellKinds = new string?[] { null, m.Severity.ToLowerInvariant() switch { "critical" => "critical", "high" => "high", "medium" => "medium", _ => "low" }, null, null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — run a YARA scan to collect real matches.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Rule Repository", Category = "Rules", Status = $"{ViewModel.RuleFiles.Count} file(s)", StatusKind = ViewModel.RuleFiles.Count > 0 ? "ok" : "off", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "Scanner", Category = "Detection", Status = matches.Count > 0 ? $"{matches.Count} match(es)" : "No matches", StatusKind = matches.Count > 0 ? "warn" : "ok", AccentKey = "CriticalBrush" },
+                    new EngineTool { Name = "FP Exclusions", Category = "Tuning", Status = $"{ViewModel.FalsePositiveExclusions.Count} exclusion(s)", StatusKind = "info", AccentKey = "AccentGreenBrush" },
+                    new EngineTool { Name = "Trusted Repos", Category = "Supply Chain", Status = $"{ViewModel.TrustedRepositories.Count} repositor(y/ies)", StatusKind = "info", AccentKey = "PrimaryBlueBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Yara refresh failed: " + ex.Message); }
     }
 }

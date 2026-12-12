@@ -2,6 +2,7 @@
     x:Class="Becetti.Security.App.Views.IncidentCorrelationPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:panels="using:Becetti.Security.App.Views.EnginePanels"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:Becetti.Security.App.ViewModels"
@@ -20,6 +21,8 @@
                     <TextBlock Text="Correlates real telemetry (process watch, anti-infostealer, event log, live network) into incident stories with containment actions."
                                Style="{StaticResource SectionSubtitleStyle}" TextWrapping="Wrap" />
                 </StackPanel>
+            <!-- Live engine console: real data from this page's services. -->
+            <panels:EngineConsolePanel x:Name="EnginePanel" />
                 <Button Grid.Column="1" Content="Build / Refresh stories" Command="{x:Bind ViewModel.RefreshCommand}" Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Top" />
             </Grid>
 

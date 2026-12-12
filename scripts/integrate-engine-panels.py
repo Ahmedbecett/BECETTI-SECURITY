@@ -1,0 +1,1104 @@
+#!/usr/bin/env python3
+"""Integrate the shared EngineConsolePanel into feature pages.
+
+For each page spec:
+  - XAML: add xmlns:panels + <panels:EngineConsolePanel x:Name="EnginePanel" />
+    right after the page header block (fallbacks below).
+  - Code-behind: hook Loaded/PropertyChanged -> RefreshEnginePanel() and append
+    the per-page model builder (real data only; N/A when empty).
+
+Idempotent: skips files already integrated. Every mutation is asserted.
+"""
+from __future__ import annotations
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+VIEWS = ROOT / "src" / "Becetti.Security.App" / "Views"
+
+PANEL_XML = (
+    "\n            <!-- Live engine console: real data from this page's services. -->\n"
+    '            <panels:EngineConsolePanel x:Name="EnginePanel" />\n'
+)
+XMLNS = 'xmlns:panels="using:Becetti.Security.App.Views.EnginePanels"'
+HOOK = (
+    "\n        Loaded += (_, _) => RefreshEnginePanel();\n"
+    "        ViewModel.PropertyChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshEnginePanel);"
+)
+
+
+def patch_xaml(path: Path) -> bool:
+    text = path.read_text(encoding="utf-8")
+    if "EngineConsolePanel" in text:
+        return False
+
+    # 1) xmlns after the xmlns:x attribute line (move trailing '>' if needed)
+    m = re.search(r'^(\s*)xmlns:x="http://schemas\.microsoft\.com/winfx/2006/xaml"(>?)\s*$', text, re.M)
+    assert m, f"{path}: xmlns:x line not found"
+    if m.group(2) == ">":
+        text = text[: m.start()] + f'{m.group(1)}xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"\n{m.group(1)}{XMLNS}>' + text[m.end():]
+    else:
+        text = text[: m.end()] + f"\n{m.group(1)}{XMLNS}" + text[m.end():]
+
+    lines = text.split("\n")
+
+    # 2) panel element after the header block
+    insert_at = None
+    for i, line in enumerate(lines):
+        if "PageTitleStyle" in line or "SectionSubtitleStyle" in line:
+            for j in range(i, min(i + 10, len(lines))):
+                if re.match(r"^\s*</StackPanel>\s*$", lines[j]):
+                    insert_at = j + 1
+                    break
+            if insert_at:
+                break
+    if insert_at is None:
+        for i, line in enumerate(lines):
+            if "<InfoBar" in line:
+                insert_at = i
+                break
+    if insert_at is None:
+        for i, line in enumerate(lines):
+            if re.match(r"^\s*<StackPanel", line):
+                insert_at = i + 1
+                break
+    assert insert_at is not None, f"{path}: no insertion anchor"
+    lines.insert(insert_at, PANEL_XML.strip("\n"))
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return True
+
+
+def patch_cs(path: Path, method_src: str) -> bool:
+    text = path.read_text(encoding="utf-8")
+    if "RefreshEnginePanel" in text:
+        return False
+
+    # 1) using (all ViewModels already import ViewModels ns; be safe)
+    if "using Becetti.Security.App.ViewModels;" not in text:
+        m = re.search(r"^using [^\n]+;\n", text, re.M)
+        assert m, f"{path}: no using line"
+        text = text[: m.end()] + "using Becetti.Security.App.ViewModels;\n" + text[m.end():]
+
+    # 2) ctor hook after the ViewModel resolution line
+    m = re.search(r"^(\s*)ViewModel = App\.Services\.GetRequiredService<[^\n]+;\n", text, re.M)
+    assert m, f"{path}: ViewModel resolve line not found"
+    text = text[: m.end()] + HOOK + "\n" + text[m.end():]
+
+    # 3) method before the final closing brace
+    tail = text.rstrip()
+    assert tail.endswith("}"), f"{path}: file does not end with '}}'"
+    text = tail[:-1].rstrip() + "\n\n" + method_src.rstrip() + "\n}\n"
+    path.write_text(text, encoding="utf-8")
+    return True
+
+
+def trunc_lambda(max_len: int = 48) -> str:
+    # helper C# expression inserted inline per page where needed
+    return ""
+
+
+METHODS: dict[str, str] = {}
+
+# --------------------------------------------------------------------------
+METHODS["ThreatsPage"] = r'''
+    /// <summary>Threats engine: severity analytics over the REAL threat list.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var threats = ViewModel.Threats.ToList();
+            int crit = threats.Count(t => string.Equals(t.Severity, "Critical", StringComparison.OrdinalIgnoreCase));
+            int high = threats.Count(t => string.Equals(t.Severity, "High", StringComparison.OrdinalIgnoreCase));
+            int med = threats.Count(t => string.Equals(t.Severity, "Medium", StringComparison.OrdinalIgnoreCase));
+            int low = threats.Count - crit - high - med;
+            int acted = threats.Count(t => t.ActionSucceeded);
+            double resolved = threats.Count == 0 ? 0 : (double)acted / threats.Count;
+
+            var slices = new List<EngineSlice>();
+            if (crit > 0) slices.Add(new EngineSlice { Label = "Critical", Value = crit, BrushKey = "CriticalBrush", PercentText = $"{crit * 100.0 / Math.Max(1, threats.Count):F0}%" });
+            if (high > 0) slices.Add(new EngineSlice { Label = "High", Value = high, BrushKey = "MajorBrush", PercentText = $"{high * 100.0 / Math.Max(1, threats.Count):F0}%" });
+            if (med > 0) slices.Add(new EngineSlice { Label = "Medium", Value = med, BrushKey = "WarningBrush", PercentText = $"{med * 100.0 / Math.Max(1, threats.Count):F0}%" });
+            if (low > 0) slices.Add(new EngineSlice { Label = "Low", Value = low, BrushKey = "InfoBrush", PercentText = $"{low * 100.0 / Math.Max(1, threats.Count):F0}%" });
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Threats — Live Engine",
+                Subtitle = "Severity, category and response analytics computed from the real threat list only.",
+                BadgeText = threats.Count > 0 ? $"Threats {threats.Count}" : "No threats recorded",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Critical", Count = crit.ToString(), Selected = true, AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "High", Count = high.ToString(), AccentKey = "MajorBrush" },
+                    new EnginePill { Label = "Medium", Count = med.ToString(), AccentKey = "WarningBrush" },
+                    new EnginePill { Label = "Low", Count = low.ToString(), AccentKey = "InfoBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "TOTAL THREATS", Value = threats.Count.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "CRITICAL", Value = crit.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "ACTIONS SUCCEEDED", Value = acted.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "CATEGORIES", Value = threats.Select(t => t.Category).Distinct().Count().ToString(), AccentKey = "ElectricBlueBrush" },
+                },
+                Donut = threats.Count > 0 ? new EngineDonut { CenterLabel = "Severity", CenterValue = threats.Count.ToString(), Slices = slices } : null,
+                Bars = threats.GroupBy(t => string.IsNullOrEmpty(t.Category) ? "Other" : t.Category)
+                    .Select(g => new EngineBar { Label = g.Key, ValueText = g.Count().ToString(), Ratio = (double)g.Count() / Math.Max(1, threats.Count), BrushKey = "PrimaryBlueBrush" })
+                    .OrderByDescending(b => int.Parse(b.ValueText)).Take(6).ToList(),
+                Feed = threats.OrderByDescending(t => t.DetectedAt ?? DateTimeOffset.MinValue).Take(8).Select(t => new EngineFeedItem
+                {
+                    Title = t.ThreatName,
+                    Subtitle = string.IsNullOrEmpty(t.Category) ? t.ThreatId : t.Category,
+                    Badge = t.Severity,
+                    BadgeKind = t.Severity.ToLowerInvariant() switch { "critical" => "critical", "high" => "high", "medium" => "medium", _ => "low" },
+                    TimeText = t.DetectedAt is null ? "N/A" : t.DetectedAt.Value.ToUniversalTime().ToString("MM-dd HH:mm 'UTC'"),
+                    IconGlyph = "\uE730",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Threat", "Severity", "Category", "Action", "Detected (UTC)" },
+                    Rows = threats.Take(12).Select(t => new EngineTableRow
+                    {
+                        Cells = new[] { t.ThreatName, t.Severity, string.IsNullOrEmpty(t.Category) ? "—" : t.Category, t.ActionSucceeded ? (t.ActionTaken ?? "Resolved") : (t.ActionTaken ?? "Pending"), t.DetectedAt is null ? "N/A" : t.DetectedAt.Value.ToUniversalTime().ToString("yyyy-MM-dd HH:mm") },
+                        CellKinds = new string?[] { null, t.Severity.ToLowerInvariant() switch { "critical" => "critical", "high" => "high", "medium" => "medium", _ => "low" }, null, t.ActionSucceeded ? "ok" : "high", null },
+                    }).ToList(),
+                    EmptyText = "No Data — no threat has been recorded on this machine.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Threat Monitor", Category = "Detection", Status = threats.Count > 0 ? $"{threats.Count} recorded" : "Idle", StatusKind = threats.Count > 0 ? "warn" : "ok", AccentKey = "CriticalBrush" },
+                    new EngineTool { Name = "Response Actions", Category = "Response", Status = $"{acted}/{threats.Count} succeeded", StatusKind = acted == threats.Count && threats.Count > 0 ? "ok" : "info", AccentKey = "AccentGreenBrush" },
+                    new EngineTool { Name = "Defender Bridge", Category = "Engine", Status = "Connected", StatusKind = "ok", AccentKey = "PrimaryBlueBrush" },
+                },
+                Score = threats.Count > 0 ? new EngineScore
+                {
+                    Label = "Response Rate",
+                    ValueText = (resolved * 100).ToString("F0"),
+                    MaxText = "/ 100",
+                    Ratio = resolved,
+                    InsightText = $"Computed as succeeded actions ÷ threats = {acted}/{threats.Count}. Recommendations only — not proof of security.",
+                    ActionText = acted < threats.Count ? "Review pending actions" : string.Empty,
+                } : null,
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Threats refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["YaraScannerPage"] = r'''
+    /// <summary>YARA engine: rule/match analytics over the real rule sets and scan output.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var matches = ViewModel.Matches.ToList();
+            int crit = matches.Count(m => string.Equals(m.Severity, "Critical", StringComparison.OrdinalIgnoreCase));
+            int high = matches.Count(m => string.Equals(m.Severity, "High", StringComparison.OrdinalIgnoreCase));
+            int med = matches.Count(m => string.Equals(m.Severity, "Medium", StringComparison.OrdinalIgnoreCase));
+            int low = matches.Count - crit - high - med;
+
+            var slices = new List<EngineSlice>();
+            if (crit > 0) slices.Add(new EngineSlice { Label = "Critical", Value = crit, BrushKey = "CriticalBrush", PercentText = $"{crit * 100.0 / Math.Max(1, matches.Count):F0}%" });
+            if (high > 0) slices.Add(new EngineSlice { Label = "High", Value = high, BrushKey = "MajorBrush", PercentText = $"{high * 100.0 / Math.Max(1, matches.Count):F0}%" });
+            if (med > 0) slices.Add(new EngineSlice { Label = "Medium", Value = med, BrushKey = "WarningBrush", PercentText = $"{med * 100.0 / Math.Max(1, matches.Count):F0}%" });
+            if (low > 0) slices.Add(new EngineSlice { Label = "Low", Value = low, BrushKey = "InfoBrush", PercentText = $"{low * 100.0 / Math.Max(1, matches.Count):F0}%" });
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "YARA Engine — Live Console",
+                Subtitle = "Rule inventory, match severity and scan health computed from the real YARA service state.",
+                BadgeText = matches.Count > 0 ? $"Matches {matches.Count}" : "No matches",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Rule Files", Count = ViewModel.RuleFiles.Count.ToString(), Selected = true, AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Matches", Count = matches.Count.ToString(), AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "Scan Errors", Count = ViewModel.ScanErrors.Count.ToString(), AccentKey = "WarningBrush" },
+                    new EnginePill { Label = "FP Exclusions", Count = ViewModel.FalsePositiveExclusions.Count.ToString(), AccentKey = "AccentGreenBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "RULE FILES", Value = ViewModel.RuleFiles.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "MATCHES", Value = matches.Count.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "SCAN ERRORS", Value = ViewModel.ScanErrors.Count.ToString(), AccentKey = "WarningBrush" },
+                    new EngineKpi { Label = "FP EXCLUSIONS", Value = ViewModel.FalsePositiveExclusions.Count.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "TRUSTED REPOS", Value = ViewModel.TrustedRepositories.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Donut = matches.Count > 0 ? new EngineDonut { CenterLabel = "Match severity", CenterValue = matches.Count.ToString(), Slices = slices } : null,
+                Bars = matches.GroupBy(m => string.IsNullOrEmpty(m.Category) ? "Uncategorized" : m.Category)
+                    .Select(g => new EngineBar { Label = g.Key, ValueText = g.Count().ToString(), Ratio = (double)g.Count() / Math.Max(1, matches.Count), BrushKey = "MajorBrush" })
+                    .OrderByDescending(b => int.Parse(b.ValueText)).Take(6).ToList(),
+                Feed = matches.Take(8).Select(m => new EngineFeedItem
+                {
+                    Title = m.RuleName,
+                    Subtitle = System.IO.Path.GetFileName(m.FilePath),
+                    Badge = m.Severity,
+                    BadgeKind = m.Severity.ToLowerInvariant() switch { "critical" => "critical", "high" => "high", "medium" => "medium", _ => "low" },
+                    TimeText = string.Empty,
+                    IconGlyph = "\uE945",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Rule", "Severity", "Category", "File", "Reference" },
+                    Rows = matches.Take(12).Select(m => new EngineTableRow
+                    {
+                        Cells = new[] { m.RuleName, m.Severity, string.IsNullOrEmpty(m.Category) ? "—" : m.Category, System.IO.Path.GetFileName(m.FilePath), string.IsNullOrEmpty(m.Reference) ? "—" : m.Reference },
+                        CellKinds = new string?[] { null, m.Severity.ToLowerInvariant() switch { "critical" => "critical", "high" => "high", "medium" => "medium", _ => "low" }, null, null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — run a YARA scan to collect real matches.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Rule Repository", Category = "Rules", Status = $"{ViewModel.RuleFiles.Count} file(s)", StatusKind = ViewModel.RuleFiles.Count > 0 ? "ok" : "off", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "Scanner", Category = "Detection", Status = matches.Count > 0 ? $"{matches.Count} match(es)" : "No matches", StatusKind = matches.Count > 0 ? "warn" : "ok", AccentKey = "CriticalBrush" },
+                    new EngineTool { Name = "FP Exclusions", Category = "Tuning", Status = $"{ViewModel.FalsePositiveExclusions.Count} exclusion(s)", StatusKind = "info", AccentKey = "AccentGreenBrush" },
+                    new EngineTool { Name = "Trusted Repos", Category = "Supply Chain", Status = $"{ViewModel.TrustedRepositories.Count} repositor(y/ies)", StatusKind = "info", AccentKey = "PrimaryBlueBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Yara refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["HistoryPage"] = r'''
+    /// <summary>History engine: 7-day trend + event feed from the REAL security history.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var events = ViewModel.Events.ToList();
+            var chart = ViewModel.SevenDayChart.ToList();
+            int alerts7 = chart.Sum(d => d.AlertCount);
+            int total7 = chart.Sum(d => d.TotalCount);
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Security History — Live Engine",
+                Subtitle = "Event timeline and 7-day alert trend computed from the real security history only.",
+                BadgeText = events.Count > 0 ? $"Events {events.Count}" : "No history yet",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Events", Count = events.Count.ToString(), Selected = true, AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Alerts (7d)", Count = alerts7.ToString(), AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "Total (7d)", Count = total7.ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "RECORDED EVENTS", Value = events.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "ALERTS (7 DAYS)", Value = alerts7.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "ACTIVITY (7 DAYS)", Value = total7.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "CHART DAYS", Value = chart.Count.ToString(), AccentKey = "AccentGreenBrush", Spark = chart.Select(d => (double)d.TotalCount).ToList() },
+                },
+                Trend = chart.Count > 1 ? new EngineTrend
+                {
+                    Series = new[]
+                    {
+                        new EngineSeries { Name = "Total activity", BrushKey = "PrimaryBlueBrush", Points = chart.Select(d => (double)d.TotalCount).ToList(), Fill = true },
+                        new EngineSeries { Name = "Alerts", BrushKey = "CriticalBrush", Points = chart.Select(d => (double)d.AlertCount).ToList(), Fill = true },
+                    },
+                    XLabels = chart.Select(d => d.DayLabel).ToList(),
+                } : null,
+                Gauges = chart.Select(d => new EngineGaugeColumn
+                {
+                    Label = d.DayLabel,
+                    ValueText = d.AlertCount.ToString(),
+                    Ratio = Math.Clamp(d.AlertBarHeight, 0, 1),
+                    BrushKey = d.AlertCount > 0 ? "CriticalBrush" : "AccentGreenBrush",
+                }).ToList(),
+                Feed = events.OrderByDescending(e => e.Timestamp).Take(8).Select(e => new EngineFeedItem
+                {
+                    Title = string.IsNullOrEmpty(e.Summary) ? e.Type : e.Summary,
+                    Subtitle = e.Type,
+                    Badge = e.Type,
+                    BadgeKind = "info",
+                    TimeText = e.Timestamp.ToUniversalTime().ToString("MM-dd HH:mm 'UTC'"),
+                    IconGlyph = "\uE81C",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Time (UTC)", "Type", "Summary" },
+                    Rows = events.OrderByDescending(e => e.Timestamp).Take(12).Select(e => new EngineTableRow
+                    {
+                        Cells = new[] { e.Timestamp.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss"), e.Type, string.IsNullOrEmpty(e.Summary) ? (e.Detail ?? "—") : e.Summary },
+                        CellKinds = new string?[] { null, null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — history appears as the app records real security events.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Event Timeline", Category = "History", Status = $"{events.Count} event(s)", StatusKind = "info", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "7-Day Chart", Category = "Trend", Status = $"{chart.Count} day(s)", StatusKind = "info", AccentKey = "PrimaryBlueBrush" },
+                    new EngineTool { Name = "Export", Category = "Reports", Status = "Available", StatusKind = "ok", AccentKey = "AccentGreenBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] History refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["VulnerabilityAdvisorPage"] = r'''
+    /// <summary>Vulnerability engine: finding analytics over the REAL advisory output.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var findings = ViewModel.Findings.ToList();
+            var sources = findings.Select(f => string.IsNullOrEmpty(f.Source) ? "Unknown" : f.Source).Distinct().ToList();
+            int withRec = findings.Count(f => !string.IsNullOrEmpty(f.Recommendation));
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Vulnerability Advisor — Live Engine",
+                Subtitle = "Finding distribution and remediation coverage computed from the real advisory scan output.",
+                BadgeText = findings.Count > 0 ? $"Findings {findings.Count}" : "No findings",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Findings", Count = findings.Count.ToString(), Selected = true, AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "Sources", Count = sources.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "With Remediation", Count = withRec.ToString(), AccentKey = "AccentGreenBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "FINDINGS", Value = findings.Count.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "DATA SOURCES", Value = sources.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "WITH REMEDIATION", Value = withRec.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "COVERAGE", Value = findings.Count == 0 ? "N/A" : $"{withRec * 100 / findings.Count}%", AccentKey = "PrimaryBlueBrush" },
+                },
+                Bars = findings.GroupBy(f => string.IsNullOrEmpty(f.Source) ? "Unknown" : f.Source)
+                    .Select(g => new EngineBar { Label = g.Key, ValueText = g.Count().ToString(), Ratio = (double)g.Count() / Math.Max(1, findings.Count), BrushKey = "MajorBrush" })
+                    .OrderByDescending(b => int.Parse(b.ValueText)).Take(6).ToList(),
+                Feed = findings.Take(8).Select(f => new EngineFeedItem
+                {
+                    Title = f.Title,
+                    Subtitle = string.IsNullOrEmpty(f.Detail) ? f.Source : (f.Detail.Length > 60 ? f.Detail[..60] + "…" : f.Detail),
+                    Badge = string.IsNullOrEmpty(f.Recommendation) ? "Open" : "Fix available",
+                    BadgeKind = string.IsNullOrEmpty(f.Recommendation) ? "high" : "ok",
+                    TimeText = string.Empty,
+                    IconGlyph = "\uE7BA",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Finding", "Source", "Detail", "Recommendation" },
+                    Rows = findings.Take(12).Select(f => new EngineTableRow
+                    {
+                        Cells = new[] { f.Title, string.IsNullOrEmpty(f.Source) ? "—" : f.Source, string.IsNullOrEmpty(f.Detail) ? "—" : (f.Detail.Length > 70 ? f.Detail[..70] + "…" : f.Detail), string.IsNullOrEmpty(f.Recommendation) ? "N/A" : (f.Recommendation.Length > 70 ? f.Recommendation[..70] + "…" : f.Recommendation) },
+                        CellKinds = new string?[] { null, null, null, string.IsNullOrEmpty(f.Recommendation) ? "high" : "ok" },
+                    }).ToList(),
+                    EmptyText = "No Data — run the vulnerability advisor to collect real findings.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Advisor Scan", Category = "Assessment", Status = findings.Count > 0 ? $"{findings.Count} finding(s)" : "Idle", StatusKind = findings.Count > 0 ? "warn" : "ok", AccentKey = "CriticalBrush" },
+                    new EngineTool { Name = "Remediation", Category = "Response", Status = $"{withRec} recommendation(s)", StatusKind = "info", AccentKey = "AccentGreenBrush" },
+                    new EngineTool { Name = "Updates", Category = "Patching", Status = "See Updates page", StatusKind = "info", AccentKey = "PrimaryBlueBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Vulnerability refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["NetworkMonitorPage"] = r'''
+    /// <summary>Network engine: connection-state and process analytics over the REAL tables.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var conns = ViewModel.Connections.ToList();
+            var established = conns.Count(c => string.Equals(c.State, "Established", StringComparison.OrdinalIgnoreCase));
+            var listening = conns.Count(c => string.Equals(c.State, "Listen", StringComparison.OrdinalIgnoreCase) || string.Equals(c.State, "Listening", StringComparison.OrdinalIgnoreCase));
+            int other = conns.Count - established - listening;
+
+            var slices = new List<EngineSlice>();
+            if (established > 0) slices.Add(new EngineSlice { Label = "Established", Value = established, BrushKey = "AccentGreenBrush", PercentText = $"{established * 100.0 / Math.Max(1, conns.Count):F0}%" });
+            if (listening > 0) slices.Add(new EngineSlice { Label = "Listening", Value = listening, BrushKey = "PrimaryBlueBrush", PercentText = $"{listening * 100.0 / Math.Max(1, conns.Count):F0}%" });
+            if (other > 0) slices.Add(new EngineSlice { Label = "Other states", Value = other, BrushKey = "WarningBrush", PercentText = $"{other * 100.0 / Math.Max(1, conns.Count):F0}%" });
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Network Monitor — Live Engine",
+                Subtitle = "Adapter, connection and firewall analytics computed from the real network tables only.",
+                BadgeText = conns.Count > 0 ? $"Connections {conns.Count}" : "No connections sampled",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Established", Count = established.ToString(), Selected = true, AccentKey = "AccentGreenBrush" },
+                    new EnginePill { Label = "Listening", Count = listening.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EnginePill { Label = "Adapters", Count = ViewModel.Adapters.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Firewall Blocks", Count = ViewModel.BlockedApps.Count.ToString(), AccentKey = "CriticalBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "ADAPTERS", Value = ViewModel.Adapters.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "CONNECTIONS", Value = conns.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "ESTABLISHED", Value = established.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "LISTENING", Value = listening.ToString(), AccentKey = "InfoBrush" },
+                    new EngineKpi { Label = "FIREWALL BLOCKS", Value = ViewModel.BlockedApps.Count.ToString(), AccentKey = "CriticalBrush" },
+                },
+                Donut = conns.Count > 0 ? new EngineDonut { CenterLabel = "Connection states", CenterValue = conns.Count.ToString(), Slices = slices } : null,
+                Bars = conns.GroupBy(c => string.IsNullOrEmpty(c.ProcessName) ? "System" : c.ProcessName)
+                    .Select(g => new EngineBar { Label = g.Key, ValueText = g.Count().ToString(), Ratio = (double)g.Count() / Math.Max(1, conns.Count), BrushKey = "PrimaryBlueBrush" })
+                    .OrderByDescending(b => int.Parse(b.ValueText)).Take(6).ToList(),
+                Feed = conns.Where(c => !string.IsNullOrEmpty(c.RemoteAddress)).Take(8).Select(c => new EngineFeedItem
+                {
+                    Title = (c.ProcessName ?? "System") + " → " + c.RemoteAddress + ":" + c.RemotePort,
+                    Subtitle = c.State + " · PID " + c.OwningProcessId,
+                    Badge = c.State,
+                    BadgeKind = string.Equals(c.State, "Established", StringComparison.OrdinalIgnoreCase) ? "ok" : "info",
+                    TimeText = string.Empty,
+                    IconGlyph = "\uE968",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Process", "Local", "Remote", "State", "PID" },
+                    Rows = conns.Take(12).Select(c => new EngineTableRow
+                    {
+                        Cells = new[] { string.IsNullOrEmpty(c.ProcessName) ? "System" : c.ProcessName, c.LocalEndpointDisplay, (c.RemoteAddress ?? "—") + ":" + c.RemotePort, c.State, c.OwningProcessId.ToString() },
+                        CellKinds = new string?[] { null, null, null, string.Equals(c.State, "Established", StringComparison.OrdinalIgnoreCase) ? "ok" : null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — network sampling has not produced connections yet.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Adapters", Category = "Interface", Status = $"{ViewModel.Adapters.Count} adapter(s)", StatusKind = "info", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "Connection Table", Category = "Telemetry", Status = $"{conns.Count} row(s)", StatusKind = "info", AccentKey = "PrimaryBlueBrush" },
+                    new EngineTool { Name = "Firewall Blocks", Category = "Control", Status = $"{ViewModel.BlockedApps.Count} app(s)", StatusKind = ViewModel.BlockedApps.Count > 0 ? "warn" : "ok", AccentKey = "CriticalBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Network refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["ThreatIntelLookupPage"] = r'''
+    /// <summary>Lookup console engine: verdict analytics over the REAL lookup history.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var rows = ViewModel.History.ToList();
+            int malicious = rows.Count(r => r.Verdict.Contains("malicious", StringComparison.OrdinalIgnoreCase) || r.Verdict.Contains("malware", StringComparison.OrdinalIgnoreCase));
+            int suspicious = rows.Count(r => r.Verdict.Contains("suspicious", StringComparison.OrdinalIgnoreCase));
+            int known = rows.Count(r => r.Verdict.Contains("known", StringComparison.OrdinalIgnoreCase) || r.Verdict.Contains("clean", StringComparison.OrdinalIgnoreCase));
+            int unknown = rows.Count - malicious - suspicious - known;
+
+            var slices = new List<EngineSlice>();
+            if (malicious > 0) slices.Add(new EngineSlice { Label = "Malicious", Value = malicious, BrushKey = "CriticalBrush", PercentText = $"{malicious * 100.0 / Math.Max(1, rows.Count):F0}%" });
+            if (suspicious > 0) slices.Add(new EngineSlice { Label = "Suspicious", Value = suspicious, BrushKey = "WarningBrush", PercentText = $"{suspicious * 100.0 / Math.Max(1, rows.Count):F0}%" });
+            if (known > 0) slices.Add(new EngineSlice { Label = "Known/Benign", Value = known, BrushKey = "AccentGreenBrush", PercentText = $"{known * 100.0 / Math.Max(1, rows.Count):F0}%" });
+            if (unknown > 0) slices.Add(new EngineSlice { Label = "Unknown", Value = unknown, BrushKey = "InfoBrush", PercentText = $"{unknown * 100.0 / Math.Max(1, rows.Count):F0}%" });
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Threat Intel Lookup — Console Engine",
+                Subtitle = "Query verdict analytics computed from the real lookup history (local + MalwareBazaar via the secure intermediary). Unknown verdicts are never treated as clean.",
+                BadgeText = rows.Count > 0 ? $"Lookups {rows.Count}" : "No lookups yet",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Malicious", Count = malicious.ToString(), Selected = true, AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "Suspicious", Count = suspicious.ToString(), AccentKey = "WarningBrush" },
+                    new EnginePill { Label = "Known/Benign", Count = known.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EnginePill { Label = "Unknown", Count = unknown.ToString(), AccentKey = "InfoBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "TOTAL LOOKUPS", Value = rows.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "MALICIOUS", Value = malicious.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "SUSPICIOUS", Value = suspicious.ToString(), AccentKey = "WarningBrush" },
+                    new EngineKpi { Label = "KNOWN/BENIGN", Value = known.ToString(), AccentKey = "AccentGreenBrush" },
+                },
+                Donut = rows.Count > 0 ? new EngineDonut { CenterLabel = "Verdicts", CenterValue = rows.Count.ToString(), Slices = slices } : null,
+                Feed = rows.Take(8).Select(r => new EngineFeedItem
+                {
+                    Title = r.Query,
+                    Subtitle = r.Summary,
+                    Badge = r.Verdict,
+                    BadgeKind = r.Verdict.Contains("malicious", StringComparison.OrdinalIgnoreCase) ? "critical" : r.Verdict.Contains("suspicious", StringComparison.OrdinalIgnoreCase) ? "high" : r.Verdict.Contains("known", StringComparison.OrdinalIgnoreCase) || r.Verdict.Contains("clean", StringComparison.OrdinalIgnoreCase) ? "ok" : "info",
+                    TimeText = r.Time,
+                    IconGlyph = "\uE721",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Time", "Query", "Verdict", "Summary" },
+                    Rows = rows.Take(12).Select(r => new EngineTableRow
+                    {
+                        Cells = new[] { r.Time, r.Query, r.Verdict, r.Summary },
+                        CellKinds = new string?[] { null, null, r.Verdict.Contains("malicious", StringComparison.OrdinalIgnoreCase) ? "critical" : r.Verdict.Contains("suspicious", StringComparison.OrdinalIgnoreCase) ? "high" : r.Verdict.Contains("known", StringComparison.OrdinalIgnoreCase) || r.Verdict.Contains("clean", StringComparison.OrdinalIgnoreCase) ? "ok" : "info", null },
+                    }).ToList(),
+                    EmptyText = "No Data — lookups appear here after the first real query.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Hash Lookup", Category = "IOC", Status = "MalwareBazaar ready", StatusKind = "ok", AccentKey = "CriticalBrush" },
+                    new EngineTool { Name = "URL / IP Analysis", Category = "IOC", Status = "Available", StatusKind = "ok", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "Lookup History", Category = "Records", Status = $"{rows.Count} record(s)", StatusKind = "info", AccentKey = "PrimaryBlueBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Lookup refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["ThreatIntelligencePage"] = r'''
+    /// <summary>Threat intel engine: scan/verdict analytics over the REAL scan records.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var scans = ViewModel.History.ToList();
+            var engines = ViewModel.FlaggedEngines.ToList();
+            int flagged = engines.Count(e => !string.IsNullOrEmpty(e.Result) && !e.Result.Contains("clean", StringComparison.OrdinalIgnoreCase) && !e.Result.Contains("undetected", StringComparison.OrdinalIgnoreCase));
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Threat Intelligence — Live Engine",
+                Subtitle = "Scan history, engine verdicts and link extraction computed from the real threat-intel service records.",
+                BadgeText = scans.Count > 0 ? $"Scans {scans.Count}" : "No scans yet",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Scans", Count = scans.Count.ToString(), Selected = true, AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Engine Verdicts", Count = engines.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EnginePill { Label = "Flagged", Count = flagged.ToString(), AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "Extracted Links", Count = ViewModel.ExtractedLinks.Count.ToString(), AccentKey = "InfoBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "SCANS", Value = scans.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "ENGINE VERDICTS", Value = engines.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "FLAGGED RESULTS", Value = flagged.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "EXTRACTED LINKS", Value = ViewModel.ExtractedLinks.Count.ToString(), AccentKey = "InfoBrush" },
+                },
+                Bars = engines.GroupBy(e => string.IsNullOrEmpty(e.Category) ? (e.Result ?? "Unknown") : e.Category)
+                    .Select(g => new EngineBar { Label = g.Key, ValueText = g.Count().ToString(), Ratio = (double)g.Count() / Math.Max(1, engines.Count), BrushKey = "PrimaryBlueBrush" })
+                    .OrderByDescending(b => int.Parse(b.ValueText)).Take(6).ToList(),
+                Feed = scans.OrderByDescending(s => s.Timestamp).Take(8).Select(s => new EngineFeedItem
+                {
+                    Title = s.TargetDisplay,
+                    Subtitle = "Detection " + (s.DetectionRatio ?? "N/A"),
+                    Badge = s.DetectionRatio ?? "N/A",
+                    BadgeKind = "info",
+                    TimeText = s.Timestamp.ToUniversalTime().ToString("MM-dd HH:mm 'UTC'"),
+                    IconGlyph = "\uE721",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Time (UTC)", "Target", "SHA-256", "Detection" },
+                    Rows = scans.OrderByDescending(s => s.Timestamp).Take(12).Select(s => new EngineTableRow
+                    {
+                        Cells = new[] { s.Timestamp.ToUniversalTime().ToString("yyyy-MM-dd HH:mm"), s.TargetDisplay, string.IsNullOrEmpty(s.Sha256) ? "—" : s.Sha256[..Math.Min(16, s.Sha256.Length)] + "…", s.DetectionRatio ?? "N/A" },
+                        CellKinds = new string?[] { null, null, null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — scans appear here after the first real threat-intel query.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "File/URL Scan", Category = "Analysis", Status = scans.Count > 0 ? $"{scans.Count} scan(s)" : "Ready", StatusKind = "ok", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "Engine Verdicts", Category = "Multi-engine", Status = $"{engines.Count} verdict(s)", StatusKind = "info", AccentKey = "PrimaryBlueBrush" },
+                    new EngineTool { Name = "Link Extraction", Category = "Forensics", Status = $"{ViewModel.ExtractedLinks.Count} link(s)", StatusKind = "info", AccentKey = "InfoBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] ThreatIntel refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["MultiEngineAvPage"] = r'''
+    /// <summary>Multi-engine AV console: engine inventory + verdict analytics (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var engines = ViewModel.Engines.ToList();
+            var verdicts = ViewModel.ScanVerdicts.ToList();
+            int installed = engines.Count(e => e.IsInstalled);
+            int detected = verdicts.Count(v => v.ThreatDetected);
+
+            var slices = new List<EngineSlice>
+            {
+                new EngineSlice { Label = "Installed", Value = installed, BrushKey = "AccentGreenBrush", PercentText = $"{installed * 100.0 / Math.Max(1, engines.Count):F0}%" },
+                new EngineSlice { Label = "Not installed", Value = engines.Count - installed, BrushKey = "TextMutedBrush", PercentText = $"{(engines.Count - installed) * 100.0 / Math.Max(1, engines.Count):F0}%" },
+            };
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Multi-Engine AV — Live Console",
+                Subtitle = "Engine inventory and scan verdicts computed from the real multi-engine service state.",
+                BadgeText = engines.Count > 0 ? $"Engines {installed}/{engines.Count} installed" : "No engines registered",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Installed", Count = installed.ToString(), Selected = true, AccentKey = "AccentGreenBrush" },
+                    new EnginePill { Label = "Verdicts", Count = verdicts.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EnginePill { Label = "Detections", Count = detected.ToString(), AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "CAPA Caps", Count = ViewModel.CapaCapabilities.Count.ToString(), AccentKey = "InfoBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "ENGINES INSTALLED", Value = $"{installed}/{engines.Count}", AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "SCAN VERDICTS", Value = verdicts.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "DETECTIONS", Value = detected.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "CAPA CAPABILITIES", Value = ViewModel.CapaCapabilities.Count.ToString(), AccentKey = "InfoBrush" },
+                },
+                Donut = engines.Count > 0 ? new EngineDonut { CenterLabel = "Engine inventory", CenterValue = $"{installed}/{engines.Count}", Slices = slices } : null,
+                Feed = verdicts.Where(v => v.ThreatDetected).Take(8).Select(v => new EngineFeedItem
+                {
+                    Title = v.EngineName,
+                    Subtitle = string.IsNullOrEmpty(v.DetectionSummary) ? v.Verdict : v.DetectionSummary,
+                    Badge = "Detected",
+                    BadgeKind = "critical",
+                    TimeText = string.Empty,
+                    IconGlyph = "\uE73E",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Engine", "Version", "Vendor / License", "Signature Update", "Installed" },
+                    Rows = engines.Take(12).Select(e => new EngineTableRow
+                    {
+                        Cells = new[] { e.Name, string.IsNullOrEmpty(e.Version) ? "N/A" : e.Version, e.VendorAndLicense, e.SupportsSignatureUpdate ? "Supported" : "—", e.IsInstalled ? "Yes" : "No" },
+                        CellKinds = new string?[] { null, null, null, e.SupportsSignatureUpdate ? "ok" : null, e.IsInstalled ? "ok" : "high" },
+                    }).ToList(),
+                    EmptyText = "No Data — the multi-engine registry is empty.",
+                },
+                Tools = engines.Take(8).Select(e => new EngineTool
+                {
+                    Name = e.Name,
+                    Category = string.IsNullOrEmpty(e.VendorAndLicense) ? "Engine" : e.VendorAndLicense,
+                    Status = e.IsInstalled ? (string.IsNullOrEmpty(e.Version) ? "Installed" : "v" + e.Version) : "Not installed",
+                    StatusKind = e.IsInstalled ? "ok" : "off",
+                    AccentKey = e.IsInstalled ? "AccentGreenBrush" : "TextMutedBrush",
+                }).ToList(),
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] MultiEngine refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["IncidentCorrelationPage"] = r'''
+    /// <summary>Incident engine: attack-story analytics over the REAL correlation output.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var stories = ViewModel.Stories.ToList();
+            int crit = stories.Count(s => string.Equals(s.Severity, "Critical", StringComparison.OrdinalIgnoreCase));
+            int high = stories.Count(s => string.Equals(s.Severity, "High", StringComparison.OrdinalIgnoreCase));
+            int med = stories.Count(s => string.Equals(s.Severity, "Medium", StringComparison.OrdinalIgnoreCase));
+            int low = stories.Count - crit - high - med;
+            double avgScore = stories.Count == 0 ? 0 : stories.Average(s => s.Score);
+
+            var slices = new List<EngineSlice>();
+            if (crit > 0) slices.Add(new EngineSlice { Label = "Critical", Value = crit, BrushKey = "CriticalBrush", PercentText = $"{crit * 100.0 / Math.Max(1, stories.Count):F0}%" });
+            if (high > 0) slices.Add(new EngineSlice { Label = "High", Value = high, BrushKey = "MajorBrush", PercentText = $"{high * 100.0 / Math.Max(1, stories.Count):F0}%" });
+            if (med > 0) slices.Add(new EngineSlice { Label = "Medium", Value = med, BrushKey = "WarningBrush", PercentText = $"{med * 100.0 / Math.Max(1, stories.Count):F0}%" });
+            if (low > 0) slices.Add(new EngineSlice { Label = "Low", Value = low, BrushKey = "InfoBrush", PercentText = $"{low * 100.0 / Math.Max(1, stories.Count):F0}%" });
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Incident Correlation — Live Engine",
+                Subtitle = "Attack-story severity, evidence and containment analytics computed from the real correlation output.",
+                BadgeText = stories.Count > 0 ? $"Stories {stories.Count}" : "No correlated stories",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Critical", Count = crit.ToString(), Selected = true, AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "High", Count = high.ToString(), AccentKey = "MajorBrush" },
+                    new EnginePill { Label = "Medium", Count = med.ToString(), AccentKey = "WarningBrush" },
+                    new EnginePill { Label = "Evidence", Count = ViewModel.Evidence.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "ATTACK STORIES", Value = stories.Count.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "EVIDENCE ITEMS", Value = ViewModel.Evidence.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "CONTAINMENTS", Value = ViewModel.ContainmentResults.Count.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "AVG SCORE", Value = stories.Count == 0 ? "N/A" : avgScore.ToString("F0"), AccentKey = "WarningBrush" },
+                },
+                Donut = stories.Count > 0 ? new EngineDonut { CenterLabel = "Story severity", CenterValue = stories.Count.ToString(), Slices = slices } : null,
+                Feed = stories.OrderByDescending(s => s.StartedAt).Take(8).Select(s => new EngineFeedItem
+                {
+                    Title = s.Title,
+                    Subtitle = string.IsNullOrEmpty(s.Summary) ? s.Id : (s.Summary.Length > 70 ? s.Summary[..70] + "…" : s.Summary),
+                    Badge = s.Severity,
+                    BadgeKind = s.Severity.ToLowerInvariant() switch { "critical" => "critical", "high" => "high", "medium" => "medium", _ => "low" },
+                    TimeText = s.StartedAt.ToUniversalTime().ToString("MM-dd HH:mm 'UTC'"),
+                    IconGlyph = "\uE9D9",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Story", "Severity", "Score", "Started (UTC)", "Ended (UTC)" },
+                    Rows = stories.Take(12).Select(s => new EngineTableRow
+                    {
+                        Cells = new[] { s.Title, s.Severity, string.IsNullOrEmpty(s.ScoreText) ? s.Score.ToString() : s.ScoreText, s.StartedAt.ToUniversalTime().ToString("MM-dd HH:mm"), s.EndedAt.ToUniversalTime().ToString("MM-dd HH:mm") },
+                        CellKinds = new string?[] { null, s.Severity.ToLowerInvariant() switch { "critical" => "critical", "high" => "high", "medium" => "medium", _ => "low" }, null, null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — correlated attack stories appear here as real events are joined.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Story Correlator", Category = "Analytics", Status = stories.Count > 0 ? $"{stories.Count} story(ies)" : "Monitoring", StatusKind = stories.Count > 0 ? "warn" : "ok", AccentKey = "CriticalBrush" },
+                    new EngineTool { Name = "Evidence Store", Category = "Forensics", Status = $"{ViewModel.Evidence.Count} item(s)", StatusKind = "info", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "Containment", Category = "Response", Status = $"{ViewModel.ContainmentResults.Count} action(s)", StatusKind = "info", AccentKey = "AccentGreenBrush" },
+                },
+                Score = stories.Count > 0 ? new EngineScore
+                {
+                    Label = "Mean Story Score",
+                    ValueText = avgScore.ToString("F0"),
+                    MaxText = "/ 100",
+                    Ratio = Math.Clamp(avgScore / 100.0, 0, 1),
+                    InsightText = $"Computed as the arithmetic mean of the {stories.Count} story score(s). Recommendations only — not proof of security.",
+                    ActionText = crit + high > 0 ? "Review high-severity stories" : string.Empty,
+                } : null,
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Incident refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["GlobalIntelPage"] = r'''
+    /// <summary>Global intel engine: outbound + MITRE + privacy-control analytics (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var outbound = ViewModel.OutboundConnections.ToList();
+            var mitre = ViewModel.MitreTechniques.ToList();
+            var controls = ViewModel.PrivacyControls.ToList();
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Global Intelligence — Live Engine",
+                Subtitle = "Outbound connection intel, MITRE reference coverage and privacy controls computed from the real service feeds.",
+                BadgeText = outbound.Count > 0 ? $"Outbound {outbound.Count}" : "No outbound intel",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Outbound", Count = outbound.Count.ToString(), Selected = true, AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "MITRE Techniques", Count = mitre.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EnginePill { Label = "Privacy Controls", Count = controls.Count.ToString(), AccentKey = "AccentGreenBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "OUTBOUND INTEL", Value = outbound.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "MITRE TECHNIQUES", Value = mitre.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "PRIVACY CONTROLS", Value = controls.Count.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "REMOTE PORTS", Value = outbound.Select(o => o.RemotePort).Distinct().Count().ToString(), AccentKey = "WarningBrush" },
+                },
+                Bars = outbound.GroupBy(o => string.IsNullOrEmpty(o.ProcessName) ? "System" : o.ProcessName)
+                    .Select(g => new EngineBar { Label = g.Key, ValueText = g.Count().ToString(), Ratio = (double)g.Count() / Math.Max(1, outbound.Count), BrushKey = "PrimaryBlueBrush" })
+                    .OrderByDescending(b => int.Parse(b.ValueText)).Take(6).ToList(),
+                Feed = outbound.Take(8).Select(o => new EngineFeedItem
+                {
+                    Title = o.ProcessName + " → " + o.RemoteIp + ":" + o.RemotePort,
+                    Subtitle = o.State + " · PID " + o.ProcessId,
+                    Badge = o.State,
+                    BadgeKind = "info",
+                    TimeText = string.Empty,
+                    IconGlyph = "\uE968",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Process", "Remote IP", "Port", "State", "PID" },
+                    Rows = outbound.Take(12).Select(o => new EngineTableRow
+                    {
+                        Cells = new[] { o.ProcessName, o.RemoteIp, o.RemotePort.ToString(), o.State, o.ProcessId.ToString() },
+                        CellKinds = new string?[] { null, null, null, null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — outbound intel appears here after the feed runs.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Outbound Intel", Category = "Network", Status = $"{outbound.Count} record(s)", StatusKind = "info", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "MITRE Reference", Category = "Knowledge", Status = $"{mitre.Count} technique(s)", StatusKind = "info", AccentKey = "PrimaryBlueBrush" },
+                    new EngineTool { Name = "Privacy Controls", Category = "Control", Status = $"{controls.Count} control(s)", StatusKind = "info", AccentKey = "AccentGreenBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] GlobalIntel refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["DataBreachPage"] = r'''
+    /// <summary>Breach engine: breach-record analytics over the REAL breach results.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var breaches = ViewModel.EmailBreaches.ToList();
+            var risky = breaches.Count(b => !string.IsNullOrEmpty(b.PasswordRisk) && !b.PasswordRisk.Contains("low", StringComparison.OrdinalIgnoreCase) && !b.PasswordRisk.Contains("none", StringComparison.OrdinalIgnoreCase));
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Data Breach — Live Engine",
+                Subtitle = "Breach exposure analytics computed from real breach-check records only.",
+                BadgeText = breaches.Count > 0 ? $"Breaches {breaches.Count}" : "No breach records",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Breaches", Count = breaches.Count.ToString(), Selected = true, AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "Watchlist", Count = ViewModel.Watchlist.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Password Risk", Count = risky.ToString(), AccentKey = "WarningBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "BREACH RECORDS", Value = breaches.Count.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "WATCHLIST", Value = ViewModel.Watchlist.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "CHECK HISTORY", Value = ViewModel.History.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "PASSWORD RISK", Value = risky.ToString(), AccentKey = "WarningBrush" },
+                },
+                Feed = breaches.Take(8).Select(b => new EngineFeedItem
+                {
+                    Title = b.Name,
+                    Subtitle = (b.Domain ?? "—") + " · " + (b.Industry ?? "—"),
+                    Badge = b.PasswordRisk ?? "N/A",
+                    BadgeKind = risky > 0 ? "high" : "info",
+                    TimeText = b.BreachDate ?? "N/A",
+                    IconGlyph = "\uE72E",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Breach", "Domain", "Industry", "Breach Date", "Password Risk" },
+                    Rows = breaches.Take(12).Select(b => new EngineTableRow
+                    {
+                        Cells = new[] { b.Name, b.Domain ?? "—", b.Industry ?? "—", b.BreachDate ?? "N/A", b.PasswordRisk ?? "N/A" },
+                        CellKinds = new string?[] { null, null, null, null, b.PasswordRisk is null ? null : b.PasswordRisk.Contains("low", StringComparison.OrdinalIgnoreCase) || b.PasswordRisk.Contains("none", StringComparison.OrdinalIgnoreCase) ? "ok" : "high" },
+                    }).ToList(),
+                    EmptyText = "No Data — run a breach check to collect real records.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Breach Check", Category = "Exposure", Status = breaches.Count > 0 ? $"{breaches.Count} record(s)" : "Ready", StatusKind = breaches.Count > 0 ? "warn" : "ok", AccentKey = "CriticalBrush" },
+                    new EngineTool { Name = "Watchlist", Category = "Monitoring", Status = $"{ViewModel.Watchlist.Count} watched", StatusKind = "info", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "Check History", Category = "Records", Status = $"{ViewModel.History.Count} check(s)", StatusKind = "info", AccentKey = "PrimaryBlueBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] DataBreach refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["InfrastructureCompliancePage"] = r'''
+    /// <summary>Compliance engine: control/asset analytics over the REAL compliance run.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var controls = ViewModel.ComplianceControls.ToList();
+            int compliant = controls.Count(c => c.Status.Contains("pass", StringComparison.OrdinalIgnoreCase) || c.Status.Contains("compliant", StringComparison.OrdinalIgnoreCase) || c.Status.Contains("ok", StringComparison.OrdinalIgnoreCase));
+            int failed = controls.Count(c => c.Status.Contains("fail", StringComparison.OrdinalIgnoreCase) || c.Status.Contains("non-compliant", StringComparison.OrdinalIgnoreCase));
+            int other = controls.Count - compliant - failed;
+
+            var slices = new List<EngineSlice>();
+            if (compliant > 0) slices.Add(new EngineSlice { Label = "Compliant", Value = compliant, BrushKey = "AccentGreenBrush", PercentText = $"{compliant * 100.0 / Math.Max(1, controls.Count):F0}%" });
+            if (failed > 0) slices.Add(new EngineSlice { Label = "Failed", Value = failed, BrushKey = "CriticalBrush", PercentText = $"{failed * 100.0 / Math.Max(1, controls.Count):F0}%" });
+            if (other > 0) slices.Add(new EngineSlice { Label = "Other", Value = other, BrushKey = "WarningBrush", PercentText = $"{other * 100.0 / Math.Max(1, controls.Count):F0}%" });
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Infrastructure Compliance — Live Engine",
+                Subtitle = "Control posture and asset inventory computed from the real compliance scan only.",
+                BadgeText = controls.Count > 0 ? $"Controls {compliant}/{controls.Count} compliant" : "No compliance run",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Compliant", Count = compliant.ToString(), Selected = true, AccentKey = "AccentGreenBrush" },
+                    new EnginePill { Label = "Failed", Count = failed.ToString(), AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "LAN Devices", Count = ViewModel.LanDevices.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Open Ports", Count = ViewModel.LocalPorts.Count.ToString(), AccentKey = "WarningBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "CONTROLS", Value = controls.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "COMPLIANT", Value = compliant.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "FAILED", Value = failed.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "LAN DEVICES", Value = ViewModel.LanDevices.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "LISTENING PORTS", Value = ViewModel.LocalPorts.Count.ToString(), AccentKey = "WarningBrush" },
+                    new EngineKpi { Label = "DNS ENTRIES", Value = ViewModel.DnsEntries.Count.ToString(), AccentKey = "InfoBrush" },
+                },
+                Donut = controls.Count > 0 ? new EngineDonut { CenterLabel = "Control status", CenterValue = $"{compliant}/{controls.Count}", Slices = slices } : null,
+                Feed = controls.Where(c => c.Status.Contains("fail", StringComparison.OrdinalIgnoreCase)).Take(8).Select(c => new EngineFeedItem
+                {
+                    Title = c.ControlId + " — " + c.Title,
+                    Subtitle = string.IsNullOrEmpty(c.Remediation) ? c.Framework : c.Remediation,
+                    Badge = "Failed",
+                    BadgeKind = "critical",
+                    TimeText = string.Empty,
+                    IconGlyph = "\uE7BA",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Control", "Framework", "Title", "Status" },
+                    Rows = controls.Take(12).Select(c => new EngineTableRow
+                    {
+                        Cells = new[] { c.ControlId, c.Framework, c.Title, c.Status },
+                        CellKinds = new string?[] { null, null, null, c.Status.Contains("pass", StringComparison.OrdinalIgnoreCase) || c.Status.Contains("compliant", StringComparison.OrdinalIgnoreCase) ? "ok" : c.Status.Contains("fail", StringComparison.OrdinalIgnoreCase) ? "critical" : "medium" },
+                    }).ToList(),
+                    EmptyText = "No Data — run the compliance scan to collect real control results.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Compliance Scan", Category = "Controls", Status = controls.Count > 0 ? $"{controls.Count} control(s)" : "Idle", StatusKind = controls.Count > 0 ? "info" : "off", AccentKey = "PrimaryBlueBrush" },
+                    new EngineTool { Name = "LAN Inventory", Category = "Assets", Status = $"{ViewModel.LanDevices.Count} device(s)", StatusKind = "info", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "Port Audit", Category = "Exposure", Status = $"{ViewModel.LocalPorts.Count} port(s)", StatusKind = ViewModel.LocalPorts.Count > 0 ? "warn" : "ok", AccentKey = "WarningBrush" },
+                    new EngineTool { Name = "Fleet", Category = "Estate", Status = $"{ViewModel.FleetDevices.Count} device(s)", StatusKind = "info", AccentKey = "AccentGreenBrush" },
+                },
+                Score = controls.Count > 0 ? new EngineScore
+                {
+                    Label = "Compliance Score",
+                    ValueText = (compliant * 100.0 / controls.Count).ToString("F0"),
+                    MaxText = "/ 100",
+                    Ratio = (double)compliant / controls.Count,
+                    InsightText = $"Computed as compliant ÷ controls = {compliant}/{controls.Count}. Failed controls are listed in the feed. Recommendations only — not proof of security.",
+                    ActionText = failed > 0 ? "Review failed controls" : string.Empty,
+                } : null,
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Compliance refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["AdvancedDefensePage"] = r'''
+    /// <summary>Advanced defense engine: guard/quarantine/canary analytics (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var guard = ViewModel.GuardEvents.ToList();
+            var quarantine = ViewModel.QuarantineEntries.ToList();
+            var canaries = ViewModel.Canaries.ToList();
+            int compromised = canaries.Count(c => !c.IsIntact);
+            int detected = guard.Count(g => g.ThreatDetected);
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Advanced Defense — Live Engine",
+                Subtitle = "Real-time guard, quarantine, canary and USB-scan analytics computed from the real defense events.",
+                BadgeText = guard.Count > 0 ? $"Guard events {guard.Count}" : "No guard events",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Guard Events", Count = guard.Count.ToString(), Selected = true, AccentKey = "ElectricBlueBrush" },
+                    new EnginePill { Label = "Detections", Count = detected.ToString(), AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "Quarantine", Count = quarantine.Count.ToString(), AccentKey = "WarningBrush" },
+                    new EnginePill { Label = "Canary Alerts", Count = ViewModel.CanaryAlerts.Count.ToString(), AccentKey = "MajorBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "GUARD EVENTS", Value = guard.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "THREATS DETECTED", Value = detected.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "QUARANTINED", Value = quarantine.Count.ToString(), AccentKey = "WarningBrush" },
+                    new EngineKpi { Label = "CANARIES", Value = $"{canaries.Count - compromised}/{canaries.Count} intact", AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "CLIPBOARD ALERTS", Value = ViewModel.ClipboardAlerts.Count.ToString(), AccentKey = "MajorBrush" },
+                    new EngineKpi { Label = "USB SCANS", Value = ViewModel.UsbScanEvents.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Feed = guard.OrderByDescending(g => g.Timestamp).Take(6).Select(g => new EngineFeedItem
+                {
+                    Title = System.IO.Path.GetFileName(g.FilePath),
+                    Subtitle = string.IsNullOrEmpty(g.Note) ? g.MatchedRulesSummary : g.Note,
+                    Badge = g.ThreatDetected ? "Threat" : g.AutoQuarantined ? "Quarantined" : "Observed",
+                    BadgeKind = g.ThreatDetected ? "critical" : g.AutoQuarantined ? "high" : "info",
+                    TimeText = g.Timestamp.ToUniversalTime().ToString("MM-dd HH:mm 'UTC'"),
+                    IconGlyph = "\uE72E",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "File", "Detected", "Auto-Quarantined", "Rules", "Time (UTC)" },
+                    Rows = guard.OrderByDescending(g => g.Timestamp).Take(12).Select(g => new EngineTableRow
+                    {
+                        Cells = new[] { System.IO.Path.GetFileName(g.FilePath), g.ThreatDetected ? "Yes" : "No", g.AutoQuarantined ? "Yes" : "No", g.MatchedRulesSummary, g.Timestamp.ToUniversalTime().ToString("MM-dd HH:mm") },
+                        CellKinds = new string?[] { null, g.ThreatDetected ? "critical" : "ok", g.AutoQuarantined ? "high" : null, null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — the real-time guard records events as files change.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Real-Time Guard", Category = "Monitor", Status = guard.Count > 0 ? $"{guard.Count} event(s)" : "Watching", StatusKind = "ok", AccentKey = "AccentGreenBrush" },
+                    new EngineTool { Name = "Quarantine", Category = "Response", Status = $"{quarantine.Count} item(s)", StatusKind = quarantine.Count > 0 ? "warn" : "ok", AccentKey = "WarningBrush" },
+                    new EngineTool { Name = "Canary Files", Category = "Tripwire", Status = compromised > 0 ? $"{compromised} compromised" : $"{canaries.Count} intact", StatusKind = compromised > 0 ? "warn" : canaries.Count > 0 ? "ok" : "off", AccentKey = "CriticalBrush" },
+                    new EngineTool { Name = "USB Auto-Scan", Category = "Media", Status = $"{ViewModel.UsbScanEvents.Count} scan(s)", StatusKind = "info", AccentKey = "PrimaryBlueBrush" },
+                    new EngineTool { Name = "Clipboard Guard", Category = "Anti-Hijack", Status = $"{ViewModel.ClipboardAlerts.Count} alert(s)", StatusKind = ViewModel.ClipboardAlerts.Count > 0 ? "warn" : "ok", AccentKey = "MajorBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] AdvancedDefense refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["AntiInfostealerPage"] = r'''
+    /// <summary>Anti-infostealer engine: alert + target analytics over REAL events.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var alerts = ViewModel.Alerts.ToList();
+            int crit = alerts.Count(a => string.Equals(a.Severity, "Critical", StringComparison.OrdinalIgnoreCase));
+            int high = alerts.Count(a => string.Equals(a.Severity, "High", StringComparison.OrdinalIgnoreCase));
+            int med = alerts.Count(a => string.Equals(a.Severity, "Medium", StringComparison.OrdinalIgnoreCase));
+            int low = alerts.Count - crit - high - med;
+
+            var slices = new List<EngineSlice>();
+            if (crit > 0) slices.Add(new EngineSlice { Label = "Critical", Value = crit, BrushKey = "CriticalBrush", PercentText = $"{crit * 100.0 / Math.Max(1, alerts.Count):F0}%" });
+            if (high > 0) slices.Add(new EngineSlice { Label = "High", Value = high, BrushKey = "MajorBrush", PercentText = $"{high * 100.0 / Math.Max(1, alerts.Count):F0}%" });
+            if (med > 0) slices.Add(new EngineSlice { Label = "Medium", Value = med, BrushKey = "WarningBrush", PercentText = $"{med * 100.0 / Math.Max(1, alerts.Count):F0}%" });
+            if (low > 0) slices.Add(new EngineSlice { Label = "Low", Value = low, BrushKey = "InfoBrush", PercentText = $"{low * 100.0 / Math.Max(1, alerts.Count):F0}%" });
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Anti-Infostealer — Live Engine",
+                Subtitle = "Sensitive-data access analytics computed from the real monitoring alerts only.",
+                BadgeText = alerts.Count > 0 ? $"Alerts {alerts.Count}" : "No access alerts",
+                Pills = new[]
+                {
+                    new EnginePill { Label = "Critical", Count = crit.ToString(), Selected = true, AccentKey = "CriticalBrush" },
+                    new EnginePill { Label = "High", Count = high.ToString(), AccentKey = "MajorBrush" },
+                    new EnginePill { Label = "Medium", Count = med.ToString(), AccentKey = "WarningBrush" },
+                    new EnginePill { Label = "Targets", Count = ViewModel.Targets.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                },
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "ACCESS ALERTS", Value = alerts.Count.ToString(), AccentKey = "CriticalBrush" },
+                    new EngineKpi { Label = "PROTECTED TARGETS", Value = ViewModel.Targets.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "WHITELISTED", Value = ViewModel.Whitelist.Count.ToString(), AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "CRITICAL", Value = crit.ToString(), AccentKey = "CriticalBrush" },
+                },
+                Donut = alerts.Count > 0 ? new EngineDonut { CenterLabel = "Alert severity", CenterValue = alerts.Count.ToString(), Slices = slices } : null,
+                Feed = alerts.OrderByDescending(a => a.DetectedAt).Take(8).Select(a => new EngineFeedItem
+                {
+                    Title = a.ProcessName + " → " + System.IO.Path.GetFileName(a.TargetPath),
+                    Subtitle = a.Reason,
+                    Badge = a.Severity,
+                    BadgeKind = a.Severity.ToLowerInvariant() switch { "critical" => "critical", "high" => "high", "medium" => "medium", _ => "low" },
+                    TimeText = a.DetectedAt.ToUniversalTime().ToString("MM-dd HH:mm 'UTC'"),
+                    IconGlyph = "\uE72E",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Time (UTC)", "Process", "Target", "Reason", "Action" },
+                    Rows = alerts.OrderByDescending(a => a.DetectedAt).Take(12).Select(a => new EngineTableRow
+                    {
+                        Cells = new[] { a.DetectedAt.ToUniversalTime().ToString("MM-dd HH:mm"), a.ProcessName, System.IO.Path.GetFileName(a.TargetPath), a.Reason, a.ActionTaken },
+                        CellKinds = new string?[] { null, null, null, null, null },
+                    }).ToList(),
+                    EmptyText = "No Data — alerts appear when a process touches a protected target.",
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Target Monitor", Category = "Protection", Status = $"{ViewModel.Targets.Count} target(s)", StatusKind = ViewModel.Targets.Count > 0 ? "ok" : "off", AccentKey = "AccentGreenBrush" },
+                    new EngineTool { Name = "Alert Stream", Category = "Detection", Status = $"{alerts.Count} alert(s)", StatusKind = alerts.Count > 0 ? "warn" : "ok", AccentKey = "CriticalBrush" },
+                    new EngineTool { Name = "Whitelist", Category = "Tuning", Status = $"{ViewModel.Whitelist.Count} entr(y/ies)", StatusKind = "info", AccentKey = "PrimaryBlueBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] AntiInfostealer refresh failed: " + ex.Message); }
+    }
+'''
+
+
+def main() -> int:
+    changed = []
+    for page, method in METHODS.items():
+        xaml = VIEWS / f"{page}.xaml"
+        cs = VIEWS / f"{page}.xaml.cs"
+        assert xaml.exists(), f"missing {xaml}"
+        assert cs.exists(), f"missing {cs}"
+        did_x = patch_xaml(xaml)
+        did_c = patch_cs(cs, method)
+        if did_x or did_c:
+            changed.append(page)
+    print(f"integrated: {len(changed)} page(s)")
+    for p in changed:
+        print("  -", p)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
