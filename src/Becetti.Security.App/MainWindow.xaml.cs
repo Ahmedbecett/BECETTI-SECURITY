@@ -207,7 +207,7 @@ public sealed partial class MainWindow : Window
         // floating at its old position ("the ads are broken"). Same for DPI.
         AppWindow.Changed += (_, args) =>
         {
-            if (args.DidPositionChange || args.DidSizeChange || args.DidPresentChange)
+            if (args.DidPositionChange || args.DidSizeChange || args.DidPresenterChange)
                 _mgAds?.UpdateBannerLayout();
         };
         Activated += (_, _) => _mgAds?.UpdateBannerLayout();
