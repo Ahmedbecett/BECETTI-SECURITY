@@ -1823,6 +1823,472 @@ METHODS["PlatformAgentPage"] = r'''
 '''
 
 
+# ---------------- wave 5: remaining feature pages (status-model engines) ----------------
+METHODS["ScanPage"] = r'''
+    /// <summary>Scan engine: real scan-state and output analytics.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var lines = (ViewModel.ScanOutput ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Scan Engine — Live Console",
+                Subtitle = "Scan state and output computed from the real scan session only (Defender + YARA).",
+                BadgeText = ViewModel.IsScanning ? "Scan running" : ViewModel.ScanResultText,
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "SCANNING", Value = ViewModel.IsScanning ? "Yes" : "No", AccentKey = ViewModel.IsScanning ? "WarningBrush" : "AccentGreenBrush" },
+                    new EngineKpi { Label = "ELAPSED", Value = string.IsNullOrEmpty(ViewModel.ElapsedText) ? "N/A" : ViewModel.ElapsedText, AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "OUTPUT LINES", Value = lines.Length.ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Quick Scan", Category = "Defender", Status = "Ready", StatusKind = "ok", AccentKey = "AccentGreenBrush" },
+                    new EngineTool { Name = "Full Scan", Category = "Defender", Status = "Ready", StatusKind = "ok", AccentKey = "PrimaryBlueBrush" },
+                    new EngineTool { Name = "Custom Scan", Category = "Defender", Status = "Ready", StatusKind = "ok", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "YARA Scan", Category = "YARA", Status = "Ready", StatusKind = "ok", AccentKey = "CriticalBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Scan output" },
+                    Rows = lines.Take(12).Select(l => new EngineTableRow { Cells = new[] { l.Length > 110 ? l[..110] + "…" : l }, CellKinds = new string?[] { null } }).ToList(),
+                    EmptyText = "No Data — run a scan to see real output here.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Scan refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["ProtectionPage"] = r'''
+    /// <summary>Protection engine: real Defender layer posture.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            int enabled = (ViewModel.RealTimeEnabled ? 1 : 0);
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Protection — Live Engine",
+                Subtitle = "Defender protection-layer posture read from Windows Security only.",
+                BadgeText = ViewModel.RealTimeEnabled ? "Real-time ON" : "Real-time OFF",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "REAL-TIME", Value = ViewModel.RealTimeEnabled ? "ON" : "OFF", AccentKey = ViewModel.RealTimeEnabled ? "AccentGreenBrush" : "CriticalBrush" },
+                    new EngineKpi { Label = "ADMIN", Value = ViewModel.IsAdministrator ? "Yes" : "No", AccentKey = "ElectricBlueBrush" },
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Real-Time Protection", Category = "Layer", Status = ViewModel.StatusText, StatusKind = ViewModel.RealTimeEnabled ? "ok" : "warn", AccentKey = "AccentGreenBrush" },
+                    new EngineTool { Name = "Signatures", Category = "Layer", Status = ViewModel.SignatureText, StatusKind = "info", AccentKey = "PrimaryBlueBrush" },
+                    new EngineTool { Name = "Cloud Protection", Category = "Layer", Status = ViewModel.CloudProtectionText, StatusKind = "info", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "Sample Submission", Category = "Layer", Status = ViewModel.SampleSubmissionText, StatusKind = "info", AccentKey = "InfoBrush" },
+                    new EngineTool { Name = "Behavior Monitor", Category = "Layer", Status = ViewModel.BehaviorMonitorText, StatusKind = "info", AccentKey = "WarningBrush" },
+                    new EngineTool { Name = "Network Protection", Category = "Layer", Status = ViewModel.NetworkProtectionText, StatusKind = "info", AccentKey = "MajorBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Protection refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["RansomwarePage"] = r'''
+    /// <summary>Ransomware engine: controlled-folder posture (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            bool cfa = ViewModel.Status?.ControlledFolderAccessEnabled == true;
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Ransomware Protection — Live Engine",
+                Subtitle = "Controlled Folder Access posture read from Windows Defender only.",
+                BadgeText = ViewModel.StateText,
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "CFA ENABLED", Value = ViewModel.Status is null ? "N/A" : cfa ? "Yes" : "No", AccentKey = cfa ? "AccentGreenBrush" : "CriticalBrush" },
+                    new EngineKpi { Label = "PROTECTED FOLDERS", Value = ViewModel.ProtectedFolders.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "ALLOWED APPS", Value = ViewModel.AllowedApplications.Count.ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Controlled Folder Access", Category = "Defense", Status = ViewModel.Status is null ? "Unavailable" : cfa ? "Enabled" : "Disabled", StatusKind = ViewModel.Status is null ? "off" : cfa ? "ok" : "warn", AccentKey = "AccentGreenBrush" },
+                    new EngineTool { Name = "Elevation", Category = "Control", Status = ViewModel.IsElevated ? "Elevated" : "Standard", StatusKind = ViewModel.IsElevated ? "ok" : "info", AccentKey = "ElectricBlueBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Protected folder" },
+                    Rows = ViewModel.ProtectedFolders.Take(12).Select(f => new EngineTableRow { Cells = new[] { f }, CellKinds = new string?[] { null } }).ToList(),
+                    EmptyText = "No Data — add protected folders in the page controls.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Ransomware refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["WifiSecurityPage"] = r'''
+    /// <summary>Wi-Fi engine: real connection security posture.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var info = ViewModel.Info;
+            double signal = (info.SignalPercent ?? 0) / 100.0;
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Wi-Fi Security — Live Engine",
+                Subtitle = "Connection security read from the Windows WLAN API only (approximate values with their real source).",
+                BadgeText = info.Connected ? info.Ssid : "Not connected",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "CONNECTED", Value = info.Connected ? "Yes" : "No", AccentKey = info.Connected ? "AccentGreenBrush" : "TextMutedBrush" },
+                    new EngineKpi { Label = "SIGNAL", Value = info.SignalPercent is null ? "N/A" : info.SignalPercent + "%", AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "STRONG SECURITY", Value = info.IsStronglySecured is null ? "N/A" : info.IsStronglySecured.Value ? "Yes" : "No", AccentKey = info.IsStronglySecured == true ? "AccentGreenBrush" : "WarningBrush" },
+                },
+                Gauges = info.SignalPercent is null ? Array.Empty<EngineGaugeColumn>() : new[]
+                {
+                    new EngineGaugeColumn { Label = "Signal", ValueText = info.SignalPercent + "%", Ratio = signal, BrushKey = signal >= 0.5 ? "AccentGreenBrush" : "WarningBrush" },
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Authentication", Category = "WLAN", Status = info.AuthenticationType ?? "N/A", StatusKind = "info", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "Cipher", Category = "WLAN", Status = info.CipherType ?? "N/A", StatusKind = "info", AccentKey = "PrimaryBlueBrush" },
+                    new EngineTool { Name = "ARP/Gateway Guard", Category = "MITM", Status = "See Proactive Defense", StatusKind = "info", AccentKey = "WarningBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Wifi refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["IdentityProtectionPage"] = r'''
+    /// <summary>Identity engine: TPM/SecureBoot/CredentialGuard/BitLocker posture (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            int pillarsOn = (ViewModel.Tpm.Ready ? 1 : 0) + (ViewModel.SecureBoot.Enabled ? 1 : 0) + (ViewModel.CredentialGuard.Running ? 1 : 0) + (ViewModel.DiskEncryption.IsProtected ? 1 : 0);
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Identity Protection — Live Engine",
+                Subtitle = "Hardware identity posture read from TPM, Secure Boot, Credential Guard and BitLocker APIs only.",
+                BadgeText = $"Pillars {pillarsOn}/4 active",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "TPM READY", Value = ViewModel.Tpm.Ready ? "Yes" : "No", AccentKey = ViewModel.Tpm.Ready ? "AccentGreenBrush" : "CriticalBrush" },
+                    new EngineKpi { Label = "SECURE BOOT", Value = ViewModel.SecureBoot.Enabled ? "Enabled" : "Disabled", AccentKey = ViewModel.SecureBoot.Enabled ? "AccentGreenBrush" : "CriticalBrush" },
+                    new EngineKpi { Label = "CREDENTIAL GUARD", Value = ViewModel.CredentialGuard.Running ? "Running" : "Off", AccentKey = ViewModel.CredentialGuard.Running ? "AccentGreenBrush" : "WarningBrush" },
+                    new EngineKpi { Label = "DISK ENCRYPTION", Value = ViewModel.DiskEncryption.IsProtected ? "Protected" : ViewModel.DiskEncryption.ProtectionStatus ?? "N/A", AccentKey = ViewModel.DiskEncryption.IsProtected ? "AccentGreenBrush" : "WarningBrush" },
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "TPM", Category = "Hardware", Status = ViewModel.Tpm.Present ? (ViewModel.Tpm.ManufacturerVersion ?? "Present") : "Not present", StatusKind = ViewModel.Tpm.Ready ? "ok" : "warn", AccentKey = "AccentGreenBrush" },
+                    new EngineTool { Name = "Secure Boot", Category = "Firmware", Status = ViewModel.SecureBoot.Enabled ? "Enabled" : "Disabled", StatusKind = ViewModel.SecureBoot.Enabled ? "ok" : "warn", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "Credential Guard", Category = "Isolation", Status = ViewModel.CredentialGuard.Running ? "Running" : "Stopped", StatusKind = ViewModel.CredentialGuard.Running ? "ok" : "warn", AccentKey = "PrimaryBlueBrush" },
+                    new EngineTool { Name = "Disk Encryption", Category = "BitLocker", Status = ViewModel.DiskEncryption.ProtectionStatus ?? "N/A", StatusKind = ViewModel.DiskEncryption.IsProtected ? "ok" : "warn", AccentKey = "WarningBrush" },
+                },
+                Score = new EngineScore
+                {
+                    Label = "Identity Posture",
+                    ValueText = (pillarsOn * 25).ToString(),
+                    MaxText = "/ 100",
+                    Ratio = pillarsOn / 4.0,
+                    InsightText = "Computed as active pillars ÷ 4 × 100 (TPM ready, Secure Boot, Credential Guard, disk encryption). Recommendations only — not proof of security.",
+                    ActionText = pillarsOn < 4 ? "Review inactive pillars" : string.Empty,
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Identity refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["PcHealthPage"] = r'''
+    /// <summary>PC health engine: disk/service/version analytics (real).</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var disks = ViewModel.Disks.ToList();
+            var services = ViewModel.Services.ToList();
+            int lowSpace = disks.Count(d => d.IsLowSpace);
+            int secServices = services.Count(s => s.IsSecurityRelevant);
+            int secRunning = services.Count(s => s.IsSecurityRelevant && s.IsRunning);
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "PC Health — Live Engine",
+                Subtitle = "Disk, service and version analytics computed from the real health snapshot only.",
+                BadgeText = ViewModel.LastCheckedText,
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "CPU", Value = string.IsNullOrEmpty(ViewModel.CpuText) ? "N/A" : ViewModel.CpuText, AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "MEMORY", Value = string.IsNullOrEmpty(ViewModel.MemoryText) ? "N/A" : ViewModel.MemoryText, AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "LOW-SPACE DISKS", Value = lowSpace.ToString(), AccentKey = lowSpace > 0 ? "CriticalBrush" : "AccentGreenBrush" },
+                    new EngineKpi { Label = "SECURITY SERVICES", Value = $"{secRunning}/{secServices}", AccentKey = secRunning == secServices ? "AccentGreenBrush" : "WarningBrush" },
+                    new EngineKpi { Label = "APP VERSION", Value = ViewModel.Snapshot.CurrentVersion, AccentKey = "InfoBrush" },
+                    new EngineKpi { Label = "UPDATE", Value = ViewModel.Snapshot.UpdateAvailable ? "Available" : "Up to date", AccentKey = ViewModel.Snapshot.UpdateAvailable ? "WarningBrush" : "AccentGreenBrush" },
+                },
+                Gauges = disks.Take(8).Select(d => new EngineGaugeColumn
+                {
+                    Label = d.Name,
+                    ValueText = d.FreePercent.ToString("F0") + "%",
+                    Ratio = Math.Clamp(d.FreePercent / 100.0, 0, 1),
+                    BrushKey = d.IsLowSpace ? "CriticalBrush" : "AccentGreenBrush",
+                }).ToList(),
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Service", "Display Name", "Status", "Security Relevant" },
+                    Rows = services.OrderByDescending(s => s.IsSecurityRelevant).Take(12).Select(s => new EngineTableRow
+                    {
+                        Cells = new[] { s.ServiceName, s.DisplayName, s.Status, s.IsSecurityRelevant ? "Yes" : "No" },
+                        CellKinds = new string?[] { null, null, s.IsRunning ? "ok" : "warn", s.IsSecurityRelevant ? "high" : null },
+                    }).ToList(),
+                    EmptyText = "No Data — the health scan has not run yet.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] PcHealth refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["UpdatesPage"] = r'''
+    /// <summary>Updates engine: real update-source status.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Updates — Live Engine",
+                Subtitle = "Update status read from the real app/Defender/Store sources only.",
+                BadgeText = ViewModel.SignatureText,
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "APP UPDATES", Value = string.IsNullOrEmpty(ViewModel.AppUpdateText) ? "N/A" : ViewModel.AppUpdateText, AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "SIGNATURES", Value = string.IsNullOrEmpty(ViewModel.SignatureText) ? "N/A" : ViewModel.SignatureText, AccentKey = "AccentGreenBrush" },
+                    new EngineKpi { Label = "STORE", Value = string.IsNullOrEmpty(ViewModel.StoreText) ? "N/A" : ViewModel.StoreText, AccentKey = "PrimaryBlueBrush" },
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "App Updater", Category = "Source", Status = string.IsNullOrEmpty(ViewModel.AppUpdateText) ? "N/A" : "Checked", StatusKind = "ok", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "Defender Signatures", Category = "Source", Status = string.IsNullOrEmpty(ViewModel.SignatureText) ? "N/A" : "Checked", StatusKind = "ok", AccentKey = "AccentGreenBrush" },
+                    new EngineTool { Name = "Microsoft Store", Category = "Source", Status = string.IsNullOrEmpty(ViewModel.StoreText) ? "N/A" : "Checked", StatusKind = "ok", AccentKey = "PrimaryBlueBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Updates refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["BackupAdvisorPage"] = r'''
+    /// <summary>Backup engine: real restore/File History posture.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var st = ViewModel.Status;
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Backup Advisor — Live Engine",
+                Subtitle = "File History and restore-point posture read from Windows only.",
+                BadgeText = st.FileHistoryConfigured == true ? "File History configured" : "File History not configured",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "AVAILABLE", Value = st.Available ? "Yes" : "No", AccentKey = st.Available ? "AccentGreenBrush" : "TextMutedBrush" },
+                    new EngineKpi { Label = "FILE HISTORY", Value = st.FileHistoryConfigured is null ? "N/A" : st.FileHistoryConfigured.Value ? "Configured" : "Not configured", AccentKey = st.FileHistoryConfigured == true ? "AccentGreenBrush" : "WarningBrush" },
+                    new EngineKpi { Label = "RESTORE POINTS", Value = st.RestorePointCount.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "LATEST", Value = st.LatestRestorePoint is null ? "N/A" : st.LatestRestorePoint.Value.ToUniversalTime().ToString("yyyy-MM-dd HH:mm"), AccentKey = "PrimaryBlueBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Backup refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["EmergencyCenterPage"] = r'''
+    /// <summary>Emergency engine: real isolation/threat posture.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Emergency Center — Live Engine",
+                Subtitle = "Isolation and threat posture computed from the real emergency state only.",
+                BadgeText = ViewModel.IsAtRisk ? "AT RISK" : ViewModel.ProtectionHeadline,
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "NETWORK", Value = ViewModel.IsNetworkIsolated ? "ISOLATED" : "Connected", AccentKey = ViewModel.IsNetworkIsolated ? "WarningBrush" : "AccentGreenBrush" },
+                    new EngineKpi { Label = "THREAT COUNT", Value = ViewModel.ThreatCount.ToString(), AccentKey = ViewModel.ThreatCount > 0 ? "CriticalBrush" : "AccentGreenBrush" },
+                    new EngineKpi { Label = "AT RISK", Value = ViewModel.IsAtRisk ? "YES" : "No", AccentKey = ViewModel.IsAtRisk ? "CriticalBrush" : "AccentGreenBrush" },
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Network Isolation", Category = "Response", Status = ViewModel.IsolationStatusText, StatusKind = ViewModel.IsNetworkIsolated ? "warn" : "ok", AccentKey = "WarningBrush" },
+                    new EngineTool { Name = "Diagnostic Summary", Category = "Triage", Status = ViewModel.HasDiagnosticSummary ? "Generated" : "Not generated", StatusKind = ViewModel.HasDiagnosticSummary ? "ok" : "off", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "Forensic Bundle", Category = "Evidence", Status = "Available", StatusKind = "ok", AccentKey = "PrimaryBlueBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Emergency refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["ScheduledScanPage"] = r'''
+    /// <summary>Scheduler engine: real task status.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var info = ViewModel.Info;
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Scheduled Scan — Live Engine",
+                Subtitle = "Task status read from Windows Task Scheduler only.",
+                BadgeText = info.Exists ? info.TaskName : "No scheduled task",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "SCHEDULE EXISTS", Value = info.Exists ? "Yes" : "No", AccentKey = info.Exists ? "AccentGreenBrush" : "WarningBrush" },
+                    new EngineKpi { Label = "NEXT RUN (UTC)", Value = info.NextRunTime is null ? "N/A" : info.NextRunTime.Value.ToUniversalTime().ToString("yyyy-MM-dd HH:mm"), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "LAST RUN (UTC)", Value = info.LastRunTime is null ? "N/A" : info.LastRunTime.Value.ToUniversalTime().ToString("yyyy-MM-dd HH:mm"), AccentKey = "PrimaryBlueBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Task", "Schedule", "Last Result" },
+                    Rows = info.Exists ? new[] { new EngineTableRow { Cells = new[] { info.TaskName, info.ScheduleDescription ?? "N/A", info.LastTaskResult ?? "N/A" }, CellKinds = new string?[] { null, null, null } } } : Array.Empty<EngineTableRow>(),
+                    EmptyText = "No Data — create a schedule to see real task state.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] ScheduledScan refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["SecurityReportsPage"] = r'''
+    /// <summary>Reports engine: real security-report analytics.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            if (!ViewModel.HasReport || ViewModel.Report is null)
+            {
+                EnginePanel.Apply(new FeatureEngineModel
+                {
+                    Title = "Security Reports — Live Engine",
+                    Subtitle = "Report analytics computed from the real security report only.",
+                    BadgeText = "No report generated",
+                    Kpis = Array.Empty<EngineKpi>(),
+                });
+                return;
+            }
+            var r = ViewModel.Report;
+            var v = r.Vulnerability;
+            int vTotal = v.HighCount + v.MediumCount + v.LowCount + v.GoodCount;
+
+            var slices = new List<EngineSlice>();
+            if (v is not null)
+            {
+                if (v.HighCount > 0) slices.Add(new EngineSlice { Label = "High", Value = v.HighCount, BrushKey = "CriticalBrush", PercentText = $"{v.HighCount * 100.0 / Math.Max(1, vTotal):F0}%" });
+                if (v.MediumCount > 0) slices.Add(new EngineSlice { Label = "Medium", Value = v.MediumCount, BrushKey = "WarningBrush", PercentText = $"{v.MediumCount * 100.0 / Math.Max(1, vTotal):F0}%" });
+                if (v.LowCount > 0) slices.Add(new EngineSlice { Label = "Low", Value = v.LowCount, BrushKey = "InfoBrush", PercentText = $"{v.LowCount * 100.0 / Math.Max(1, vTotal):F0}%" });
+                if (v.GoodCount > 0) slices.Add(new EngineSlice { Label = "Good", Value = v.GoodCount, BrushKey = "AccentGreenBrush", PercentText = $"{v.GoodCount * 100.0 / Math.Max(1, vTotal):F0}%" });
+            }
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Security Reports — Live Engine",
+                Subtitle = "Report analytics computed from the real security report only.",
+                BadgeText = $"Generated {r.GeneratedAt.ToUniversalTime():yyyy-MM-dd HH:mm} UTC",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "THREATS", Value = r.ThreatCount.ToString(), AccentKey = r.ThreatCount > 0 ? "CriticalBrush" : "AccentGreenBrush" },
+                    new EngineKpi { Label = "ANTIVIRUS", Value = r.AntivirusEnabled ? "Enabled" : "Disabled", AccentKey = r.AntivirusEnabled ? "AccentGreenBrush" : "CriticalBrush" },
+                    new EngineKpi { Label = "REAL-TIME", Value = r.RealTimeProtectionEnabled ? "Enabled" : "Disabled", AccentKey = r.RealTimeProtectionEnabled ? "AccentGreenBrush" : "CriticalBrush" },
+                    new EngineKpi { Label = "FIREWALL", Value = r.FirewallFullyEnabled ? "Full" : "Partial", AccentKey = r.FirewallFullyEnabled ? "AccentGreenBrush" : "WarningBrush" },
+                },
+                Donut = vTotal > 0 ? new EngineDonut { CenterLabel = "Findings", CenterValue = vTotal.ToString(), Slices = slices } : null,
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Reports refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["GamePerformanceModePage"] = r'''
+    /// <summary>Game mode engine: real toggle/quiet-mode state.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Game Performance Mode — Live Engine",
+                Subtitle = "Mode state computed from the real toggle and fullscreen detection only.",
+                BadgeText = ViewModel.IsActive ? "Active" : "Inactive",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "MODE", Value = ViewModel.IsActive ? "ACTIVE" : "OFF", AccentKey = ViewModel.IsActive ? "AccentGreenBrush" : "TextMutedBrush" },
+                    new EngineKpi { Label = "QUIET MODE", Value = ViewModel.FullscreenQuietModeEnabled ? "Enabled" : "Disabled", AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "FULLSCREEN APP", Value = ViewModel.IsFullscreenAppActive ? "Detected" : "None", AccentKey = ViewModel.IsFullscreenAppActive ? "WarningBrush" : "AccentGreenBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] GameMode refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["CloudSyncPage"] = r'''
+    /// <summary>Cloud sync engine: real sync/auth state.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var st = ViewModel.Status;
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Cloud Sync — Live Engine",
+                Subtitle = "Sync and authentication state read from the real cloud service only.",
+                BadgeText = ViewModel.StatusSummary,
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "CONFIGURED", Value = st.Configured ? "Yes" : "No", AccentKey = st.Configured ? "AccentGreenBrush" : "TextMutedBrush" },
+                    new EngineKpi { Label = "REACHABLE", Value = st.Reachable ? "Yes" : "No", AccentKey = st.Reachable ? "AccentGreenBrush" : "WarningBrush" },
+                    new EngineKpi { Label = "AUTHENTICATED", Value = st.Authenticated ? "Yes" : "No", AccentKey = st.Authenticated ? "AccentGreenBrush" : "WarningBrush" },
+                    new EngineKpi { Label = "LAST SYNC (UTC)", Value = st.LastSyncedAt is null ? "Never" : st.LastSyncedAt.Value.ToUniversalTime().ToString("yyyy-MM-dd HH:mm"), AccentKey = "PrimaryBlueBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] CloudSync refresh failed: " + ex.Message); }
+    }
+'''
+
+METHODS["BecettiAiPage"] = r'''
+    /// <summary>AI engine: real conversation activity analytics.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var messages = ViewModel.Messages.ToList();
+            int user = messages.Count(m => m.IsFromUser);
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "BECETTI AI — Live Engine",
+                Subtitle = "Conversation activity computed from the real chat session only. AI output is analytical recommendations, never proof.",
+                BadgeText = $"Messages {messages.Count}",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "MESSAGES", Value = messages.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "USER / AI", Value = $"{user}/{messages.Count - user}", AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "VOICE", Value = ViewModel.VoiceRepliesEnabled ? "On" : "Off", AccentKey = "InfoBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Ai refresh failed: " + ex.Message); }
+    }
+'''
+
+
 def main() -> int:
     changed = []
     for page, method in METHODS.items():

@@ -21,6 +21,9 @@ public sealed partial class BecettiAiPage : Page
         InitializeComponent();
         ViewModel = App.Services.GetRequiredService<BecettiAiViewModel>();
 
+        Loaded += (_, _) => RefreshEnginePanel();
+        ViewModel.PropertyChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshEnginePanel);
+
         Loaded += OnPageLoaded;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         ViewModel.Messages.CollectionChanged += OnMessagesChanged;
@@ -84,5 +87,29 @@ public sealed partial class BecettiAiPage : Page
             else
                 storyboard.Stop();
         }
+    }
+
+
+    /// <summary>AI engine: real conversation activity analytics.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var messages = ViewModel.Messages.ToList();
+            int user = messages.Count(m => m.IsFromUser);
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "BECETTI AI — Live Engine",
+                Subtitle = "Conversation activity computed from the real chat session only. AI output is analytical recommendations, never proof.",
+                BadgeText = $"Messages {messages.Count}",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "MESSAGES", Value = messages.Count.ToString(), AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "USER / AI", Value = $"{user}/{messages.Count - user}", AccentKey = "PrimaryBlueBrush" },
+                    new EngineKpi { Label = "VOICE", Value = ViewModel.VoiceRepliesEnabled ? "On" : "Off", AccentKey = "InfoBrush" },
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Ai refresh failed: " + ex.Message); }
     }
 }

@@ -16,6 +16,9 @@ public sealed partial class SecurityReportsPage : Page
     {
         InitializeComponent();
         ViewModel = App.Services.GetRequiredService<SecurityReportsViewModel>();
+
+        Loaded += (_, _) => RefreshEnginePanel();
+        ViewModel.PropertyChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshEnginePanel);
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -78,5 +81,53 @@ public sealed partial class SecurityReportsPage : Page
         {
             ViewModel.ErrorMessage = $"Could not save the report: {ex.Message}";
         }
+    }
+
+
+    /// <summary>Reports engine: real security-report analytics.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            if (!ViewModel.HasReport || ViewModel.Report is null)
+            {
+                EnginePanel.Apply(new FeatureEngineModel
+                {
+                    Title = "Security Reports — Live Engine",
+                    Subtitle = "Report analytics computed from the real security report only.",
+                    BadgeText = "No report generated",
+                    Kpis = Array.Empty<EngineKpi>(),
+                });
+                return;
+            }
+            var r = ViewModel.Report;
+            var v = r.Vulnerability;
+            int vTotal = v is null ? 0 : v.HighCount + v.MediumCount + v.LowCount + v.GoodCount;
+
+            var slices = new List<EngineSlice>();
+            if (v is not null)
+            {
+                if (v.HighCount > 0) slices.Add(new EngineSlice { Label = "High", Value = v.HighCount, BrushKey = "CriticalBrush", PercentText = $"{v.HighCount * 100.0 / Math.Max(1, vTotal):F0}%" });
+                if (v.MediumCount > 0) slices.Add(new EngineSlice { Label = "Medium", Value = v.MediumCount, BrushKey = "WarningBrush", PercentText = $"{v.MediumCount * 100.0 / Math.Max(1, vTotal):F0}%" });
+                if (v.LowCount > 0) slices.Add(new EngineSlice { Label = "Low", Value = v.LowCount, BrushKey = "InfoBrush", PercentText = $"{v.LowCount * 100.0 / Math.Max(1, vTotal):F0}%" });
+                if (v.GoodCount > 0) slices.Add(new EngineSlice { Label = "Good", Value = v.GoodCount, BrushKey = "AccentGreenBrush", PercentText = $"{v.GoodCount * 100.0 / Math.Max(1, vTotal):F0}%" });
+            }
+
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Security Reports — Live Engine",
+                Subtitle = "Report analytics computed from the real security report only.",
+                BadgeText = $"Generated {r.GeneratedAt.ToUniversalTime():yyyy-MM-dd HH:mm} UTC",
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "THREATS", Value = r.ThreatCount.ToString(), AccentKey = r.ThreatCount > 0 ? "CriticalBrush" : "AccentGreenBrush" },
+                    new EngineKpi { Label = "ANTIVIRUS", Value = r.AntivirusEnabled ? "Enabled" : "Disabled", AccentKey = r.AntivirusEnabled ? "AccentGreenBrush" : "CriticalBrush" },
+                    new EngineKpi { Label = "REAL-TIME", Value = r.RealTimeProtectionEnabled ? "Enabled" : "Disabled", AccentKey = r.RealTimeProtectionEnabled ? "AccentGreenBrush" : "CriticalBrush" },
+                    new EngineKpi { Label = "FIREWALL", Value = r.FirewallFullyEnabled ? "Full" : "Partial", AccentKey = r.FirewallFullyEnabled ? "AccentGreenBrush" : "WarningBrush" },
+                },
+                Donut = vTotal > 0 ? new EngineDonut { CenterLabel = "Findings", CenterValue = vTotal.ToString(), Slices = slices } : null,
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Reports refresh failed: " + ex.Message); }
     }
 }

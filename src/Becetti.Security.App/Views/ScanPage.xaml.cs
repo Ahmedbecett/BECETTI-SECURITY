@@ -20,6 +20,9 @@ public sealed partial class ScanPage : Page
     {
         InitializeComponent();
         ViewModel = App.Services.GetRequiredService<ScanViewModel>();
+
+        Loaded += (_, _) => RefreshEnginePanel();
+        ViewModel.PropertyChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshEnginePanel);
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
     }
 
@@ -114,5 +117,41 @@ public sealed partial class ScanPage : Page
             return;
 
         App.MainWindow?.NavigateTo("Ai", prompt);
+    }
+
+
+    /// <summary>Scan engine: real scan-state and output analytics.</summary>
+    private void RefreshEnginePanel()
+    {
+        try
+        {
+            var lines = (ViewModel.ScanOutput ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            EnginePanel.Apply(new FeatureEngineModel
+            {
+                Title = "Scan Engine — Live Console",
+                Subtitle = "Scan state and output computed from the real scan session only (Defender + YARA).",
+                BadgeText = ViewModel.IsScanning ? "Scan running" : ViewModel.ScanResultText,
+                Kpis = new[]
+                {
+                    new EngineKpi { Label = "SCANNING", Value = ViewModel.IsScanning ? "Yes" : "No", AccentKey = ViewModel.IsScanning ? "WarningBrush" : "AccentGreenBrush" },
+                    new EngineKpi { Label = "ELAPSED", Value = string.IsNullOrEmpty(ViewModel.ElapsedText) ? "N/A" : ViewModel.ElapsedText, AccentKey = "ElectricBlueBrush" },
+                    new EngineKpi { Label = "OUTPUT LINES", Value = lines.Length.ToString(), AccentKey = "PrimaryBlueBrush" },
+                },
+                Tools = new[]
+                {
+                    new EngineTool { Name = "Quick Scan", Category = "Defender", Status = "Ready", StatusKind = "ok", AccentKey = "AccentGreenBrush" },
+                    new EngineTool { Name = "Full Scan", Category = "Defender", Status = "Ready", StatusKind = "ok", AccentKey = "PrimaryBlueBrush" },
+                    new EngineTool { Name = "Custom Scan", Category = "Defender", Status = "Ready", StatusKind = "ok", AccentKey = "ElectricBlueBrush" },
+                    new EngineTool { Name = "YARA Scan", Category = "YARA", Status = "Ready", StatusKind = "ok", AccentKey = "CriticalBrush" },
+                },
+                Table = new EngineTable
+                {
+                    Headers = new[] { "Scan output" },
+                    Rows = lines.Take(12).Select(l => new EngineTableRow { Cells = new[] { l.Length > 110 ? l[..110] + "…" : l }, CellKinds = new string?[] { null } }).ToList(),
+                    EmptyText = "No Data — run a scan to see real output here.",
+                },
+            });
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[EnginePanel] Scan refresh failed: " + ex.Message); }
     }
 }
